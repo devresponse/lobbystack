@@ -10,7 +10,7 @@ The design is the target of the production call design of 2026-11-30 and 2026-12
 - Every GPT-Live call keeps a sideband that only listens and steers. A call supervisor holds it under a lease, so another replica can take the call over at a deploy or a crash.
 - Cells: each a full stack for a group of businesses, with a small shared directory and a call edge in front.
 
-What to build, in which order, and the ten decisions it waits on are on its [roadmap page](../../roadmap/production-call-platform.md). These pages describe the interfaces as of `develop/r2` at `7fe0ef9` plus this package.
+What to build, in which order, and the ten decisions it waits on are on its [roadmap page](../../roadmap/production-call-platform.md). These pages describe the interfaces as fork PR #263 adds them, on top of `develop/r2` at `7fe0ef9`.
 
 ## Know the parts
 

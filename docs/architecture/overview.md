@@ -8,6 +8,8 @@ LobbyStack is a TypeScript monorepo with three application runtimes:
 
 PostgreSQL is the durable source of truth. `packages/db` owns schema, migrations, role-specific clients, and row-level security. `packages/domain` owns business operations shared by admin and worker runtimes. `packages/agent-core` holds the receptionist agent that website chat and calls share. Redis provides queues, rate limiting, and realtime coordination. S3-compatible storage holds recordings and uploaded documents.
 
+A proposed target for production calls, with voice engines and carriers behind interfaces, one tool server, a call supervisor and cells, has its interfaces in `packages/call-platform`. Nothing imports them yet ([the call platform's interfaces](call-platform/README.md)).
+
 ## Follow the voice data flow
 
 OpenAI hosts call audio, so LobbyStack's runtimes only handle call setup and the agent's work:

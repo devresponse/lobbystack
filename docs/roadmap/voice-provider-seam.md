@@ -5,6 +5,7 @@ Every phone and browser call runs on OpenAI's GPT-Live, and the code depends on 
 - **Status:** not started. Whether to build it, and which kind of provider to prefer, is undecided.
 - **Effort:** about 3 to 5 weeks for phone calls, by the 2026-10-25 voice study's estimate; browser calls need each provider's own client on top.
 - **Why it matters:** GPT-Live allows at most 500 calls at once on OpenAI's self-serve tiers, shared by every business; OpenAI gates features such as [cloned voices](custom-voices.md); small voice vendors keep changing hands; and a second source keeps calls going if one provider fails or changes its terms.
+- **Part of a larger plan:** the [production call platform](production-call-platform.md) of 2026-12-01 builds this seam in its phase 2. Its interfaces, in `packages/call-platform`, differ from the steps below in two ways: every engine reaches the receptionist's tools on one tool server, over MCP or webhooks, in place of one `ask_backend` tool, and each provider is built for one credential, so a business's own account works like the deployment's.
 
 ## Build it this way
 

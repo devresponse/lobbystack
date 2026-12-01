@@ -68,6 +68,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 ## Understand the architecture
 
 - [Platform architecture](architecture/overview.md), [the voice runtime](voice/runtime.md) and [knowledge](knowledge/architecture.md).
+- [The call platform's interfaces](architecture/call-platform/README.md): the production call design's parts as TypeScript interfaces in `packages/call-platform`, for review, one page per part and how they compose. Nothing runs on them yet ([roadmap](roadmap/production-call-platform.md)).
 - [Telemetry](telemetry/architecture.md): its [events](telemetry/event-taxonomy.md), [KPIs](telemetry/kpi-spec.md) and [data quality checks](telemetry/data-quality-checklist.md).
 - [Test a voice change](voice/testing.md) with `pnpm voice:eval` and `pnpm voice:call`.
 - The architecture decisions, [ADR 0001](adr/0001-monorepo.md) to [ADR 0011](adr/0011-prepaid-packs-ledger.md), listed in [decisions](project/decisions.md#read-the-architecture-decisions).

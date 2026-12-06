@@ -25,51 +25,90 @@
   },
   "widget": {
     "title": "Widget del sitio web",
-    "description": "Inserte el widget de chat en su sitio web.",
-    "created": {
-      "title": "Clave del widget creada",
-      "description": "Puede volver a copiar este código en cualquier momento desde la configuración del widget, más abajo.",
-      "copy": "Copiar",
-      "copied": "Copiado",
-      "copySnippet": "Copiar código de inserción",
-      "hint": "Agregue el código a cualquier página de un origen permitido. El widget se carga automáticamente.",
-      "done": "Listo"
-    },
-    "create": {
-      "title": "Crear una clave de widget",
-      "description": "Cada clave pertenece a este espacio de trabajo y tiene su propia lista de orígenes permitidos.",
-      "action": "Crear clave de widget"
-    },
+    "description": "Agregue un chat o un botón Hablar a su sitio web.",
     "restricted": {
       "title": "Los nuevos widgets del sitio web aún no están disponibles",
       "description": "Todavía no emitimos nuevos widgets de chat para sitios web. Los widgets existentes siguen funcionando y aún puede editarlos o pausarlos abajo."
     },
+    "list": {
+      "title": "Sus widgets",
+      "description": "Cada widget agrega un chat o un botón Hablar a los sitios web que indique. Abra uno para cambiarlo o copiar su código.",
+      "new": "Nuevo widget",
+      "loading": "Cargando sus widgets…",
+      "unavailable": "No se pueden cargar sus widgets en este momento. Actualice la página para volver a intentarlo.",
+      "empty": "Aún no hay widgets.",
+      "emptyHint": "Cree uno para agregar un chat o un botón Hablar a su sitio web.",
+      "showRevoked_one": "Mostrar {{count}} widget revocado",
+      "showRevoked_many": "Mostrar {{count}} widgets revocados",
+      "showRevoked_other": "Mostrar {{count}} widgets revocados",
+      "hideRevoked": "Ocultar los widgets revocados",
+      "readOnly": "Solo los propietarios y administradores de esta empresa pueden cambiar los widgets. Aun así, puede copiar su código.",
+      "untitled": "Widget sin nombre",
+      "lastUsed": "Usado el {{date}}",
+      "neverUsed": "Nunca usado",
+      "unsaved": "Cambios sin guardar",
+      "moreWebsites": "+{{count}}"
+    },
+    "create": {
+      "title": "Nuevo widget",
+      "description": "Póngale un nombre e indique los sitios web donde funcionará. Podrá cambiar su apariencia y sus opciones de chat justo después.",
+      "startFrom": "Empezar desde",
+      "startFromDefault": "La apariencia y las opciones predeterminadas",
+      "startFromCopy": "Una copia de {{name}}",
+      "startFromHint": "Copia la apariencia y las opciones de chat de un widget que ya tiene.",
+      "cancel": "Cancelar",
+      "action": "Crear widget"
+    },
+    "created": {
+      "title": "Su widget está listo",
+      "description": "Copie su código y péguelo en {{website}}. Puede volver a copiarlo en cualquier momento desde la configuración del widget.",
+      "descriptionAny": "Copie su código y péguelo en su sitio web. Puede volver a copiarlo en cualquier momento desde la configuración del widget.",
+      "customize": "Cambiar apariencia y opciones",
+      "done": "Listo"
+    },
+    "sections": {
+      "general": "General",
+      "look": "Apariencia",
+      "options": "Opciones de chat",
+      "install": "Agregar a su sitio web"
+    },
     "fields": {
-      "label": "Etiqueta",
-      "labelPlaceholder": "Sitio web principal",
-      "origins": "Orígenes permitidos (lista de sitios web autorizados para alojar un widget de chat)",
+      "name": "Nombre",
+      "namePlaceholder": "Sitio web principal",
+      "nameHint": "Solo su equipo lo ve. Si lo deja vacío, el widget toma el nombre de su primer sitio web.",
+      "websites": "Sitios web permitidos",
+      "websitesHint": "Lista de sitios web autorizados para alojar un widget de chat. Escriba una dirección y pulse Intro. Cada una abarca todas las páginas de ese sitio web.",
+      "websitesPlaceholder": "ejemplo.com",
+      "websitesAddMore": "Agregar otro sitio web",
+      "websitesInvalid": "«{{website}}» no es la dirección de un sitio web. Escriba una como ejemplo.com.",
+      "websitesEmpty": "Agregue al menos un sitio web.",
+      "removeWebsite": "Quitar {{website}}",
       "color": "Color de acento",
-      "position": "Posición",
+      "colorPicker": "Elegir un color de acento",
+      "colorPreset": "Usar {{color}}",
+      "position": "Posición en la parte inferior de la página",
       "title": "Título",
-      "titlePlaceholder": "Chatee con nosotros",
+      "titleHint": "Si lo deja vacío, el chat muestra {{name}}.",
+      "titleHintAny": "Si lo deja vacío, el chat muestra el nombre de su empresa.",
       "subtitle": "Subtítulo",
       "subtitlePlaceholder": "Respondemos en pocos minutos",
       "greeting": "Saludo",
       "greetingPlaceholder": "Hola. ¿En qué podemos ayudarle?",
       "localeOverride": "Idioma",
-      "leadEnabled": "Pedir a los visitantes sus datos de contacto",
+      "leadForm": "Pedir a los visitantes sus datos de contacto",
+      "leadFormHint": "Un botón Déjenos sus datos aparece después del primer mensaje del visitante.",
       "requireEmail": "Exigir correo electrónico",
       "requirePhone": "Exigir teléfono",
-      "showBeforeChat": "Pedir antes del chat",
+      "showBeforeChat": "Pedirlos también antes de empezar el chat",
       "liveChat": "Permitir que los visitantes chateen con su equipo",
       "liveChatHint": "Durante el horario de atención, un visitante que pide hablar con una persona recibe a alguien de su equipo en el chat. Su equipo recibe una alerta y responde desde Mensajes. Si nadie responde en 3 minutos, la recepcionista ofrece tomar un mensaje.",
       "receptionist": "Recepcionista",
       "receptionistHint": "Los chats y llamadas de este widget van a la recepcionista que elija. Mientras esté en pausa, los atiende {{name}}."
     },
     "positions": {
-      "bottomRight": "Abajo a la derecha",
-      "bottomLeft": "Abajo a la izquierda",
-      "bottomCenter": "Abajo al centro"
+      "left": "Izquierda",
+      "center": "Centro",
+      "right": "Derecha"
     },
     "locales": {
       "visitor": "Idioma del visitante",
@@ -78,37 +117,42 @@
       "spanish": "Español",
       "serbian": "Serbio"
     },
-    "leadCapture": {
-      "title": "Formulario de contacto",
-      "enabled": "Activado"
-    },
     "status": {
       "active": "Activo",
       "disabled": "En pausa",
       "revoked": "Revocado"
     },
-    "keys": {
-      "title": "Claves del widget",
-      "fallbackBusiness": "Espacio de trabajo activo",
-      "refresh": "Actualizar",
-      "loading": "Cargando claves del widget...",
-      "unavailable": "Las claves del widget no están disponibles.",
-      "empty": "Aún no hay claves de widget.",
-      "untitled": "Widget sin nombre",
+    "install": {
+      "choose": "Código para copiar",
+      "chat": "Widget de chat",
+      "talk": "Solo el botón Hablar",
+      "chatHint": "Una burbuja de chat en la esquina de cada página, donde los visitantes chatean con su recepcionista.",
+      "talkHint": "Solo un botón que inicia una llamada con su recepcionista en el navegador del visitante, sin el chat.",
+      "copy": "Copiar código",
+      "copied": "Código copiado",
+      "where": "Péguelo justo antes de la etiqueta </body> de cada página de {{website}} que deba mostrarlo. Use el código del chat o el del botón Hablar en una página, no ambos.",
+      "whereAny": "Péguelo justo antes de la etiqueta </body> de cada página que deba mostrarlo. Use el código del chat o el del botón Hablar en una página, no ambos.",
+      "noCode": "Este widget se creó antes de que se guardaran los códigos, por lo que no se puede mostrar su código. Cree un widget nuevo para obtener uno que pueda copiar en cualquier momento."
+    },
+    "actions": {
+      "save": "Guardar cambios",
+      "saved": "Guardado",
+      "cancel": "Cancelar",
       "pause": "Pausar",
       "resume": "Reanudar",
-      "revoke": "Revocar",
-      "revokeConfirm": "¿Revocar esta clave de widget? Las inserciones existentes dejarán de funcionar.",
-      "save": "Guardar",
-      "saved": "Guardado",
+      "revoke": "Revocar…",
+      "revokeTitle": "¿Revocar {{name}}?",
+      "revokeDescription": "Los sitios web que usan su código dejan de mostrarlo de inmediato. Un widget revocado no se puede volver a activar: tendría que crear uno nuevo y poner su código en su sitio web.",
+      "revokeConfirm": "Revocar widget",
+      "keep": "Conservar widget",
+      "pausedNote": "En pausa: el chat y el botón Hablar de este widget no funcionan en su sitio web hasta que lo reanude.",
+      "revokedNote": "Revocado: los sitios web ya no pueden usar este widget. Cree un widget nuevo para volver a poner un chat en un sitio web.",
       "appearanceHint": "Los cambios de color y posición llegan a su sitio en unos dos minutos.",
-      "snippet": "Código de inserción",
-      "snippetCopied": "Código copiado",
-      "noSnippet": "Este widget se creó antes de que se guardaran los códigos de inserción, por lo que no se puede mostrar su código. Cree un widget nuevo para obtener uno que pueda copiar en cualquier momento.",
-      "talkSnippet": "Código del botón Hablar",
-      "talkSnippetHint": "Solo un botón que inicia una llamada con su recepcionista en el navegador del visitante, sin el chat. Use un código u otro en una página, no ambos.",
-      "copyTalkSnippet": "Copiar código del botón Hablar",
-      "lastUsed": "Último uso: {{date}}"
+      "revokedToast": "{{name}} fue revocado."
+    },
+    "alerts": {
+      "title": "Sus alertas de los chats del sitio web",
+      "description": "Cada persona de su equipo elige sus propias alertas. Los cambios se guardan en cuanto los hace."
     }
   },
   "publicPage": {

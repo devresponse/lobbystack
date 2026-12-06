@@ -60,7 +60,7 @@ The run writes `realinfobot-sales-kb.state.json` next to the manifest, which git
 
 ## Put it in front of prospects
 
-- **On realinfobot.com:** in the sales business, create a widget on the **Website widget** screen, with every address the website is served from in **Allowed origins**, such as `https://realinfobot.com` and `https://www.realinfobot.com`, and give its snippet to whoever runs the website. Tick **Ask visitors for their contact details**, shown as **Lead form** on the widget's card, so the chat asks for a name, email and phone number.
+- **On realinfobot.com:** in the sales business, create a widget with **New widget** on the **Website widget** screen, with every address the website is served from in **Allowed websites**, such as `realinfobot.com` and `www.realinfobot.com`, and give its code to whoever runs the website. Then open the widget's line and, under **Chat options**, turn on **Ask visitors for their contact details** and select **Save changes**, so the chat asks for a name, email and phone number.
 - **On its own page:** choose the widget on **Settings** > **Public profile** and select **Publish page**, then share the page's link.
 - **By phone:** pick a number on **Settings** > **Phone Number**, and the assistant answers it with the voice instructions.
 

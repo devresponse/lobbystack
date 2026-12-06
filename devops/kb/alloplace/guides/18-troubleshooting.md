@@ -48,18 +48,18 @@ Also asked as: test call not working, microphone blocked, can't hear it, no soun
 
 ## The chat doesn't show on my website
 
-Check that the snippet is on the page and that your website builder published the change, then reload the live page, not a preview. If the chat says **This website is not authorized to load this widget**, add the site's exact address to **Allowed origins** on the **Website widget** screen: with and without www are different, and so are http and https. **This widget is not available** means the widget is paused or revoked. Colour and position changes take about two minutes to show.
+Check that the widget's code is on the page and that your website builder published the change, then reload the live page, not a preview. If the chat says **This website is not authorized to load this widget**, add the site's exact address to the widget's **Allowed websites** on the **Website widget** screen and select **Save changes**: with and without www are different, and so are http and https. **This widget is not available** means the widget is paused or revoked. Colour and position changes take about two minutes to show.
 
 Also asked as: widget not showing, chat button missing, not authorized, embed not working.
 
-## I pasted the snippet, but the chat still doesn't appear
+## I pasted the code, but the chat still doesn't appear
 
 - Clear your website's cache and any caching plugin's cache, then check the live page in a private window.
 - WP Rocket's **Delay JavaScript execution** holds scripts back until the visitor scrolls or moves: exclude the AlloPlace script from it.
-- Cloudflare's **Rocket Loader** can break scripts: add `data-cfasync="false"` to the snippet's script tag, before `src`.
+- Cloudflare's **Rocket Loader** can break scripts: add `data-cfasync="false"` to the widget code's script tag, before `src`.
 - A cookie consent tool can block the chat until visitors accept cookies.
 - A Content Security Policy on your site can block it, and the browser's console then says it refused to load the script. Allow https://ca.alloplace.com for scripts and frames.
-- Check that the snippet went in as code, not as text on the page.
+- Check that the widget's code went in as code, not as text on the page.
 
 Also asked as: chat not loading, caching plugin, Rocket Loader, WP Rocket, content security policy, cookie banner, pasted the code but the chat doesn't show up, code not working.
 

@@ -25,51 +25,90 @@
   },
   "widget": {
     "title": "Widget de site web",
-    "description": "Intégrez le widget de clavardage à votre site web.",
-    "created": {
-      "title": "Clé de widget créée",
-      "description": "Vous pouvez copier ce code à tout moment dans les réglages du widget ci-dessous.",
-      "copy": "Copier",
-      "copied": "Copié",
-      "copySnippet": "Copier le code d’intégration",
-      "hint": "Ajoutez le code à une page d’une origine autorisée. Le widget se charge automatiquement.",
-      "done": "Terminé"
-    },
-    "create": {
-      "title": "Créer une clé de widget",
-      "description": "Chaque clé appartient à cet espace de travail et possède sa propre liste d’origines autorisées.",
-      "action": "Créer la clé de widget"
-    },
+    "description": "Ajoutez un clavardage ou un bouton Parler à votre site web.",
     "restricted": {
       "title": "Les nouveaux widgets de site web ne sont pas encore disponibles",
       "description": "Nous ne délivrons pas encore de nouvelles clés de widget. Les widgets existants continuent de fonctionner et vous pouvez toujours les modifier ou les mettre en pause ci-dessous."
     },
+    "list": {
+      "title": "Vos widgets",
+      "description": "Chaque widget ajoute un clavardage ou un bouton Parler aux sites web que vous indiquez. Ouvrez-en un pour le modifier ou copier son code.",
+      "new": "Nouveau widget",
+      "loading": "Chargement de vos widgets…",
+      "unavailable": "Impossible de charger vos widgets pour le moment. Actualisez la page pour réessayer.",
+      "empty": "Aucun widget pour l'instant.",
+      "emptyHint": "Créez-en un pour ajouter un clavardage ou un bouton Parler à votre site web.",
+      "showRevoked_one": "Afficher {{count}} widget révoqué",
+      "showRevoked_many": "Afficher {{count}} widgets révoqués",
+      "showRevoked_other": "Afficher {{count}} widgets révoqués",
+      "hideRevoked": "Masquer les widgets révoqués",
+      "readOnly": "Seuls les propriétaires et les administrateurs de cette entreprise peuvent modifier les widgets. Vous pouvez tout de même copier leur code.",
+      "untitled": "Widget sans nom",
+      "lastUsed": "Utilisé le {{date}}",
+      "neverUsed": "Jamais utilisé",
+      "unsaved": "Modifications non enregistrées",
+      "moreWebsites": "+{{count}}"
+    },
+    "create": {
+      "title": "Nouveau widget",
+      "description": "Nommez-le et indiquez les sites web où il fonctionnera. Vous pourrez modifier son apparence et ses options de clavardage juste après.",
+      "startFrom": "Point de départ",
+      "startFromDefault": "L'apparence et les options par défaut",
+      "startFromCopy": "Une copie de {{name}}",
+      "startFromHint": "Copie l'apparence et les options de clavardage d'un widget que vous avez déjà.",
+      "cancel": "Annuler",
+      "action": "Créer le widget"
+    },
+    "created": {
+      "title": "Votre widget est prêt",
+      "description": "Copiez son code et collez-le dans {{website}}. Vous pourrez le copier de nouveau à tout moment depuis les réglages du widget.",
+      "descriptionAny": "Copiez son code et collez-le dans votre site web. Vous pourrez le copier de nouveau à tout moment depuis les réglages du widget.",
+      "customize": "Modifier l'apparence et les options",
+      "done": "Terminé"
+    },
+    "sections": {
+      "general": "Général",
+      "look": "Apparence",
+      "options": "Options de clavardage",
+      "install": "Ajouter à votre site web"
+    },
     "fields": {
-      "label": "Étiquette",
-      "labelPlaceholder": "Site principal",
-      "origins": "Origines autorisées (liste des sites web autorisés à héberger un widget de clavardage)",
+      "name": "Nom",
+      "namePlaceholder": "Site principal",
+      "nameHint": "Seule votre équipe le voit. Laissé vide, le widget prend le nom de son premier site web.",
+      "websites": "Sites web autorisés",
+      "websitesHint": "Liste des sites web autorisés à héberger un widget de clavardage. Tapez une adresse et appuyez sur Entrée. Chacune couvre toutes les pages de ce site.",
+      "websitesPlaceholder": "exemple.com",
+      "websitesAddMore": "Ajouter un autre site web",
+      "websitesInvalid": "« {{website}} » n'est pas une adresse de site web. Tapez-en une comme exemple.com.",
+      "websitesEmpty": "Ajoutez au moins un site web.",
+      "removeWebsite": "Retirer {{website}}",
       "color": "Couleur d’accent",
-      "position": "Position",
+      "colorPicker": "Choisir une couleur d’accent",
+      "colorPreset": "Utiliser {{color}}",
+      "position": "Position en bas de la page",
       "title": "Titre",
-      "titlePlaceholder": "Discutez avec nous",
+      "titleHint": "Laissé vide, le clavardage affiche {{name}}.",
+      "titleHintAny": "Laissé vide, le clavardage affiche le nom de votre entreprise.",
       "subtitle": "Sous-titre",
       "subtitlePlaceholder": "Nous répondons en quelques minutes",
       "greeting": "Message d’accueil",
       "greetingPlaceholder": "Bonjour. Comment pouvons-nous vous aider ?",
       "localeOverride": "Langue",
-      "leadEnabled": "Demander les coordonnées des visiteurs",
+      "leadForm": "Demander les coordonnées des visiteurs",
+      "leadFormHint": "Un bouton Laissez vos coordonnées s'affiche après le premier message du visiteur.",
       "requireEmail": "Courriel obligatoire",
       "requirePhone": "Téléphone obligatoire",
-      "showBeforeChat": "Demander avant le clavardage",
+      "showBeforeChat": "Demander aussi avant le début du clavardage",
       "liveChat": "Permettre aux visiteurs de clavarder avec votre équipe",
       "liveChatHint": "Pendant les heures d'ouverture, un visiteur qui demande à parler à une personne retrouve quelqu'un de votre équipe dans le clavardage. Votre équipe reçoit une alerte et répond depuis Messages. Si personne ne répond dans les 3 minutes, la réceptionniste propose de prendre un message.",
       "receptionist": "Réceptionniste",
       "receptionistHint": "Les clavardages et appels de ce widget vont à la réceptionniste choisie. Tant qu'elle est en pause, {{name}} y répond."
     },
     "positions": {
-      "bottomRight": "Bas à droite",
-      "bottomLeft": "Bas à gauche",
-      "bottomCenter": "Bas au centre"
+      "left": "Gauche",
+      "center": "Centre",
+      "right": "Droite"
     },
     "locales": {
       "visitor": "Langue du visiteur",
@@ -78,37 +117,42 @@
       "spanish": "Espagnol",
       "serbian": "Serbe"
     },
-    "leadCapture": {
-      "title": "Formulaire de coordonnées",
-      "enabled": "Activé"
-    },
     "status": {
       "active": "Actif",
       "disabled": "En pause",
       "revoked": "Révoqué"
     },
-    "keys": {
-      "title": "Clés de widget",
-      "fallbackBusiness": "Espace de travail actif",
-      "refresh": "Actualiser",
-      "loading": "Chargement des clés de widget...",
-      "unavailable": "Les clés de widget sont indisponibles.",
-      "empty": "Aucune clé de widget pour le moment.",
-      "untitled": "Widget sans nom",
+    "install": {
+      "choose": "Code à copier",
+      "chat": "Widget de clavardage",
+      "talk": "Bouton Parler seulement",
+      "chatHint": "Une bulle de clavardage dans le coin de chaque page, où les visiteurs clavardent avec votre réceptionniste.",
+      "talkHint": "Seulement un bouton qui lance un appel avec votre réceptionniste dans le navigateur du visiteur, sans le clavardage.",
+      "copy": "Copier le code",
+      "copied": "Code copié",
+      "where": "Collez-le juste avant la balise </body> de chaque page de {{website}} qui doit l'afficher. Utilisez le code du clavardage ou celui du bouton Parler sur une page, pas les deux.",
+      "whereAny": "Collez-le juste avant la balise </body> de chaque page qui doit l'afficher. Utilisez le code du clavardage ou celui du bouton Parler sur une page, pas les deux.",
+      "noCode": "Ce widget a été créé avant que les codes soient conservés, son code ne peut donc pas être affiché. Créez un nouveau widget pour obtenir un code à copier en tout temps."
+    },
+    "actions": {
+      "save": "Enregistrer les modifications",
+      "saved": "Enregistré",
+      "cancel": "Annuler",
       "pause": "Mettre en pause",
       "resume": "Reprendre",
-      "revoke": "Révoquer",
-      "revokeConfirm": "Révoquer cette clé de widget ? Les intégrations existantes cesseront de fonctionner.",
-      "save": "Enregistrer",
-      "saved": "Enregistré",
+      "revoke": "Révoquer…",
+      "revokeTitle": "Révoquer {{name}} ?",
+      "revokeDescription": "Les sites web qui utilisent son code cessent de l'afficher aussitôt. Un widget révoqué ne peut pas être réactivé : il faudra en créer un nouveau et mettre son code sur votre site web.",
+      "revokeConfirm": "Révoquer le widget",
+      "keep": "Garder le widget",
+      "pausedNote": "En pause : le clavardage et le bouton Parler de ce widget ne fonctionnent pas sur votre site web jusqu'à ce que vous le repreniez.",
+      "revokedNote": "Révoqué : les sites web ne peuvent plus utiliser ce widget. Créez un nouveau widget pour remettre un clavardage sur un site web.",
       "appearanceHint": "Les changements de couleur et de position s'appliquent à votre site en environ deux minutes.",
-      "snippet": "Code d'intégration",
-      "snippetCopied": "Code copié",
-      "noSnippet": "Ce widget a été créé avant l'enregistrement des codes d'intégration, son code ne peut donc pas être affiché. Créez un nouveau widget pour obtenir un code à copier en tout temps.",
-      "talkSnippet": "Code du bouton Parler",
-      "talkSnippetHint": "Seulement un bouton qui lance un appel avec votre réceptionniste dans le navigateur du visiteur, sans le clavardage. Utilisez l'un ou l'autre code sur une page, pas les deux.",
-      "copyTalkSnippet": "Copier le code du bouton Parler",
-      "lastUsed": "Dernière utilisation {{date}}"
+      "revokedToast": "{{name}} a été révoqué."
+    },
+    "alerts": {
+      "title": "Vos alertes pour les clavardages du site web",
+      "description": "Chaque membre de votre équipe choisit ses propres alertes. Les modifications sont enregistrées dès que vous les faites."
     }
   },
   "publicPage": {

@@ -63,7 +63,7 @@ To load the documents and FAQs without changing the receptionist, delete the `re
 
 ## After loading
 
-- **Put it on alloplace.com.** Sign in to the dashboard as the operator's account and open **AlloPlace Sales** from the business menu or the **All businesses** page. Create a widget on the **Website widget** screen with alloplace.com's addresses in **Allowed origins**, with and without www, and paste its snippet into the site's pages, such as the home, pricing and contact pages.
+- **Put it on alloplace.com.** Sign in to the dashboard as the operator's account and open **AlloPlace Sales** from the business menu or the **All businesses** page. Create a widget with **New widget** on the **Website widget** screen, with alloplace.com's addresses in **Allowed websites**, with and without www, and paste its code into the site's pages, such as the home, pricing and contact pages.
 - **Callbacks:** the assistant takes messages from owners who want a person, which wait under **Action required** on **Home**. On **Settings** > **Notifications**, turn on the alerts for whoever follows up, such as **Voice message captured** by text.
 - **A sales phone line, if you want one:** the managed plan can take a number on **Settings** > **Phone Number**. Publish it, or forward the phone number alloplace.com already shows to it. With a **Default transfer number** on **AI settings**, callers who ask for a person are put through to it; without one, the assistant takes a message.
 

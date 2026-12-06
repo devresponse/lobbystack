@@ -61,7 +61,7 @@ To load the documents and FAQs without changing the receptionist, delete the `re
 
 ## After loading
 
-- **Put it where people ask for help.** Sign in to the dashboard as the operator's account and open **AlloPlace Support** from the business menu or the **All businesses** page. Create a widget on the **Website widget** screen with alloplace.com's addresses in **Allowed origins**, and paste its snippet into the help and contact pages, or publish the business's page on **Settings** > **Public profile** and link to it.
+- **Put it where people ask for help.** Sign in to the dashboard as the operator's account and open **AlloPlace Support** from the business menu or the **All businesses** page. Create a widget with **New widget** on the **Website widget** screen, with alloplace.com's addresses in **Allowed websites**, and paste its code into the help and contact pages, or publish the business's page on **Settings** > **Public profile** and link to it.
 - **A phone line, if you want one:** the managed plan can take a number on **Settings** > **Phone Number**, which you then publish as the support line.
 - **Alerts:** on **Settings** > **Notifications**, turn on the alerts for whoever answers the messages the assistant takes.
 

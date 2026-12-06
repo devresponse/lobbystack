@@ -5,20 +5,20 @@ How to put AlloPlace's chat on your website, what visitors can do in it, how cha
 ## How do I add the AlloPlace chat to my website?
 
 1. Open **Website widget** in the sidebar, at https://ca.alloplace.com/settings/widget.
-2. Under **Create a widget key**, enter a **Label**, such as your website's name.
-3. In **Allowed origins**, enter your website's address, such as `https://example.com`. Add every address the site uses, separated by commas: with and without www are different, and so are http and https.
-4. Choose the colour, position, words and options you want.
-5. Select **Create widget key**, then **Copy embed snippet** and **Done**.
-6. Paste the snippet, one short line of code, into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your site. You can also send the snippet to whoever runs your website.
+2. Select **New widget**.
+3. In **Name**, enter a name your team will know it by, such as your website's name. Left empty, the widget is named after its website.
+4. In **Allowed websites**, type your website's address, such as `example.com`, and press Enter. Add every address the site uses: with and without www are different, and so are http and https.
+5. Select **Create widget**, then **Copy code** and **Done**.
+6. Paste the code, one short line, into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your site. You can also send the code to whoever runs your website.
 7. Open your website, select the chat button and send a test message. The chat shows on the **Messages** screen.
 
-Only the websites in **Allowed origins** can run your chat. Changes to a widget reach your website without a new snippet.
+To choose the chat's colour, position, words and options, select the widget's line on the **Website widget** screen, make your changes and select **Save changes**. Only the websites in **Allowed websites** can run your chat. Changes to a widget reach your website without new code.
 
-Also asked as: website widget, chat button, embed, chatbot on my site, add chat to my website, snippet, install chat.
+Also asked as: website widget, chat button, embed, embed code, chatbot on my site, add chat to my website, snippet, install chat.
 
 ## Does the chat work with WordPress, Wix, Squarespace or Shopify?
 
-Yes, with any website where you can add a line of code to every page, which website builders call custom code, code injection, or a header or footer script. Paste the snippet from **Copy embed snippet** there:
+Yes, with any website where you can add a line of code to every page, which website builders call custom code, code injection, or a header or footer script. Paste the code from **Copy code** there:
 
 - **WordPress:** on your own WordPress site, in the footer with a header and footer plugin such as WPCode. WordPress.com sites need a plan that allows custom code.
 - **Wix:** in the site's dashboard, **Settings**, then **Custom Code** under **Development & integrations**, on all pages, at the end of the body. Wix runs custom code only on a published site with a connected domain, which needs a Premium plan.
@@ -26,7 +26,7 @@ Yes, with any website where you can add a line of code to every page, which webs
 - **Shopify:** **Online Store** > **Themes** > **Edit code**, in `theme.liquid` just before `</body>`. Back up the theme first.
 - **Webflow:** the site's custom code settings, in the footer, on a paid site plan.
 
-Publish, then add the site's exact addresses to **Allowed origins**, including the www and non-www versions and any preview address you test on.
+Publish, then add the site's exact addresses to **Allowed websites**, including the www and non-www versions and any preview address you test on.
 
 Also asked as: WordPress plugin, Wix chat, Squarespace code injection, Shopify chat, Webflow, where do I paste the code.
 
@@ -46,7 +46,7 @@ The receptionist's replies are labelled **Assistant**, and the call button, **Ta
 
 ## Can the chat collect visitors' contact details?
 
-Yes. On the widget's card, under **Lead form**, tick **Enabled**. You can make email or phone required, and ask before the chat starts. A visitor who leaves an email address or a phone number is added to your **Contacts**, or matched to the contact that already has it. A name alone doesn't make a contact.
+Yes. Select the widget's line on the **Website widget** screen and, under **Chat options**, turn on **Ask visitors for their contact details**, then select **Save changes**. You can make email or phone required, and also ask before the chat starts. A visitor who leaves an email address or a phone number is added to your **Contacts**, or matched to the contact that already has it. A name alone doesn't make a contact.
 
 ## Can my team join a website chat?
 

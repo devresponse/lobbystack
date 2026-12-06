@@ -50,7 +50,7 @@ Also asked as: QR not working, scan doesn't work, page not found, wrong listing 
 
 ## The chat doesn't show on my website
 
-Check that the snippet is on the page and that your website builder published the change, then reload the live page, not a preview. If the chat opens but says **This website is not authorized to load this widget**, add the site's exact address to **Allowed origins** on the **Website widget** screen: an address with www and one without it are different, and so are http and https. **This widget is not available** means the widget is paused or revoked.
+Check that the widget's code is on the page and that your website builder published the change, then reload the live page, not a preview. If the chat opens but says **This website is not authorized to load this widget**, add the site's exact address to the widget's **Allowed websites** on the **Website widget** screen and select **Save changes**: an address with www and one without it are different, and so are http and https. **This widget is not available** means the widget is paused or revoked.
 
 Also asked as: widget not showing, chat button missing, not authorized, embed not working.
 

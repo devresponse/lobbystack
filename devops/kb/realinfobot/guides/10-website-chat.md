@@ -11,18 +11,18 @@ The assistant answers chats from your listing's facts, in the language the visit
 ## How do I add the chat to my own website?
 
 1. Open **Website widget** in the sidebar.
-2. Under **Create a widget key**, enter a **Label**, such as your website's name.
-3. In **Allowed origins**, enter your website's address, such as `https://example.com`. Add every address the site uses, separated by commas: an address with www and one without it are different, and so are http and https.
-4. Choose the color, position, words and options you want.
-5. Select **Create widget key**, then **Copy embed snippet** and **Done**.
-6. Paste the snippet, one short line of code, into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your site. You can also send the snippet to whoever manages your website.
+2. Select **New widget**.
+3. In **Name**, enter a name your team will know it by, such as your website's name. Left empty, the widget is named after its website.
+4. In **Allowed websites**, type your website's address, such as `example.com`, and press Enter. Add every address the site uses: an address with www and one without it are different, and so are http and https.
+5. Select **Create widget**, then **Copy code** and **Done**.
+6. Paste the code, one short line, into every page that should show the chat, or into the place your website builder takes custom code for all pages, and publish your site. You can also send the code to whoever manages your website.
 7. Open your website, select the chat button and send a test message. The chat shows on the **Messages** screen.
 
-Only the websites in **Allowed origins** can run your chat. Changes to a widget reach your website without a new snippet. With several listings, each widget names the AI agent that answers it.
+To choose the chat's color, position, words and options, select the widget's line on the **Website widget** screen, make your changes and select **Save changes**. Only the websites in **Allowed websites** can run your chat. Changes to a widget reach your website without new code. With several listings, each widget names the AI agent that answers it.
 
 If the **Website widget** screen says new widgets aren't available yet, email support@realinfobot.com.
 
-Also asked as: website widget, chat button, embed, chatbot on my site, add to WordPress, Wix, Squarespace, snippet.
+Also asked as: website widget, chat button, embed, embed code, chatbot on my site, add to WordPress, Wix, Squarespace, snippet.
 
 ## Can my team join a website chat?
 
@@ -32,7 +32,7 @@ With **Let visitors chat with your team** turned on for the widget, a visitor ca
 
 ## Can the chat collect buyers' contact details?
 
-Yes. On the widget's card, under **Lead form**, tick **Enabled**. You can make email or phone required, and ask before the chat starts. A visitor who leaves an email address or phone number is added to your **Contacts**, or matched to the contact that already has it. A name alone doesn't make a contact.
+Yes. Select the widget's line on the **Website widget** screen and, under **Chat options**, turn on **Ask visitors for their contact details**, then select **Save changes**. You can make email or phone required, and also ask before the chat starts. A visitor who leaves an email address or phone number is added to your **Contacts**, or matched to the contact that already has it. A name alone doesn't make a contact.
 
 ## How are website chats counted?
 

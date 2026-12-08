@@ -144,8 +144,8 @@ export default defineRailway((ctx) => {
       GOOGLE_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/google/callback",
       // Optional user input for the other calendars, each offered only with all of its own variables
       // (docs/features/calendar-integrations.md): an app registered in Microsoft Entra for Outlook,
-      // an OAuth client Cal.com approved, and an OAuth app on Calendly's developer portal with its
-      // webhook signing key. Each one's redirect URI is filled in here; the worker references them all.
+      // an OAuth client Cal.com approved, and an OAuth app on Calendly's developer portal. Each
+      // one's redirect URI is filled in here; the worker references them all.
       MICROSOFT_CLIENT_ID: preserve(),
       MICROSOFT_CLIENT_SECRET: preserve(),
       MICROSOFT_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/microsoft/callback",
@@ -156,7 +156,6 @@ export default defineRailway((ctx) => {
       CALENDLY_CLIENT_ID: preserve(),
       CALENDLY_CLIENT_SECRET: preserve(),
       CALENDLY_REDIRECT_URI: "${{APP_BASE_URL}}/api/calendar/calendly/callback",
-      CALENDLY_WEBHOOK_SIGNING_KEY: preserve(),
       // Other role URLs are built from DATABASE_URL and the role passwords (packages/db roleDatabaseUrl).
       DATABASE_URL: roleUrl("lobbystack_app", "LOBBYSTACK_APP_PASSWORD"),
       LOBBYSTACK_AUTH_PASSWORD: "${{Postgres.LOBBYSTACK_AUTH_PASSWORD}}",
@@ -219,7 +218,6 @@ export default defineRailway((ctx) => {
       CALENDLY_CLIENT_ID: "${{admin.CALENDLY_CLIENT_ID}}",
       CALENDLY_CLIENT_SECRET: "${{admin.CALENDLY_CLIENT_SECRET}}",
       CALENDLY_REDIRECT_URI: "${{admin.CALENDLY_REDIRECT_URI}}",
-      CALENDLY_WEBHOOK_SIGNING_KEY: "${{admin.CALENDLY_WEBHOOK_SIGNING_KEY}}",
       DATABASE_URL: roleUrl("lobbystack_worker", "LOBBYSTACK_WORKER_PASSWORD"),
       LOBBYSTACK_DISPATCHER_PASSWORD: "${{Postgres.LOBBYSTACK_DISPATCHER_PASSWORD}}",
       ENCRYPTION_KEY: "${{admin.ENCRYPTION_KEY}}",

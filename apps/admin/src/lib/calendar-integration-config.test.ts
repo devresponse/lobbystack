@@ -4,7 +4,7 @@ import { calendarIntegrationConfigured, calendarIntegrationStartupNotice, calend
 
 const microsoft = { MICROSOFT_CLIENT_ID: "11111111-2222-3333-4444-555555555555", MICROSOFT_CLIENT_SECRET: "secret", MICROSOFT_REDIRECT_URI: "https://app.example.test/api/calendar/microsoft/callback" };
 const calcom = { CALCOM_CLIENT_ID: "client", CALCOM_CLIENT_SECRET: "secret", CALCOM_REDIRECT_URI: "https://app.example.test/api/calendar/calcom/callback" };
-const calendly = { CALENDLY_CLIENT_ID: "client", CALENDLY_CLIENT_SECRET: "secret", CALENDLY_REDIRECT_URI: "https://app.example.test/api/calendar/calendly/callback", CALENDLY_WEBHOOK_SIGNING_KEY: "signing-key" };
+const calendly = { CALENDLY_CLIENT_ID: "client", CALENDLY_CLIENT_SECRET: "secret", CALENDLY_REDIRECT_URI: "https://app.example.test/api/calendar/calendly/callback" };
 
 describe("the calendar integrations' variables", () => {
   it("offers each integration only with all of its own", () => {
@@ -21,7 +21,7 @@ describe("the calendar integrations' variables", () => {
 
   it("leaves the Microsoft tenant optional", () => {
     expect(missingCalendarIntegrationVariables("microsoft", microsoft)).toEqual([]);
-    expect(missingCalendarIntegrationVariables("calendly", { ...calendly, CALENDLY_WEBHOOK_SIGNING_KEY: "" })).toEqual(["CALENDLY_WEBHOOK_SIGNING_KEY"]);
+    expect(missingCalendarIntegrationVariables("calendly", { ...calendly, CALENDLY_REDIRECT_URI: "" })).toEqual(["CALENDLY_REDIRECT_URI"]);
   });
 
   it("refuses in each integration's own words and code", () => {
@@ -36,7 +36,7 @@ describe("the calendar integrations' variables", () => {
       missing: ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET"],
       detail: expect.stringMatching(/^MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET are missing, so Outlook Calendar is off: .* set all three on the admin and the worker, and deploy\.$/),
     });
-    expect(calendarIntegrationStartupNotice("calendly", {})?.detail).toMatch(/^CALENDLY_CLIENT_ID, CALENDLY_CLIENT_SECRET, CALENDLY_REDIRECT_URI and CALENDLY_WEBHOOK_SIGNING_KEY are missing, so Calendly is off: .* set all four/);
+    expect(calendarIntegrationStartupNotice("calendly", {})?.detail).toMatch(/^CALENDLY_CLIENT_ID, CALENDLY_CLIENT_SECRET and CALENDLY_REDIRECT_URI are missing, so Calendly is off: .* set all three/);
     expect(calendarIntegrationStartupNotice("calcom", { NEXT_PHASE: "phase-production-build" })).toBeNull();
   });
 });

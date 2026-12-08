@@ -1,7 +1,7 @@
 import { and, asc, count, eq, ilike, inArray, isNull } from "drizzle-orm";
 
 import { enqueueOutbox, searchPattern, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { agentRules, businesses, businessHours, closures, phoneNumbers, services, staff, staffServiceAssignments } from "@lobbystack/db";
+import { agentRules, businesses, businessHours, closures, phoneNumbers, schedulerServiceLinks, services, staff, staffServiceAssignments } from "@lobbystack/db";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { normalizeHoursWindows } from "../hours";
@@ -112,12 +112,13 @@ export async function deleteService(
   });
 }
 
-/** Marks a service deleted, as deleteService explains, and drops its staff. False when there is no such service. Callers authorize first. */
+/** Marks a service deleted, as deleteService explains, and drops its staff and its link to a scheduler's event type. False when there is no such service. Callers authorize first. */
 export async function deleteServiceInTransaction(tx: DatabaseTransaction, input: { businessId: string; serviceId: string }): Promise<boolean> {
   const now = new Date();
   const [service] = await tx.update(services).set({ active: false, deletedAt: now, updatedAt: now }).where(and(eq(services.id, input.serviceId), eq(services.businessId, input.businessId), isNull(services.deletedAt))).returning({ id: services.id });
   if (!service) return false;
   await tx.delete(staffServiceAssignments).where(and(eq(staffServiceAssignments.businessId, input.businessId), eq(staffServiceAssignments.serviceId, service.id)));
+  await tx.delete(schedulerServiceLinks).where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.serviceId, service.id)));
   await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId: input.businessId, aggregateType: "service", aggregateId: service.id, dedupeKey: `service:${service.id}:snapshot:${Date.now()}`, payload: { businessId: input.businessId, reason: "service_deleted" } });
   return true;
 }

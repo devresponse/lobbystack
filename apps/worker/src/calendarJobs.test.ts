@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-const mocks = vi.hoisted(() => ({ transaction: vi.fn(), token: vi.fn(), update: vi.fn(), updateTx: vi.fn(), mark: vi.fn(), busy: vi.fn(), backfill: vi.fn(), record: vi.fn() }));
+const mocks = vi.hoisted(() => ({ transaction: vi.fn(), token: vi.fn(), update: vi.fn(), updateTx: vi.fn(), mark: vi.fn(), busy: vi.fn(), backfill: vi.fn(), record: vi.fn(), scheduler: vi.fn(), repair: vi.fn() }));
 vi.mock("@lobbystack/db", async (original) => ({ ...await original<typeof import("@lobbystack/db")>(), withBusinessTransaction: mocks.transaction }));
-vi.mock("@lobbystack/domain", () => ({ CALENDAR_SYNC_HORIZON_MS: 90 * 86400_000, resolveCalendarAccessToken: mocks.token, updateAppointmentSyncState: mocks.update, updateAppointmentSyncStateInTransaction: mocks.updateTx, markCalendarConnectionSync: mocks.mark, queueUnsyncedAppointmentSyncs: mocks.backfill, upsertBusyBlocks: mocks.busy, recordProductEvent: mocks.record }));
+vi.mock("@lobbystack/domain", () => ({ CALENDAR_SYNC_HORIZON_MS: 90 * 86400_000, resolveCalendarAccessToken: mocks.token, updateAppointmentSyncState: mocks.update, updateAppointmentSyncStateInTransaction: mocks.updateTx, markCalendarConnectionSync: mocks.mark, queueUnsyncedAppointmentSyncs: mocks.backfill, upsertBusyBlocks: mocks.busy, recordProductEvent: mocks.record, syncSchedulerAppointment: mocks.scheduler, repairSchedulerConnections: mocks.repair }));
 import { reconcileBusinessCalendar, syncAppointmentCalendar } from "./calendarJobs";
 
 type Chain = Promise<unknown[]> & { from: () => Chain; innerJoin: () => Chain; leftJoin: () => Chain; where: () => Chain; orderBy: () => Chain; limit: () => Chain };
@@ -20,8 +20,34 @@ beforeEach(() => {
   provider.upsertEvent.mockResolvedValue({ externalEventId: "event" });
   provider.deleteEvent.mockResolvedValue(undefined);
   provider.getBusyBlocks.mockResolvedValue([]);
+  // Appointments here are LobbyStack's own, not copies of a scheduler's bookings.
+  mocks.scheduler.mockResolvedValue(undefined);
+  mocks.repair.mockResolvedValue(0);
 });
 afterEach(() => vi.unstubAllEnvs());
+
+it("leaves a copy of a scheduler's booking to the scheduler and never writes it to the mirrored calendar", async () => {
+  mocks.scheduler.mockResolvedValueOnce({ status: "completed", entityId: "appointment" });
+  const payload = { appointmentId: "appointment", action: "follow" };
+  await expect(syncAppointmentCalendar(dependencies, { businessId: "business", appointmentId: "appointment", payload })).resolves.toEqual({ status: "completed", entityId: "appointment" });
+  expect(mocks.scheduler).toHaveBeenCalledWith(dependencies.domain, { businessId: "business", appointmentId: "appointment", payload });
+  expect(provider.upsertEvent).not.toHaveBeenCalled();
+  expect(provider.deleteEvent).not.toHaveBeenCalled();
+  expect(mocks.transaction).not.toHaveBeenCalled();
+});
+
+it("follows a scheduler's bookings even where no mirrored calendar provider is configured", async () => {
+  mocks.scheduler.mockResolvedValueOnce({ status: "skipped", entityId: "appointment" });
+  await expect(syncAppointmentCalendar({ domain: dependencies.domain }, { businessId: "business", appointmentId: "appointment" })).resolves.toEqual({ status: "skipped", entityId: "appointment" });
+  expect(mocks.scheduler).toHaveBeenCalledOnce();
+});
+
+it("checks the business's schedulers on every reconcile, with or without mirrored calendars", async () => {
+  mocks.repair.mockResolvedValueOnce(3);
+  await expect(reconcileBusinessCalendar({ domain: dependencies.domain }, "business")).resolves.toEqual({ status: "completed", entityId: "business" });
+  expect(mocks.repair).toHaveBeenCalledWith(dependencies.domain, { businessId: "business" });
+  await expect(reconcileBusinessCalendar({ domain: dependencies.domain }, "business")).resolves.toEqual({ status: "skipped", entityId: "business" });
+});
 
 it("rereads durable cancellation state and deletes instead of rewriting the event", async () => {
   batches = [[appointment], [{ ...appointment, status: "canceled" }]];

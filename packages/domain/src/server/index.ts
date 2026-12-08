@@ -73,6 +73,7 @@ export * from "./receptionistEntryPoints";
 export * from "./receptionistRecords";
 export * from "./productEvents";
 export * from "./rules";
+export * from "./schedulers";
 export * from "./sms";
 export * from "./starterKnowledge";
 export * from "./starterKnowledgeLoader";

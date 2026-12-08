@@ -19,6 +19,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { PageHeader } from "@/components/page-header";
 import { surfaceClassName } from "@/components/ui/surface";
 import { CALENDAR_INTEGRATION_KEYS, isCalendarIntegrationName, MirrorCalendarAlert, MirrorCalendarCard, MirrorCalendarDialog, mirrorCalendarState, useCalendarConnect, type CalendarIntegrationName, type MirrorCalendarName, type MirrorCalendarState } from "@/components/calendar-mirror-card";
+import { SchedulerAlert, SchedulerCard, SchedulerDialog, SCHEDULERS, schedulersQueryKey, schedulerState, useSchedulers, type SchedulerName, type SchedulerState } from "@/components/scheduler-card";
 import { useTelemetry } from "@/components/product-analytics";
 import { cn } from "@/lib/utils";
 
@@ -28,11 +29,11 @@ const MIRRORS: readonly MirrorCalendarName[] = ["google", "microsoft"];
 /**
  * Which calendar integrations the deployment offers, which the page reads on the server from each one's variables
  * (docs/features/timezone-and-calendar.md, docs/features/calendar-integrations.md): googleCalendar needs
- * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI, outlookCalendar the three MICROSOFT_ ones. Without them
- * there is no way to connect that calendar, so its card shows only to a business that connected it before, which can't
- * sync now and can only be disconnected.
+ * GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET and GOOGLE_REDIRECT_URI, outlookCalendar the three MICROSOFT_ ones, calcom the
+ * three CALCOM_ ones and calendly the three CALENDLY_ ones. Without them there is no way to connect that integration, so
+ * its card shows only to a business that connected it before, which can't use it now and can only disconnect it.
  */
-export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar = false }: { googleCalendar?: boolean; outlookCalendar?: boolean }) {
+export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar = false, calcom = false, calendly = false }: { googleCalendar?: boolean; outlookCalendar?: boolean; calcom?: boolean; calendly?: boolean }) {
   const { t } = useTranslation("settings");
   const telemetry = useTelemetry();
   const searchParams = useSearchParams();
@@ -51,6 +52,9 @@ export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar
   const failedOn = MIRRORS.find((provider) => configured[provider]);
   const mirrors = Object.fromEntries(MIRRORS.map((provider) => [provider, mirrorCalendarState(provider, configured[provider], integrations.data, integrations.isError && failedOn === provider)])) as Record<MirrorCalendarName, MirrorCalendarState>;
   const connect = useCalendarConnect(business?.businessId);
+  const schedulerConfigured: Record<SchedulerName, boolean> = { calcom, calendly };
+  const schedulers = useSchedulers(business?.businessId, canManage);
+  const schedulerStates = Object.fromEntries(SCHEDULERS.map((provider) => [provider, schedulerState(provider, schedulerConfigured[provider], schedulers.data)])) as Record<SchedulerName, SchedulerState>;
 
   const googleShown = mirrors.google.shown;
   const outlookShown = mirrors.microsoft.shown;
@@ -67,7 +71,7 @@ export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar
     if (!isCalendarIntegrationName(calendar) || !status || handledCallback.current === key) return;
     handledCallback.current = key;
     const words = CALENDAR_INTEGRATION_KEYS[calendar];
-    if (status === "success") { if (business) telemetry.track("web.integration.calendar_connect_completed", { businessId: business.businessId, provider: calendar }); toast.success(t(`integrations.${words}.connectedSuccess`)); void queryClient.invalidateQueries({ queryKey: ["integrations", business?.businessId] }); setOpenCalendar(calendar); }
+    if (status === "success") { if (business) telemetry.track("web.integration.calendar_connect_completed", { businessId: business.businessId, provider: calendar }); toast.success(t(`integrations.${words}.connectedSuccess`)); void queryClient.invalidateQueries({ queryKey: ["integrations", business?.businessId] }); void queryClient.invalidateQueries({ queryKey: schedulersQueryKey(business?.businessId) }); setOpenCalendar(calendar); }
     else { if (business) telemetry.track("web.integration.calendar_connect_failed", { businessId: business.businessId, provider: calendar }); toast.error(t(status === "unavailable" ? `integrations.${words}.unavailableConnect` : `integrations.${words}.connectFailed`)); }
   }, [business, queryClient, searchParams, t, telemetry]);
 
@@ -75,7 +79,8 @@ export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar
     <div className="flex flex-col gap-6">
       <PageHeader title={t("sections.integrations")} />
       {MIRRORS.filter((provider) => mirrors[provider].warn).map((provider) => <MirrorCalendarAlert key={provider} provider={provider} />)}
-      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{MIRRORS.filter((provider) => mirrors[provider].shown).map((provider) => <MirrorCalendarCard key={provider} canManage={canManage} loading={integrations.isLoading} onConnect={() => void connect(provider)} onOpen={() => setOpenCalendar(provider)} provider={provider} state={mirrors[provider]} />)}<li className={`${surfaceClassName} p-4`}>
+      {SCHEDULERS.filter((provider) => schedulerStates[provider].needsAttention).map((provider) => <SchedulerAlert key={provider} provider={provider} />)}
+      <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{MIRRORS.filter((provider) => mirrors[provider].shown).map((provider) => <MirrorCalendarCard key={provider} canManage={canManage} loading={integrations.isLoading} onConnect={() => void connect(provider)} onOpen={() => setOpenCalendar(provider)} provider={provider} state={mirrors[provider]} />)}{SCHEDULERS.filter((provider) => schedulerStates[provider].shown).map((provider) => <SchedulerCard key={provider} canManage={canManage} loading={schedulers.isLoading} onConnect={() => void connect(provider)} onOpen={() => setOpenCalendar(provider)} provider={provider} state={schedulerStates[provider]} />)}<li className={`${surfaceClassName} p-4`}>
         <div className="mb-8 flex items-center justify-between gap-3"><div className="flex size-10 shrink-0 items-center justify-center"><Webhook aria-hidden="true" className="size-7" /></div><Button disabled={!canManage} nativeButton={false} render={<Link href="/integrations/webhooks" />} size="sm" variant="outline">{t("integrations.actions.manage")}</Button></div>
         <div className="flex flex-col gap-1"><h2 className="type-section-title text-lg">{t("integrations.cards.webhooks.title")}</h2><p className="type-body-muted line-clamp-2">{t("integrations.cards.webhooks.description")}</p></div>
       </li>{zapierUrl ? <li className={`${surfaceClassName} p-4`}>
@@ -105,5 +110,6 @@ export function LiveIntegrationsSurface({ googleCalendar = true, outlookCalendar
       <p className="type-body-muted px-6 pb-6">{t("integrations.make.bookingNote")}</p>
     </DialogContent></Dialog> : null}
     {MIRRORS.filter((provider) => mirrors[provider].shown).map((provider) => <MirrorCalendarDialog key={provider} businessId={business?.businessId} canManage={canManage} configured={configured[provider]} onConnect={() => void connect(provider)} onOpenChange={(open) => setOpenCalendar(open ? provider : null)} open={openCalendar === provider} provider={provider} state={mirrors[provider]} />)}
+    {SCHEDULERS.filter((provider) => schedulerStates[provider].shown).map((provider) => <SchedulerDialog key={provider} businessId={business?.businessId} canManage={canManage} connections={schedulers.data?.connections ?? []} onConnect={() => void connect(provider)} onOpenChange={(open) => setOpenCalendar(open ? provider : null)} open={openCalendar === provider} provider={provider} state={schedulerStates[provider]} />)}
   </>;
 }

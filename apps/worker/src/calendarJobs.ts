@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
 import { appointments, businesses, calendarConnections, contacts, services, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { CALENDAR_SYNC_HORIZON_MS, markCalendarConnectionSync, queueUnsyncedAppointmentSyncs, recordProductEvent, resolveCalendarAccessToken, updateAppointmentSyncState, updateAppointmentSyncStateInTransaction, upsertBusyBlocks, type DomainContext } from "@lobbystack/domain";
+import { CALENDAR_SYNC_HORIZON_MS, markCalendarConnectionSync, queueUnsyncedAppointmentSyncs, recordProductEvent, repairSchedulerConnections, resolveCalendarAccessToken, syncSchedulerAppointment, updateAppointmentSyncState, updateAppointmentSyncStateInTransaction, upsertBusyBlocks, type DomainContext } from "@lobbystack/domain";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 import { redactOtelExceptionText } from "@lobbystack/telemetry/node";
 import { isCalendarProviderName, type CalendarProvider, type CalendarProviderName } from "@lobbystack/providers/calendars/types";
@@ -34,9 +34,13 @@ async function accessToken(dependencies: Dependencies, operations: CalendarOpera
   });
 }
 
-export async function syncAppointmentCalendar(dependencies: Dependencies, input: { businessId: string; appointmentId: string }): Promise<JobResult> {
+export async function syncAppointmentCalendar(dependencies: Dependencies, input: { businessId: string; appointmentId: string; payload?: Record<string, unknown> }): Promise<JobResult> {
   const { businessId, appointmentId } = input;
-  if (!dependencies.calendar || !appointmentId) return { status: "skipped", entityId: appointmentId };
+  if (!appointmentId) return { status: "skipped", entityId: appointmentId };
+  // A copy of a scheduler's booking is the scheduler's to change; the mirror never writes it.
+  const scheduled = await syncSchedulerAppointment(dependencies.domain, input);
+  if (scheduled) return scheduled;
+  if (!dependencies.calendar) return { status: "skipped", entityId: appointmentId };
   const load = async (tx: DatabaseTransaction) => (await tx.select({
     id: appointments.id, status: appointments.status, startsAt: appointments.startsAt, endsAt: appointments.endsAt,
     externalEventId: appointments.calendarExternalId, serviceName: services.name, contactName: contacts.name,
@@ -102,7 +106,9 @@ export async function syncAppointmentCalendar(dependencies: Dependencies, input:
 }
 
 export async function reconcileBusinessCalendar(dependencies: Dependencies, businessId: string): Promise<JobResult> {
-  if (!dependencies.calendar) return { status: "skipped", entityId: businessId };
+  // Each connected scheduler's copies are read again here too, every six hours.
+  const repaired = await repairSchedulerConnections(dependencies.domain, { businessId });
+  if (!dependencies.calendar) return { status: repaired ? "completed" : "skipped", entityId: businessId };
   // The business's time zone places all-day events where a provider gives only their dates.
   const connections = await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => tx.select({ id: calendarConnections.id, calendarId: calendarConnections.selectedCalendarId, staffId: calendarConnections.staffId, status: calendarConnections.status, provider: calendarConnections.provider, timezone: businesses.timezone }).from(calendarConnections).innerJoin(businesses, eq(businesses.id, calendarConnections.businessId)).where(and(eq(calendarConnections.businessId, businessId), ne(calendarConnections.status, "disconnected"))));
   let synced = 0;

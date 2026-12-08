@@ -14,8 +14,8 @@ export const CALENDAR_INTEGRATION_VARIABLES = {
   microsoft: ["MICROSOFT_CLIENT_ID", "MICROSOFT_CLIENT_SECRET", "MICROSOFT_REDIRECT_URI"],
   // An OAuth client Cal.com approved.
   calcom: ["CALCOM_CLIENT_ID", "CALCOM_CLIENT_SECRET", "CALCOM_REDIRECT_URI"],
-  // An OAuth app on Calendly's developer portal, with the webhook signing key Calendly showed when it was made.
-  calendly: ["CALENDLY_CLIENT_ID", "CALENDLY_CLIENT_SECRET", "CALENDLY_REDIRECT_URI", "CALENDLY_WEBHOOK_SIGNING_KEY"],
+  // An OAuth app on Calendly's developer portal. Each connection signs its webhooks with a key of its own.
+  calendly: ["CALENDLY_CLIENT_ID", "CALENDLY_CLIENT_SECRET", "CALENDLY_REDIRECT_URI"],
 } as const;
 
 export type CalendarIntegration = keyof typeof CALENDAR_INTEGRATION_VARIABLES;
@@ -57,9 +57,8 @@ export function calendarIntegrationStartupNotice(integration: CalendarIntegratio
   const missing = missingCalendarIntegrationVariables(integration, env);
   if (!missing.length) return null;
   const label = CALENDAR_INTEGRATION_LABELS[integration];
-  const all = CALENDAR_INTEGRATION_VARIABLES[integration].length;
   return {
     missing,
-    detail: `${names(missing)} ${missing.length === 1 ? "is" : "are"} missing, so ${label} is off: the Integrations page offers no Connect, the connect routes and links refuse, and a business that connected it before sees it marked Unavailable, with only Disconnect. To offer it, set all ${all === 3 ? "three" : "four"} on the admin and the worker, and deploy.`,
+    detail: `${names(missing)} ${missing.length === 1 ? "is" : "are"} missing, so ${label} is off: the Integrations page offers no Connect, the connect routes and links refuse, and a business that connected it before sees it marked Unavailable, with only Disconnect. To offer it, set all three on the admin and the worker, and deploy.`,
   };
 }

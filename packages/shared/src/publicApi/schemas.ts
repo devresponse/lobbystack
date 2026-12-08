@@ -50,6 +50,7 @@ export const apiErrorCodes = [
   "key_owner_inactive",
   "plan_limit_reached",
   "phone_numbers_unavailable",
+  "scheduler_unavailable",
 ] as const;
 export type ApiErrorCode = (typeof apiErrorCodes)[number];
 
@@ -1274,7 +1275,8 @@ export const apiAppointmentCreateSchema = z.strictObject({
   contact_id: id.optional().describe("An existing contact with a phone number. Provide contact_id or contact_phone."),
   contact_phone: e164.optional(),
   contact_name: z.string().trim().min(1).max(200).optional(),
-  staff_id: id.optional().describe("Book with this active staff member. Without it, one who is free is picked."),
+  contact_email: z.email().max(254).optional().describe("The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation."),
+  staff_id: id.optional().describe("Book with this active staff member. Without it, one who is free is picked. Not for a service that books in a connected scheduler, which picks the host."),
   sms_consent: z.boolean().optional().describe("True only if the customer agreed to receive confirmation and reminder texts. Used only when the business texts from its own number: a cloud-mode business without one texts from the deployment's shared number, and only the receptionist can collect that consent, on a call."),
 }).refine((value) => Boolean(value.contact_id || value.contact_phone), { error: "Provide contact_id or contact_phone.", path: ["contact_phone"] });
 

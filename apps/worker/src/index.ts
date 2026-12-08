@@ -8,6 +8,7 @@ import { FirecrawlProvider } from "@lobbystack/providers/crawling/firecrawl";
 import { SmtpEmailProvider } from "@lobbystack/providers/email/smtp";
 import { GoogleCalendarProvider } from "@lobbystack/providers/google/calendar";
 import { MicrosoftCalendarProvider } from "@lobbystack/providers/microsoft/calendar";
+import { createSchedulerAccess } from "@lobbystack/providers/schedulers/access";
 import { createBillingCatalogClient, createBillingProvider } from "@lobbystack/providers/billing/factory";
 import { checkedBilling } from "./billing/account";
 import { createStorageProvider } from "@lobbystack/providers/storage/provider";
@@ -137,7 +138,9 @@ async function main(): Promise<void> {
     await configureSchedulers(queues, businessRows, appliedSchedulers);
   };
   const embeddings = createEmbeddingProvider();
-  const liveCalls = createLiveCallHandler({ domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}) }, attachLock: realtime, greetingRecordings: realtime });
+  // Cal.com and Calendly, for services that book there, on calls and in jobs alike.
+  const schedulers = createSchedulerAccess();
+  const liveCalls = createLiveCallHandler({ domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}), ...(schedulers ? { schedulers } : {}) }, attachLock: realtime, greetingRecordings: realtime });
   // What /health/ready answers, and what this copy's heartbeat and gauges report.
   const state = { ready: false, redis: false, database: false, storage: false, activeJobs: 0, get liveCalls() { return liveCalls.activeCalls(); }, draining: false };
   // Each queue's jobs as the health check below last counted them, so reporting them costs no extra Redis call.
@@ -168,7 +171,7 @@ async function main(): Promise<void> {
   // The recording copy schedules its own retries, so the client doesn't retry a 409.
   const openai = process.env.OPENAI_API_KEY ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY, maxRetries: 0 }) : undefined;
   const dependencies: WorkerDependencies = {
-    domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}) },
+    domain: { db: database.db, snapshotCache: getWorkerSnapshotCache(), ...(embeddings ? { embeddings } : {}), ...(schedulers ? { schedulers } : {}) },
     realtime,
     ...(calendar ? { calendar } : {}),
     ...(crawler ? { crawler } : {}),

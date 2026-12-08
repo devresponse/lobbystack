@@ -18,6 +18,8 @@ vi.mock("./booking", () => ({ ...mocks, cancelAppointmentForCaller: vi.fn() }));
 vi.mock("./productEvents", () => ({ recordProductEvent: mocks.recordProductEvent, recordProductEventBestEffort: mocks.recordProductEvent }));
 vi.mock("./callOutcome", () => ({ recordCallSchedulingProgress: vi.fn() }));
 
+// These services book in LobbyStack: none is linked to a scheduler.
+vi.mock("./schedulers/access", async (original) => ({ ...(await original<typeof import("./schedulers/access")>()), schedulerRoute: vi.fn(async () => undefined) }));
 import { BookingUnavailableError } from "../availability";
 import { bookForCaller, bookingFailureReason, checkOpening, findOpenings, rescheduleForCaller } from "./receptionistActions";
 

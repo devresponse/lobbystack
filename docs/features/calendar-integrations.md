@@ -2,7 +2,7 @@
 
 Besides Google Calendar ([timezone and calendar](timezone-and-calendar.md)), a business can connect three more booking tools on **Integrations**. Outlook works as Google Calendar does: the receptionist books from the business's own opening hours, services and staff, avoids the calendar's busy times and writes each booking into it. Cal.com and Calendly work the other way round: each service an owner links to one of their event types books there, with that event type's hosts, rules and emails, and the business keeps a copy of the booking. Every other service books as before.
 
-Each of the three is offered only where the deployment has its variables, so a deployment without them shows no card for it. Built on `develop/calendars`, which isn't merged into `develop/r3` yet, and checked against it at `dc193626`.
+Each of the three is offered only where the deployment has its variables, so a deployment without them shows no card for it. Why it works this way: [ADR 0012](../adr/0012-book-in-the-business-scheduler.md). Built on `develop/calendars`, which isn't merged into `develop/r3` yet, and checked against it at `dc193626`.
 
 ## Choose between a mirrored calendar and a scheduler
 

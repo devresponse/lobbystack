@@ -19842,7 +19842,8 @@
                   "business_required",
                   "key_owner_inactive",
                   "plan_limit_reached",
-                  "phone_numbers_unavailable"
+                  "phone_numbers_unavailable",
+                  "scheduler_unavailable"
                 ]
               },
               "message": {
@@ -22057,8 +22058,14 @@
             "minLength": 1,
             "maxLength": 200
           },
+          "contact_email": {
+            "description": "The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation.",
+            "type": "string",
+            "maxLength": 254,
+            "format": "email"
+          },
           "staff_id": {
-            "description": "Book with this active staff member. Without it, one who is free is picked.",
+            "description": "Book with this active staff member. Without it, one who is free is picked. Not for a service that books in a connected scheduler, which picks the host.",
             "type": "string",
             "format": "uuid"
           },

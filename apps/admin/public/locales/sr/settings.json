@@ -1130,6 +1130,27 @@
       "unavailableBookings": "Dok se to ne podesi, recepcioner ne može da proveri ovaj kalendar, pa za svakog pozivaoca beleži podatke i željeno vreme kako bi vaš tim zakazao termin. Prekinite vezu da bi recepcioner ponovo zakazivao prema vašem radnom vremenu.",
       "unavailableConnect": "Google Calendar nije podešen za {{appName}}, pa ne može da se poveže."
     },
+    "outlook": {
+      "sheetTitle": "Outlook kalendar",
+      "sheetDescription": "Povežite Outlook ili Microsoft 365 kalendar i izaberite kalendar u koji stižu zakazivanja.",
+      "connect": "Poveži Microsoft",
+      "reconnect": "Ponovo poveži Microsoft",
+      "disconnect": "Prekini vezu",
+      "connectedSuccess": "Outlook kalendar je uspešno povezan.",
+      "connectFailed": "Nije moguće dovršiti povezivanje sa Outlook kalendarom.",
+      "disconnectedSuccess": "Veza sa Outlook kalendarom je prekinuta.",
+      "calendarSaved": "Izbor Outlook kalendara je sačuvan.",
+      "calendarLabel": "Outlook kalendar",
+      "selectCalendar": "Izaberite kalendar",
+      "refreshCalendars": "Osveži",
+      "primaryCalendarLabel": "{{summary}} (podrazumevani)",
+      "syncNeedsAttention": "Potrebna je pažnja",
+      "discoveryFailed": "Nije bilo moguće proveriti pristup kalendaru ili sinhronizaciju. Pokušajte ponovo da sinhronizujete ili ponovo povežite Microsoft nalog.",
+      "unavailable": "Nedostupno",
+      "unavailableDescription": "Outlook kalendar nije podešen za {{appName}}, pa ova veza ne može da se sinhronizuje.",
+      "unavailableBookings": "Dok se to ne podesi, recepcioner ne može da proveri ovaj kalendar, pa za svakog pozivaoca beleži podatke i željeno vreme kako bi vaš tim zakazao termin. Prekinite vezu da bi recepcioner ponovo zakazivao prema vašem radnom vremenu.",
+      "unavailableConnect": "Outlook kalendar nije podešen za {{appName}}, pa ne može da se poveže."
+    },
     "zapier": {
       "title": "Povežite Zapier",
       "description": "Zapovi mogu da se pokrenu kada se poziv završi, kada se termin zakaže, pomeri ili otkaže, kada se primi poruka ili kada se doda kontakt. Mogu i da dodaju i menjaju kontakte, da zakazuju, pomeraju i otkazuju termine i da dodaju znanje vašem agentu.",
@@ -1158,6 +1179,10 @@
       "google": {
         "title": "Google Calendar",
         "description": "Sinhronizujte zakazivanja sa Google kalendarom."
+      },
+      "outlook": {
+        "title": "Outlook kalendar",
+        "description": "Sinhronizujte zakazivanja sa Outlook ili Microsoft 365 kalendarom."
       },
       "webhooks": {
         "title": "Webhooks",

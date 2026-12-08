@@ -7,6 +7,7 @@ import { createEmbeddingProvider } from "@lobbystack/providers/ai/embeddingProvi
 import { FirecrawlProvider } from "@lobbystack/providers/crawling/firecrawl";
 import { SmtpEmailProvider } from "@lobbystack/providers/email/smtp";
 import { GoogleCalendarProvider } from "@lobbystack/providers/google/calendar";
+import { MicrosoftCalendarProvider } from "@lobbystack/providers/microsoft/calendar";
 import { createBillingCatalogClient, createBillingProvider } from "@lobbystack/providers/billing/factory";
 import { checkedBilling } from "./billing/account";
 import { createStorageProvider } from "@lobbystack/providers/storage/provider";
@@ -18,6 +19,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import OpenAI from "openai";
 
 import { queueCounts, registerWorkerMetrics, startWorkerHeartbeat } from "./fleet";
+import type { CalendarProviders } from "./calendarJobs";
 import type { WorkerDependencies } from "./handlers";
 import { startHealthServer } from "./health";
 import { createJobProcessor } from "./jobProcessor";
@@ -78,11 +80,14 @@ function createCrawlerProvider(): FirecrawlProvider | undefined {
   return apiKey ? new FirecrawlProvider({ apiKey, ...(process.env.FIRECRAWL_BASE_URL ? { baseUrl: process.env.FIRECRAWL_BASE_URL } : {}) }) : undefined;
 }
 
-function createCalendarProvider(): GoogleCalendarProvider | undefined {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI;
-  return clientId && clientSecret && redirectUri ? new GoogleCalendarProvider({ clientId, clientSecret, redirectUri }) : undefined;
+/** A provider for each mirrored calendar whose three variables the worker has, as the admin decides which cards to show. */
+function createCalendarProviders(): CalendarProviders | undefined {
+  const providers: CalendarProviders = {};
+  const google = { clientId: process.env.GOOGLE_CLIENT_ID, clientSecret: process.env.GOOGLE_CLIENT_SECRET, redirectUri: process.env.GOOGLE_REDIRECT_URI };
+  if (google.clientId && google.clientSecret && google.redirectUri) providers.google = new GoogleCalendarProvider({ clientId: google.clientId, clientSecret: google.clientSecret, redirectUri: google.redirectUri });
+  const microsoft = { clientId: process.env.MICROSOFT_CLIENT_ID, clientSecret: process.env.MICROSOFT_CLIENT_SECRET, redirectUri: process.env.MICROSOFT_REDIRECT_URI };
+  if (microsoft.clientId && microsoft.clientSecret && microsoft.redirectUri) providers.microsoft = new MicrosoftCalendarProvider({ clientId: microsoft.clientId, clientSecret: microsoft.clientSecret, redirectUri: microsoft.redirectUri, ...(process.env.MICROSOFT_TENANT_ID?.trim() ? { tenant: process.env.MICROSOFT_TENANT_ID.trim() } : {}) });
+  return Object.keys(providers).length ? providers : undefined;
 }
 
 // Containers set PORT; local `pnpm dev` only has WORKER_PORT, which the admin's WORKER_INTERNAL_URL targets.
@@ -150,7 +155,7 @@ async function main(): Promise<void> {
   // webhooks:read, with which Polar lists the webhook's signing secret.
   const billingCatalog = createBillingCatalogClient(process.env);
   const crawler = createCrawlerProvider();
-  const calendar = createCalendarProvider();
+  const calendar = createCalendarProviders();
   const productAnalytics = createProductAnalytics();
   // A Stripe key of another account than STRIPE_ACCOUNT_ID leaves the worker without billing.
   const billing = await checkedBilling(createBillingProvider(process.env), productAnalytics);

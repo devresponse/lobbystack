@@ -1130,6 +1130,27 @@
       "unavailableBookings": "Mientras tanto, la recepcionista no puede consultar este calendario, así que toma los datos y la hora preferida de cada persona que llama para que su equipo reserve la cita. Desconéctelo para que vuelva a reservar según su horario de atención.",
       "unavailableConnect": "Google Calendar no está configurado para {{appName}}, así que no se puede conectar."
     },
+    "outlook": {
+      "sheetTitle": "Calendario de Outlook",
+      "sheetDescription": "Conecte un calendario de Outlook o Microsoft 365 y elija qué calendario recibe las reservas.",
+      "connect": "Conectar Microsoft",
+      "reconnect": "Volver a conectar Microsoft",
+      "disconnect": "Desconectar",
+      "connectedSuccess": "El calendario de Outlook se conectó correctamente.",
+      "connectFailed": "No se pudo completar la conexión con el calendario de Outlook.",
+      "disconnectedSuccess": "Calendario de Outlook desconectado.",
+      "calendarSaved": "Calendario de Outlook seleccionado guardado.",
+      "calendarLabel": "Calendario de Outlook",
+      "selectCalendar": "Elija un calendario",
+      "refreshCalendars": "Actualizar",
+      "primaryCalendarLabel": "{{summary}} (Predeterminado)",
+      "syncNeedsAttention": "Requiere atención",
+      "discoveryFailed": "No se pudo verificar el acceso al calendario ni su sincronización. Vuelva a intentar la sincronización o vuelva a conectar su cuenta de Microsoft.",
+      "unavailable": "No disponible",
+      "unavailableDescription": "El calendario de Outlook no está configurado para {{appName}}, así que esta conexión no puede sincronizarse.",
+      "unavailableBookings": "Mientras tanto, la recepcionista no puede consultar este calendario, así que toma los datos y la hora preferida de cada persona que llama para que su equipo reserve la cita. Desconéctelo para que vuelva a reservar según su horario de atención.",
+      "unavailableConnect": "El calendario de Outlook no está configurado para {{appName}}, así que no se puede conectar."
+    },
     "zapier": {
       "title": "Conectar Zapier",
       "description": "Los Zaps pueden empezar cuando termina una llamada, cuando se reserva, cambia o cancela una cita, cuando se toma un mensaje o cuando se agrega un contacto. También pueden agregar y actualizar contactos, reservar, cambiar y cancelar citas, y agregar conocimiento para su agente.",
@@ -1158,6 +1179,10 @@
       "google": {
         "title": "Google Calendar",
         "description": "Sincronice las reservas con un Google Calendar."
+      },
+      "outlook": {
+        "title": "Calendario de Outlook",
+        "description": "Sincronice las reservas con un calendario de Outlook o Microsoft 365."
       },
       "webhooks": {
         "title": "Webhooks",

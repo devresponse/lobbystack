@@ -895,8 +895,8 @@ const calendarStatuses = ["connected", "syncing", "error"] as const;
 
 export const apiCalendarConnectionSchema = z.object({
   id,
-  provider: z.string().describe("google: Google Calendar."),
-  account_id: z.string().describe("Google's id for the connected account."),
+  provider: z.string().describe("google: Google Calendar. microsoft: Outlook Calendar, an Outlook.com or Microsoft 365 account."),
+  account_id: z.string().describe("The provider's id for the connected account."),
   calendar_id: z.string().nullable().describe("The calendar the receptionist reads busy times from and adds appointments to. null until one is picked with PATCH /calendars/{connection_id}; until then the connection changes nothing."),
   staff_id: id.nullable().describe("The staff member whose calendar this is: its busy times block only them, and their appointments go to it. null: the business's calendar, whose busy times block everyone and which takes the appointments of staff without a calendar of their own."),
   status: z.enum(calendarStatuses).describe("connected: the busy times are up to date. syncing: reading the calendar after a change. error: the last sync failed, and sync_error says why. While a picked calendar is syncing or failing, the staff it covers can't be booked."),
@@ -912,7 +912,7 @@ export const apiCalendarConnectionUpdateSchema = z.strictObject({
 });
 
 export const apiAccountCalendarSchema = z.object({
-  id: z.string().describe("Google's id for the calendar. Send it as calendar_id."),
+  id: z.string().describe("The provider's id for the calendar. Send it as calendar_id."),
   name: z.string(),
   primary: z.boolean().describe("true for the account's main calendar."),
   writable: z.boolean().describe("true when appointments can be added to it. Only a writable calendar can be picked."),
@@ -920,9 +920,9 @@ export const apiAccountCalendarSchema = z.object({
 }).describe("A calendar in a connected account.");
 
 export const apiCalendarConnectLinkSchema = z.object({
-  url: z.string().describe("The link to open in a browser. Whoever opens it signs in to the dashboard as an owner or admin of the business, then agrees on Google's page."),
+  url: z.string().describe("The link to open in a browser. Whoever opens it signs in to the dashboard as an owner or admin of the business, then agrees on the provider's page."),
   expires_at: timestamp.describe("The link works until then."),
-}).describe("A link that connects a Google Calendar to the business.");
+}).describe("A link that connects a calendar to the business.");
 
 // The alerts the dashboard's notification settings show, by their API names.
 const notificationEventDescriptions = {

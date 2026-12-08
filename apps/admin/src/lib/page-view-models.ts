@@ -55,6 +55,9 @@ export type CalendarConnectionViewModel = {
   selectedCalendarSummary?: string | null;
   lastSyncedAt?: string | null;
   lastSyncError: string | null;
+  /** A mirrored calendar's account's calendars, and why they couldn't be listed. Older answers carried only Google's, at the top. */
+  calendarOptions?: CalendarOptionViewModel[];
+  discoveryError?: string | null;
 };
 
 export type IntegrationsViewModel = {

@@ -9,7 +9,7 @@ let batches: unknown[][];
 const execute = vi.fn();
 function query() { const chain = Promise.resolve(batches.shift() ?? []) as Chain; for (const method of ["from", "innerJoin", "leftJoin", "where", "orderBy", "limit"] as const) chain[method] = () => chain; return chain; }
 const provider = { getBusyBlocks: vi.fn(), upsertEvent: vi.fn(), deleteEvent: vi.fn(), refreshAccessToken: vi.fn() };
-const dependencies = { domain: { db: {} as never }, calendar: provider };
+const dependencies = { domain: { db: {} as never }, calendar: { google: provider } };
 const appointment = { id: "appointment", status: "confirmed", startsAt: new Date("2026-09-14T10:00:00Z"), endsAt: new Date("2026-09-14T10:30:00Z"), externalEventId: "event", serviceName: "Service", contactName: null, connectionId: "connection", calendarId: "selected", connectionStatus: "connected", provider: "google" };
 
 beforeEach(() => {
@@ -39,7 +39,7 @@ it("uses deterministic event identity for creates and reschedules", async () => 
 });
 
 it("preserves busy data on one calendar failure and still reconciles other connections", async () => {
-  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected" }, { id: "second", calendarId: "two", staffId: "staff", status: "connected" }]];
+  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected", provider: "google", timezone: "America/Toronto" }, { id: "second", calendarId: "two", staffId: "staff", status: "connected", provider: "google", timezone: "America/Toronto" }]];
   provider.getBusyBlocks.mockRejectedValueOnce(new Error("permission denied")).mockResolvedValueOnce([]);
   await expect(reconcileBusinessCalendar(dependencies, "business")).rejects.toThrow("1 connection");
   expect(mocks.busy).toHaveBeenCalledOnce();
@@ -48,7 +48,7 @@ it("preserves busy data on one calendar failure and still reconciles other conne
 });
 
 it("queues missed bookings only for connections that synced", async () => {
-  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected" }, { id: "second", calendarId: "two", staffId: "staff", status: "connected" }, { id: "unselected", calendarId: null, staffId: null, status: "connected" }]];
+  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected", provider: "google", timezone: "America/Toronto" }, { id: "second", calendarId: "two", staffId: "staff", status: "connected", provider: "google", timezone: "America/Toronto" }, { id: "unselected", calendarId: null, staffId: null, status: "connected", provider: "google", timezone: "America/Toronto" }]];
   provider.getBusyBlocks.mockRejectedValueOnce(new Error("permission denied")).mockResolvedValueOnce([]);
   await expect(reconcileBusinessCalendar(dependencies, "business")).rejects.toThrow("1 connection");
   expect(mocks.backfill).toHaveBeenCalledOnce();
@@ -88,4 +88,31 @@ it("does not record a sync failure when the calendar selection changed mid-sync"
 
   expect(mocks.mark).not.toHaveBeenCalled();
   expect(mocks.record).not.toHaveBeenCalled();
+});
+
+it("reads each connection through its own provider, with the business's time zone for all-day events", async () => {
+  const microsoft = { getBusyBlocks: vi.fn().mockResolvedValue([]), upsertEvent: vi.fn(), deleteEvent: vi.fn(), refreshAccessToken: vi.fn() };
+  batches = [[{ id: "first", calendarId: "one", staffId: null, status: "connected", provider: "google", timezone: "America/Toronto" }, { id: "second", calendarId: "two", staffId: "staff", status: "connected", provider: "microsoft", timezone: "America/Toronto" }]];
+  await expect(reconcileBusinessCalendar({ ...dependencies, calendar: { google: provider, microsoft } }, "business")).resolves.toMatchObject({ status: "completed" });
+  expect(provider.getBusyBlocks).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "one", timezone: "America/Toronto" }));
+  expect(microsoft.getBusyBlocks).toHaveBeenCalledWith(expect.objectContaining({ calendarId: "two", timezone: "America/Toronto" }));
+  expect(provider.getBusyBlocks).toHaveBeenCalledOnce();
+});
+
+it("leaves a connection alone when the worker has no keys for its provider", async () => {
+  batches = [[{ id: "outlook", calendarId: "one", staffId: null, status: "connected", provider: "microsoft", timezone: "UTC" }]];
+  await expect(reconcileBusinessCalendar(dependencies, "business")).resolves.toMatchObject({ status: "skipped" });
+  expect(mocks.token).not.toHaveBeenCalled();
+  expect(mocks.mark).not.toHaveBeenCalled();
+  batches = [[{ ...appointment, provider: "microsoft" }]];
+  await expect(syncAppointmentCalendar(dependencies, { businessId: "business", appointmentId: "appointment" })).resolves.toMatchObject({ status: "skipped" });
+  expect(mocks.update).not.toHaveBeenCalled();
+});
+
+it("names the event by the appointment's client id when cancelling one whose id was never stored", async () => {
+  batches = [[{ ...appointment, externalEventId: null }], [{ ...appointment, externalEventId: null, status: "canceled" }]];
+  await syncAppointmentCalendar(dependencies, { businessId: "business", appointmentId: "appointment" });
+  const call = provider.deleteEvent.mock.calls[0]?.[0] as { eventId: string; clientEventId?: string };
+  expect(call.clientEventId).toMatch(/^a[a-f0-9]{31}$/);
+  expect(call.eventId).toBe(call.clientEventId);
 });

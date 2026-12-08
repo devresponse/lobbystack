@@ -53,6 +53,7 @@ This folder is the project's source of truth: what the fork is and how it got he
 | [Website widget](features/website-widget.md) | Chat, browser calls and live chat on a business's website, or only a Talk button that calls the receptionist |
 | [Public page and QR code](features/public-profile-and-qr.md) | `/profile/<slug>` and the printable QR code |
 | [Time zones and calendars](features/timezone-and-calendar.md) | A business's time zone and Google Calendar, and what each symptom means |
+| [Outlook, Cal.com and Calendly](features/calendar-integrations.md) | Outlook as a second mirrored calendar, and services that book in Cal.com or Calendly event types: setup at each provider, what each does, and what each symptom means. On `develop/calendars` |
 | [Many businesses on one deployment](features/multitenancy.md) | What each business has to itself and what the deployment shares |
 | [See all your businesses on one page](features/all-businesses.md) | The **All businesses** page for an account with many businesses, up to 500, such as a company with a business for each building: every business with what waits for a person there, its calls, chats and minutes, a search, filters and a button that opens it, read with one statement from a daily count the worker keeps; on `develop/r3` |
 | [Set up a business in onboarding](features/onboarding.md) | The steps from sign-up to the dashboard, and the website step, which since fork PR #127 saves the address and reads nothing |

@@ -118,6 +118,23 @@ function goesUp(from: unknown, to: unknown): boolean {
   return typeof from === "number" && typeof to === "number" && to > from;
 }
 
+/**
+ * Whether a plan's new terms differ from its row only by including more:
+ * every changed term is an allowance or limit that goes up or becomes
+ * unlimited, and its prices stay as they are. Its subscribers only gain, so a
+ * frozen plan may take such terms.
+ */
+function onlyRaisesAllowances(existing: StoredBillingPlan, plan: DesiredBillingPlan): boolean {
+  const raised = allowanceColumns.every((column) => {
+    const from = existing[column];
+    const to = plan[column];
+    return same(from, to) || (typeof from === "number" && (to === null || goesUp(from, to)));
+  });
+  // With its old allowances put back, the plan must hash to its old terms: nothing else, its prices included, changed.
+  const otherwiseSame = sha256(planTermsJson({ ...plan, ...Object.fromEntries(allowanceColumns.map((column) => [column, existing[column]])) })) === existing.terms_hash;
+  return raised && otherwiseSame;
+}
+
 /** The rows a file's plans resolve to, each with its terms hash. */
 export function desiredBillingPlans(profile: BillingProfile): DesiredBillingPlan[] {
   return resolveBillingPlans(profile).map((plan) => ({ ...plan, terms_hash: sha256(planTermsJson(plan)) }));
@@ -155,8 +172,8 @@ export function diffBillingCatalog(input: { plans: DesiredBillingPlan[]; currenc
     }
     const retired = existing.status === "retired";
     const termsChanged = existing.terms_hash !== plan.terms_hash;
-    if (termsChanged && existing.frozen_at !== null) {
-      refusals.push({ code: "plan_frozen", message: `${plan.code} has had subscribers since ${existing.frozen_at}, so its terms can't change, directly or through its tier. Put new terms under a new code, or write the values it inherits into its entry.`, path: planPath(plan.code) });
+    if (termsChanged && existing.frozen_at !== null && !onlyRaisesAllowances(existing, plan)) {
+      refusals.push({ code: "plan_frozen", message: `${plan.code} has had subscribers since ${existing.frozen_at}, so its terms can't change, directly or through its tier, except to raise what it includes. Put new terms under a new code, or write the values it inherits into its entry.`, path: planPath(plan.code) });
     }
     const set: Record<string, unknown> = {};
     const fields: ApiBillingCatalogChange["fields"] = {};

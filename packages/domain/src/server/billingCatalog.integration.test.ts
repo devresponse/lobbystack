@@ -248,6 +248,15 @@ describe.skipIf(!testUrl)("billing catalog apply", () => {
       expect(actions(removed.run)).toEqual(["retire pro-launch", "retire pro-launch/monthly/cad"]);
       expect(await plan(tx, "pro-launch")).toMatchObject({ status: "retired", frozen_at: expect.anything() });
       expect((await prices(tx, "pro-launch"))[0]!.retired_at).not.toBeNull();
+
+      // Including more only adds for its subscribers, so a frozen plan takes it and goes back to draft until Polar sells it.
+      await byHand(tx, sql`update public.billing_plans set frozen_at = now(), status = 'active' where code = 'pro'`);
+      const before = Number((await plan(tx, "pro")).kb_bytes);
+      const raised = await apply(tx, file((value) => { value.plans.pro.limits.knowledgeStorageMb += 30; }));
+      expect(actions(raised.run)).toEqual(["update pro"]);
+      expect(await plan(tx, "pro")).toMatchObject({ kb_bytes: String(before + 30 * 1024 * 1024), status: "draft" });
+      const lowered = await refusal(apply(tx, file()));
+      expect(lowered.details!.map((detail) => detail.code)).toEqual(["plan_frozen"]);
     });
   });
 
@@ -470,7 +479,7 @@ describe.skipIf(!testUrl)("billing catalog at run time", () => {
       expect({ ...applied, source: "built_in" }).toEqual(fromFile);
       expect(applied.plans.map((plan) => plan.slug)).toEqual(["free_cloud", "starter", "pro", "enterprise"]);
       const pro = applied.plans.find((plan) => plan.slug === "pro")!;
-      expect(pro).toMatchObject({ custom: false, overage_billable: true, included: { voice_seconds: 30_000, alert_sms_segments: 200, business_numbers: 1, knowledge_storage_bytes: 20 * 1024 * 1024 }, overage_rates: { voice_minute_cents: 18 } });
+      expect(pro).toMatchObject({ custom: false, overage_billable: true, included: { voice_seconds: 30_000, alert_sms_segments: 200, business_numbers: 1, knowledge_storage_bytes: 50 * 1024 * 1024 }, overage_rates: { voice_minute_cents: 18 } });
       expect(pro.prices.map((price) => [price.interval, price.currency, price.amount_cents, price.monthly_amount_cents, price.checkout_available])).toEqual([["monthly", "cad", 8_700, 8_700, true], ["annual", "cad", 87_000, 7_300, false]]);
       expect(applied.plans.find((plan) => plan.slug === "enterprise")).toMatchObject({ custom: true, prices: [] });
 
@@ -775,7 +784,7 @@ describe.skipIf(!testUrl)("billing catalog tables", () => {
       const q4 = sql`SELECT r.plan, r.period, p.tier FROM billing_prices r JOIN billing_plans p ON p.code = r.plan WHERE r.polar_id = ${"prod_summer_m"}`;
       expect(await rows(tx, q4)).toEqual([{ plan: "summer-2026", period: "monthly", tier: "starter" }]);
       const q5 = sql`SELECT tier, voice_sec, sms_seg, calls_out, chat_units, kb_bytes, numbers, overage, voice_rate, sms_rate, call_rate FROM billing_plans WHERE code = ${"pro-launch"}`;
-      expect(await rows(tx, q5)).toEqual([{ tier: "pro", voice_sec: 36000, sms_seg: 200, calls_out: 100, chat_units: 200, kb_bytes: String(20 * 1024 * 1024), numbers: 1, overage: true, voice_rate: 18, sms_rate: 2, call_rate: 2 }]);
+      expect(await rows(tx, q5)).toEqual([{ tier: "pro", voice_sec: 36000, sms_seg: 200, calls_out: 100, chat_units: 200, kb_bytes: String(50 * 1024 * 1024), numbers: 1, overage: true, voice_rate: 18, sms_rate: 2, call_rate: 2 }]);
       const q6 = sql`SELECT id, hash, profile FROM billing_runs WHERE kind = 'catalog' ORDER BY started_at DESC, id DESC LIMIT 1`;
       const [latest] = await rows(tx, q6);
       expect(latest).toMatchObject({ hash: last.run.hash });

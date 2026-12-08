@@ -27,7 +27,7 @@ One row per plan in `billing.json`, standard or not. The four standard plans are
 | `months`, `ends` | How many months a promo plan lasts, and what follows: `tier`, `keep` or `cancel` |
 | `offer_end` | No new subscription after this moment |
 | `discount`, `polar_disc` | The plan's code-less Polar discount, and its Polar ID |
-| `terms_hash`, `frozen_at` | A hash of the terms subscribers depend on, and when the first business took the plan, after which a plan's terms can't change except to include more |
+| `terms_hash`, `frozen_at` | A hash of the terms subscribers depend on, and when the first business took the plan, after which a promo plan's terms can't change |
 | `sort`, `run_id`, `retired_at`, `created_at`, `updated_at` | Display order, the run that last changed the row, and its times |
 
 Checks keep the shapes apart: a standard plan has no names and no promo fields, a custom plan is never sold and has no allowances, and a plan has all three overage rates or none.

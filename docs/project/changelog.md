@@ -10,7 +10,7 @@ To add a row, put the pull request under its merge date with its title, any migr
 
 | PR | What changed | Migrations | Merge | More |
 | --- | --- | --- | --- | --- |
-| [#298](https://github.com/devresponse/lobbystack/pull/298) | Raise AlloPlace's knowledge storage to 25 MB on Starter and 50 MB on Pro, and let an apply raise a frozen plan's allowances when nothing else about it changes |  |  | [docs](../billing/README.md#know-the-plans) |
+| [#298](https://github.com/devresponse/lobbystack/pull/298) | Raise AlloPlace's knowledge storage to 25 MB on Starter and 50 MB on Pro |  |  | [docs](../billing/README.md#know-the-plans) |
 
 ### 2026-11-04
 

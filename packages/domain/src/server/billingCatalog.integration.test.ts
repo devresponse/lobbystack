@@ -248,15 +248,6 @@ describe.skipIf(!testUrl)("billing catalog apply", () => {
       expect(actions(removed.run)).toEqual(["retire pro-launch", "retire pro-launch/monthly/cad"]);
       expect(await plan(tx, "pro-launch")).toMatchObject({ status: "retired", frozen_at: expect.anything() });
       expect((await prices(tx, "pro-launch"))[0]!.retired_at).not.toBeNull();
-
-      // Including more only adds for its subscribers, so a frozen plan takes it and goes back to draft until Polar sells it.
-      await byHand(tx, sql`update public.billing_plans set frozen_at = now(), status = 'active' where code = 'pro'`);
-      const before = Number((await plan(tx, "pro")).kb_bytes);
-      const raised = await apply(tx, file((value) => { value.plans.pro.limits.knowledgeStorageMb += 30; }));
-      expect(actions(raised.run)).toEqual(["update pro"]);
-      expect(await plan(tx, "pro")).toMatchObject({ kb_bytes: String(before + 30 * 1024 * 1024), status: "draft" });
-      const lowered = await refusal(apply(tx, file()));
-      expect(lowered.details!.map((detail) => detail.code)).toEqual(["plan_frozen"]);
     });
   });
 

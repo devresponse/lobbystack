@@ -165,20 +165,6 @@ describe("billing catalog diff", () => {
     expect(direct.refusals).toEqual([expect.objectContaining({ code: "plan_frozen", path: "billing_file.plans.pro-launch" })]);
     const inherited = diff(profile((file) => { file.plans["pro-launch"] = proLaunch; file.plans.pro.limits.businessNumbers = 0; }), frozen());
     expect(inherited.refusals.map((refusal) => refusal.code)).toEqual(["plan_frozen"]);
-    const lowered = diff(profile((file) => { file.plans["pro-launch"] = proLaunch; file.plans.pro.limits.knowledgeStorageMb -= 1; }), frozen());
-    expect(lowered.refusals.map((refusal) => refusal.code)).toEqual(["plan_frozen"]);
-    const raisedAndRepriced = diff(profile((file) => { file.plans["pro-launch"] = { ...proLaunch, prices: { monthlyCents: 6500 } }; file.plans.pro.limits.knowledgeStorageMb += 30; }), frozen());
-    expect(raisedAndRepriced.refusals.map((refusal) => refusal.code)).toEqual(["plan_frozen"]);
-    const cheaperOverage = diff(profile((file) => { file.plans["pro-launch"] = proLaunch; file.plans.pro.overageCents.voiceMinute -= 1; }), frozen());
-    expect(cheaperOverage.refusals.map((refusal) => refusal.code)).toEqual(["plan_frozen"]);
-    // Including more, directly or through its tier, only adds for its subscribers, so it goes through, and a sold plan goes back to draft until Polar sells the new terms.
-    const raised = diff(profile((file) => { file.plans["pro-launch"] = { ...proLaunch, included: { ...proLaunch.included, voiceMinutes: 700 } }; file.plans.pro.limits.knowledgeStorageMb += 30; }), frozen());
-    expect(raised.refusals).toEqual([]);
-    const launch = raised.writes.find((write) => write.change.key === "pro-launch")!;
-    expect(launch.change.fields.kb_bytes!.to).toBe((launch.change.fields.kb_bytes!.from as number) + 30 * 1_048_576);
-    expect(launch.change.fields.voice_sec!.to).toBe(700 * 60);
-    expect(launch.change.fields.status).toEqual({ from: "active", to: "draft" });
-    expect(launch.change.lowers_allowance).toBe(false);
     const renamed = diff(profile((file) => { file.plans["pro-launch"] = { ...proLaunch, access: "public", names: { ...proLaunch.names, en: "Launch" } }; }), frozen());
     expect(renamed.refusals).toEqual([]);
     expect(Object.keys(renamed.writes[0]!.change.fields).sort()).toEqual(["access", "names"]);

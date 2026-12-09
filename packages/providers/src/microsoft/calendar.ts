@@ -36,7 +36,9 @@ const APPOINTMENT_PROPERTY = "String {4f6e0c1a-9d3b-4e27-8a51-2c7b9e0d3f64} Name
  */
 const PREFER = 'outlook.timezone="UTC", IdType="ImmutableId"';
 // Graph refuses these when the grant is gone, so only connecting again helps.
-const RECONNECT_ERRORS = new Set(["invalid_grant", "interaction_required", "consent_required", "invalid_client", "unauthorized_client"]);
+// invalid_client isn't one: it means the deployment's own client secret is
+// wrong or expired, which no owner can fix by connecting again.
+const RECONNECT_ERRORS = new Set(["invalid_grant", "interaction_required", "consent_required", "unauthorized_client"]);
 // An event shown as free, or as working elsewhere, leaves the time open.
 const FREE_STATES = new Set(["free", "workingElsewhere"]);
 
@@ -209,23 +211,34 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
     return { externalEventId: payload.id };
   }
 
-  async upsertEvent(input: { accessToken: string; calendarId: string; eventId?: string; clientEventId?: string; title: string; startsAt: string; endsAt: string; description?: string }): Promise<{ externalEventId: string }> {
-    assertCertificationCalendar(input.calendarId);
-    if (!input.eventId) return await this.createEvent(input, true);
-    const response = await fetchWithTimeout(`${GRAPH}/me/events/${encodeURIComponent(input.eventId)}`, {
+  /** An event in the chosen calendar, which also reaches a calendar shared with the account. */
+  private eventUrl(calendarId: string, eventId: string): string {
+    return `${GRAPH}/me/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`;
+  }
+
+  /** Changes an event in place; null when the calendar no longer has it. */
+  private async patchEvent(input: { accessToken: string; calendarId: string; title: string; startsAt: string; endsAt: string; description?: string }, eventId: string): Promise<{ externalEventId: string } | null> {
+    const response = await fetchWithTimeout(this.eventUrl(input.calendarId, eventId), {
       method: "PATCH",
       headers: { authorization: `Bearer ${input.accessToken}`, "content-type": "application/json", prefer: PREFER },
       body: JSON.stringify(this.eventBody(input)),
     });
-    if (response.ok) {
-      const payload = (await response.json()) as { id?: string };
-      return { externalEventId: payload.id || input.eventId };
-    }
-    if (response.status !== 404) throw graphError("Outlook Calendar event write failed", response.status);
-    // Someone deleted the event in Outlook while the appointment stands: write it again, once.
-    const tagged = input.clientEventId ? await this.taggedEvents({ ...input, clientEventId: input.clientEventId }) : [];
-    if (tagged[0]) return await this.upsertEvent({ ...input, eventId: tagged[0] });
-    return await this.createEvent(input, false);
+    if (response.status === 404) return null;
+    if (!response.ok) throw graphError("Outlook Calendar event write failed", response.status);
+    const payload = (await response.json()) as { id?: string };
+    return { externalEventId: payload.id || eventId };
+  }
+
+  async upsertEvent(input: { accessToken: string; calendarId: string; eventId?: string; clientEventId?: string; title: string; startsAt: string; endsAt: string; description?: string }): Promise<{ externalEventId: string }> {
+    assertCertificationCalendar(input.calendarId);
+    if (!input.eventId) return await this.createEvent(input, true);
+    const patched = await this.patchEvent(input, input.eventId);
+    if (patched) return patched;
+    // The stored event is gone, as when someone deleted it in Outlook while the
+    // appointment stands: change the event carrying its tag, or write it again, once.
+    const tagged = input.clientEventId ? (await this.taggedEvents({ ...input, clientEventId: input.clientEventId })).filter((id) => id !== input.eventId) : [];
+    const retagged = tagged[0] ? await this.patchEvent(input, tagged[0]) : null;
+    return retagged ?? await this.createEvent(input, false);
   }
 
   async deleteEvent(input: { accessToken: string; calendarId: string; eventId: string; clientEventId?: string }): Promise<void> {
@@ -233,7 +246,7 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
     // No id was stored, so the event, if a write made one, is the one carrying the appointment's tag.
     const ids = input.clientEventId && input.eventId === input.clientEventId ? await this.taggedEvents({ ...input, clientEventId: input.clientEventId }) : [input.eventId];
     for (const id of ids) {
-      const response = await fetchWithTimeout(`${GRAPH}/me/events/${encodeURIComponent(id)}`, { method: "DELETE", headers: { authorization: `Bearer ${input.accessToken}`, prefer: PREFER } });
+      const response = await fetchWithTimeout(this.eventUrl(input.calendarId, id), { method: "DELETE", headers: { authorization: `Bearer ${input.accessToken}`, prefer: PREFER } });
       if (!response.ok && response.status !== 404 && response.status !== 410) throw graphError("Outlook Calendar event deletion failed", response.status);
     }
   }

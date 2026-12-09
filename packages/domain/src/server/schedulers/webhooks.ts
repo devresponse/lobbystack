@@ -34,7 +34,12 @@ export async function ensureSchedulerWebhook(dashboardOrWorker: DomainContext, i
   const account = { id: connection.accountId, ...(connection.organizationId ? { organizationId: connection.organizationId } : {}) };
   const url = schedulerWebhookUrl(access.appUrl, input);
   const created = await withSchedulerToken(context, target, async (client, accessToken) => {
-    if (oldWebhookId) await client.deleteWebhook({ accessToken, webhookId: oldWebhookId }).catch(() => undefined);
+    // The old subscription goes first, since a scheduler may refuse a second one for the same address.
+    // Once it's gone the connection says so, so that a new one failing leaves the repair to subscribe again.
+    if (oldWebhookId && await client.deleteWebhook({ accessToken, webhookId: oldWebhookId }).then(() => true, () => false)) {
+      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) =>
+        await tx.update(schedulerConnections).set({ webhookId: null, encryptedWebhookSecret: null, updatedAt: new Date() }).where(and(where, eq(schedulerConnections.webhookId, oldWebhookId))));
+    }
     return { client, accessToken, webhookId: (await client.createWebhook({ accessToken, account, url, secret })).id };
   });
   const stored = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) =>

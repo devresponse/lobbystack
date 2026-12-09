@@ -57,7 +57,7 @@ export function bookingFailureReason(error: unknown): string {
   // Telemetry keeps its earlier names for taken and no-staff refusals.
   const unavailable = error instanceof BookingUnavailableError ? error.reason : undefined;
   if (unavailable) return unavailable === "taken" ? "slot_unavailable" : unavailable === "no_staff" ? "no_staff_available" : unavailable;
-  if (error instanceof SchedulerEmailRequiredError) return "email_required";
+  if (error instanceof SchedulerEmailRequiredError) return error.problem === "incomplete" ? "email_incomplete" : "email_required";
   const message = error instanceof Error ? error.message : "";
   if (message.includes("Service is not available")) return "service_unavailable";
   if (message.includes("No staff member is available")) return "no_staff_available";
@@ -236,6 +236,7 @@ export async function bookForCaller(
   } catch (error) {
     const reason = bookingFailureReason(error);
     await recordProductEventBestEffort(context, { name: "appointment.booking_failed", businessId: input.businessId, distinctId, properties: { reason, serviceId: service.id, requestedServiceName: input.serviceName, channel: input.channel, sourceChannel: input.channel, ...call } });
+    if (error instanceof SchedulerEmailRequiredError && error.problem === "incomplete") return { ok: false as const, reason: `That email address isn't complete, so ${schedulerLabel(error.provider)} can't book with it. Ask for it again, spell it back to confirm it, then book again with contactEmail.` };
     if (error instanceof SchedulerEmailRequiredError) return { ok: false as const, reason: `${schedulerLabel(error.provider)} needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail.` };
     const unavailable = unavailableReasonOf(error);
     return unavailable

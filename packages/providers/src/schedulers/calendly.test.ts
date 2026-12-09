@@ -114,6 +114,30 @@ describe("CalendlySchedulerClient", () => {
     });
   });
 
+  it("finds the user's active event at that time for the person, and their place in it", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ collection: [
+        { uri: `${api}/scheduled_events/S0`, event_type: `${api}/event_types/E2`, start_time: "2026-12-10T17:00:00Z", end_time: "2026-12-10T17:30:00Z" },
+        { uri: event, event_type: eventType, start_time: "2026-12-10T17:00:00.000000Z", end_time: "2026-12-10T17:30:00.000000Z" },
+      ] }))
+      .mockResolvedValueOnce(Response.json({ collection: [{ uri: invitee, cancel_url: "https://calendly.com/cancellations/I1", reschedule_url: "https://calendly.com/reschedulings/I1" }] }));
+    vi.stubGlobal("fetch", request);
+    const search = { accessToken: "access", account: { id: user }, eventTypeId: eventType, startsAt: "2026-12-10T17:00:00Z", endsAt: "2026-12-10T17:30:00Z" };
+    await expect(client().findBooking({ ...search, attendee: { name: "Ana", email: "ana@example.invalid" } })).resolves.toEqual({
+      id: event, inviteeId: invitee, startsAt: "2026-12-10T17:00:00.000Z", endsAt: "2026-12-10T17:30:00.000Z", status: "confirmed",
+      cancelUrl: "https://calendly.com/cancellations/I1", rescheduleUrl: "https://calendly.com/reschedulings/I1",
+    });
+    const events = new URL(sent(request).url);
+    expect(events.origin + events.pathname).toBe(`${api}/scheduled_events`);
+    expect(Object.fromEntries(events.searchParams)).toEqual({ user, invitee_email: "ana@example.invalid", min_start_time: "2026-12-10T16:59:00.000Z", max_start_time: "2026-12-10T17:01:00.000Z", status: "active", count: "20" });
+    const invitees = new URL(sent(request, 1).url);
+    expect(invitees.origin + invitees.pathname).toBe(`${event}/invitees`);
+    expect(invitees.searchParams.get("email")).toBe("ana@example.invalid");
+    // Calendly books by email, so without one there's nothing to find.
+    await expect(client().findBooking({ ...search, attendee: { name: "Ana" } })).resolves.toBeNull();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it("never sends the token outside Calendly's API", async () => {
     const request = vi.fn();
     vi.stubGlobal("fetch", request);

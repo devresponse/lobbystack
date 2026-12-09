@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
 import { assertCertificationCalendar } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
-import { appointments, auditLogs, calendarBusyBlocks, calendarConnections, enqueueOutbox, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, calendarBusyBlocks, calendarConnections, enqueueOutbox, schedulerBookings, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
@@ -150,6 +150,8 @@ export async function queueUnsyncedAppointmentSyncs(
       isNull(appointments.calendarExternalId),
       gt(appointments.endsAt, input.now ?? new Date()),
       ...(connection.staffId ? [eq(appointments.staffId, connection.staffId)] : []),
+      // A copy of a Cal.com or Calendly booking is in the host's calendar already, written by the scheduler.
+      notExists(tx.select({ id: schedulerBookings.appointmentId }).from(schedulerBookings).where(and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.businessId, appointments.businessId)))),
     ));
     for (const appointment of pending) {
       await enqueueOutbox(tx, {

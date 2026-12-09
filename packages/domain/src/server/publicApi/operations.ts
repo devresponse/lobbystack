@@ -2060,6 +2060,7 @@ function bookingError(error: unknown): never {
   const reason = bookingFailureReason(error);
   if (unavailableReasonOf(error) === "no_hours") throw new PublicApiError(409, "slot_unavailable", "The business has no opening hours, so no time is available. Set hours with PATCH /business first.");
   if (unavailableReasonOf(error) === "scheduler_unavailable") throw new PublicApiError(503, "scheduler_unavailable", "The scheduler this service books in can't take bookings right now. Try again later.");
+  if (error instanceof SchedulerEmailRequiredError && error.problem === "incomplete") throw invalidRequest("contact_email isn't a complete email address.", [{ path: "contact_email", message: "Not a complete email address." }]);
   if (error instanceof SchedulerEmailRequiredError) throw invalidRequest("contact_email is required: this service books in a scheduler that needs the person's email address.", [{ path: "contact_email", message: "Required for this service." }]);
   if (unavailableReasonOf(error) || reason === "no_staff_available") throw new PublicApiError(409, "slot_unavailable", "That time is not available. Pick another time from GET /availability.");
   if (reason === "service_unavailable") throw invalidRequest("service_id is not an active service.", [{ path: "service_id", message: "Not an active service." }]);

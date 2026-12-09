@@ -14,7 +14,7 @@ import { recordSmsConsentAnswerInTransaction, smsConsentOnFile, type SmsConsentA
 import { recordProductEventBestEffort } from "./productEvents";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
-import { schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
+import { notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
 import { bookInScheduler, checkSchedulerTime, isSchedulerBookingInTransaction } from "./schedulers/booking";
 import { rescheduleSchedulerCopy } from "./schedulers/reschedule";
 import { CANCELLATION_REQUEST } from "./voice";
@@ -72,7 +72,7 @@ async function loadAvailabilityReference(tx: DatabaseTransaction, input: { busin
   const startsAt = new Date(input.startsAt);
   if (!Number.isFinite(startsAt.getTime()) || !Number.isSafeInteger(service.durationMinutes) || service.durationMinutes <= 0) throw new Error("A valid appointment time and duration are required.");
   const endsAt = new Date(startsAt.getTime() + service.durationMinutes * 60_000);
-  const activeStaff = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true))).orderBy(asc(staff.id));
+  const activeStaff = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true), notSchedulerStandIn())).orderBy(asc(staff.id));
   const activeStaffIds = activeStaff.map((row) => row.id);
   const assignments = await tx.select({ staffId: staffServiceAssignments.staffId }).from(staffServiceAssignments).where(and(eq(staffServiceAssignments.businessId, input.businessId), eq(staffServiceAssignments.serviceId, input.serviceId)));
   const connections = activeStaffIds.length

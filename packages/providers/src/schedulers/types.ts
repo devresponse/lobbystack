@@ -124,9 +124,19 @@ export interface SchedulerClient {
   getAccount(input: { accessToken: string }): Promise<SchedulerAccount>;
   /** The account's active event types, each marked when LobbyStack can't book it. */
   listEventTypes(input: { accessToken: string; account: SchedulerAccount }): Promise<SchedulerEventType[]>;
-  /** Open start times, in UTC ISO, from startsAt up to endsAt. */
-  listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string }): Promise<string[]>;
+  /**
+   * Open start times, in UTC ISO, from startsAt up to endsAt. With
+   * `rescheduleBookingId`, the time that booking holds counts as open where
+   * the scheduler can say so (Cal.com), as for moving it to an overlapping time.
+   */
+  listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<string[]>;
   book(input: { accessToken: string; eventTypeId: string; startsAt: string; durationMinutes: number; attendee: SchedulerAttendee; details: SchedulerBookingDetails }): Promise<SchedulerBooking>;
+  /**
+   * The live booking LobbyStack made for this person at this time, or null.
+   * A booking call that didn't answer may still have booked, so this asks
+   * before LobbyStack says it failed.
+   */
+  findBooking(input: { accessToken: string; account: SchedulerAccount; eventTypeId: string; startsAt: string; endsAt: string; attendee: { name: string; email?: string } }): Promise<SchedulerBooking | null>;
   /** Cancels a booking; one already cancelled counts as cancelled. */
   cancel(input: { accessToken: string; bookingId: string; reason: string }): Promise<void>;
   /** Moves a booking in place; the result may carry a new id. Calendly has no such call. */

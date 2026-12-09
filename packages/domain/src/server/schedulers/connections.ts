@@ -71,8 +71,8 @@ export async function listSchedulerConnections(context: DomainContext, input: { 
 /**
  * Ends a connection inside the caller's transaction: forgets its tokens and
  * secret and unlinks its services, which book in LobbyStack again. Copies of
- * its bookings stay, as LobbyStack's history. Returns what a caller needs to
- * take its webhook away afterwards, or undefined when it was already gone.
+ * its bookings stay, as LobbyStack's history. Returns the connection it
+ * ended, or undefined when it was already gone.
  */
 async function disconnectSchedulerInTransaction(tx: DatabaseTransaction, input: { businessId: string; connectionId: string; userId: string }) {
   const connection = await liveConnectionInTransaction(tx, input, true);
@@ -116,6 +116,17 @@ export async function connectScheduler(context: DomainContext, input: { userId: 
     status: "connected" as const,
     lastError: null,
   };
+  // Another account takes the place of the one connected: its webhook goes first, with a
+  // token renewed if it expired, since the connection forgets its tokens as it ends.
+  const previous = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
+    await requireBusinessAdmin(tx, input);
+    return (await tx.select({ id: schedulerConnections.id, accountId: schedulerConnections.externalAccountId, webhookId: schedulerConnections.webhookId }).from(schedulerConnections)
+      .where(and(eq(schedulerConnections.businessId, input.businessId), eq(schedulerConnections.provider, input.provider), ne(schedulerConnections.status, "disconnected"))).limit(1))[0];
+  });
+  const previousWebhookId = previous && previous.accountId !== account.id ? previous.webhookId : null;
+  if (previous && previousWebhookId) {
+    await withSchedulerToken(context, { businessId: input.businessId, connectionId: previous.id, provider: input.provider }, async (scheduler, accessToken) => await scheduler.deleteWebhook({ accessToken, webhookId: previousWebhookId }), { markRefusal: false }).catch(() => undefined);
+  }
   const result = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
     const [live] = await tx.select({ id: schedulerConnections.id, accountId: schedulerConnections.externalAccountId }).from(schedulerConnections)
@@ -123,23 +134,21 @@ export async function connectScheduler(context: DomainContext, input: { userId: 
     if (live && live.accountId === account.id) {
       await tx.update(schedulerConnections).set({ ...fields, updatedAt: new Date() }).where(and(eq(schedulerConnections.id, live.id), eq(schedulerConnections.businessId, input.businessId)));
       await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.reconnected", entityType: "scheduler_connection", entityId: live.id, payload: { provider: input.provider } });
-      return { connectionId: live.id, replaced: undefined };
+      return live.id;
     }
     // Another account: the business has one connection to each scheduler, so the old one ends first.
-    const replaced = live ? await disconnectSchedulerInTransaction(tx, { businessId: input.businessId, connectionId: live.id, userId: input.userId }) : undefined;
+    if (live) await disconnectSchedulerInTransaction(tx, { businessId: input.businessId, connectionId: live.id, userId: input.userId });
     const [created] = await tx.insert(schedulerConnections).values({ businessId: input.businessId, provider: input.provider, ...fields }).returning({ id: schedulerConnections.id });
     if (!created) throw new Error("The scheduler connection could not be saved.");
     const [business] = await tx.select({ timezone: businesses.timezone }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1);
     await ensurePlaceholderStaffInTransaction(tx, { businessId: input.businessId, connectionId: created.id, provider: input.provider, timezone: business?.timezone ?? account.timezone ?? "UTC" });
     await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.connected", entityType: "scheduler_connection", entityId: created.id, payload: { provider: input.provider, ...(live ? { replaced: live.id } : {}) } });
-    // The old account's token, opened before it's forgotten, takes its webhook away.
-    return { connectionId: created.id, replaced: replaced?.webhookId && replaced.encryptedAccessToken ? { webhookId: replaced.webhookId, accessToken: access.open(replaced.encryptedAccessToken) } : undefined };
+    return created.id;
   });
-  if (result.replaced) await client.deleteWebhook({ accessToken: result.replaced.accessToken, webhookId: result.replaced.webhookId }).catch(() => undefined);
   // Without the webhook, the six-hourly repair keeps the copies in step and tries again.
-  await ensureSchedulerWebhook(context, { businessId: input.businessId, connectionId: result.connectionId, provider: input.provider }).catch(() => undefined);
+  await ensureSchedulerWebhook(context, { businessId: input.businessId, connectionId: result, provider: input.provider }).catch(() => undefined);
   await recordProductEventBestEffort(context, { name: "integration.calendar_connected", businessId: input.businessId, distinctId: getPostHogDistinctIdForBusinessSystem(input.businessId), properties: { provider: input.provider, scope: "business" } });
-  return result.connectionId;
+  return result;
 }
 
 /**
@@ -154,7 +163,8 @@ export async function disconnectScheduler(context: DomainContext, input: { userI
   if (!connection) throw notFound();
   const webhookId = connection.webhookId;
   if (webhookId && context.schedulers?.clients[connection.provider]) {
-    await withSchedulerToken(context, { businessId: input.businessId, connectionId: connection.id, provider: connection.provider }, async (client, accessToken) => await client.deleteWebhook({ accessToken, webhookId })).catch(() => undefined);
+    // Leaving, a refused token isn't news to alert anyone about.
+    await withSchedulerToken(context, { businessId: input.businessId, connectionId: connection.id, provider: connection.provider }, async (client, accessToken) => await client.deleteWebhook({ accessToken, webhookId }), { markRefusal: false }).catch(() => undefined);
   }
   await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);

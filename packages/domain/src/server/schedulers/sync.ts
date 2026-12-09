@@ -9,7 +9,7 @@ import { updateAppointmentSyncStateInTransaction } from "../calendar";
 import type { DomainContext } from "../context";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerLabel, withSchedulerToken } from "./access";
-import { idDigest, moveSchedulerCopyInTransaction } from "./booking";
+import { forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction } from "./booking";
 import { ensureSchedulerWebhook } from "./webhooks";
 
 /** What a calendar.syncAppointment job did with a copy of a scheduler's booking. */
@@ -71,13 +71,21 @@ const text = (value: unknown): string | undefined => typeof value === "string" &
 export async function syncSchedulerAppointment(context: DomainContext, input: { businessId: string; appointmentId: string; payload?: Record<string, unknown> }): Promise<SchedulerSyncResult | undefined> {
   const copy = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await loadCopy(tx, input));
   if (!copy) return undefined;
-  // A disconnected scheduler can't be reached; the copy stays as it was.
-  if (copy.connectionStatus === "disconnected" || !context.schedulers) return skipped(input.appointmentId);
+  // A disconnected or replaced scheduler can't be reached: the copy stays as it was, and a
+  // cancellation LobbyStack can't pass on shows as failed, so the team cancels it there.
+  if (copy.connectionStatus === "disconnected") {
+    if (copy.status === "canceled" && !copy.cancelledAt && copy.calendarSyncState !== "failed") {
+      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", error: `${schedulerLabel(copy.provider)} is no longer connected, so cancel this booking there.` }));
+    }
+    return skipped(input.appointmentId);
+  }
+  if (!context.schedulers) return skipped(input.appointmentId);
   const target = { businessId: input.businessId, connectionId: copy.connectionId, provider: copy.provider };
   if (input.payload?.action === "cancelReplaced") {
     const bookingId = text(input.payload.bookingId);
     if (!bookingId) return skipped(input.appointmentId);
     await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
+    forgetSchedulerOpenTimes(copy.connectionId);
     return completed(input.appointmentId);
   }
   if (copy.status === "canceled") return await cancelInScheduler(context, copy, target);
@@ -102,6 +110,7 @@ async function cancelInScheduler(context: DomainContext, copy: Copy, target: { b
     await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", error: `${schedulerLabel(target.provider)} refused to cancel it: ${error.message}`.slice(0, 500) }));
     return completed(appointmentId);
   }
+  forgetSchedulerOpenTimes(copy.connectionId);
   await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
     await tx.update(schedulerBookings).set({ cancelledAt: new Date(), updatedAt: new Date() }).where(and(eq(schedulerBookings.appointmentId, appointmentId), eq(schedulerBookings.businessId, businessId), isNull(schedulerBookings.cancelledAt)));
     await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "synced" });
@@ -138,6 +147,7 @@ async function followSchedulerBooking(context: DomainContext, copy: Copy, target
     return "rescheduled" as const;
   });
   if (outcome === "skipped") return skipped(copy.appointmentId);
+  forgetSchedulerOpenTimes(copy.connectionId);
   await recordProductEventBestEffort(context, { name: outcome === "cancelled" ? "appointment.cancelled" : "appointment.rescheduled", businessId, distinctId: getPostHogDistinctIdForBusinessSystem(businessId), actorType: "worker", properties: { appointmentId: copy.appointmentId, source: "scheduler" } });
   return completed(copy.appointmentId);
 }

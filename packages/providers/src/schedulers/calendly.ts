@@ -179,7 +179,8 @@ export class CalendlySchedulerClient implements SchedulerClient {
     return types;
   }
 
-  async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string }): Promise<string[]> {
+  /** Calendly has no move, so a booking being moved still holds its time: `rescheduleBookingId` changes nothing here. */
+  async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<string[]> {
     const eventType = apiUri(input.eventTypeId);
     if (!eventType) throw new SchedulerError("rejected", "The Calendly event type is not one of Calendly's.");
     // Calendly refuses a start in the past.
@@ -233,6 +234,42 @@ export class CalendlySchedulerClient implements SchedulerClient {
       status: "confirmed",
       ...(text(resource.cancel_url) ? { cancelUrl: text(resource.cancel_url)! } : {}),
       ...(text(resource.reschedule_url) ? { rescheduleUrl: text(resource.reschedule_url)! } : {}),
+    };
+  }
+
+  /** The account's active event at that time with that person among its invitees, and their place in it. */
+  async findBooking(input: { accessToken: string; account: SchedulerAccount; eventTypeId: string; startsAt: string; endsAt: string; attendee: { name: string; email?: string } }): Promise<SchedulerBooking | null> {
+    const eventType = apiUri(input.eventTypeId);
+    const start = Date.parse(input.startsAt);
+    if (!eventType || !input.attendee.email || !Number.isFinite(start)) return null;
+    const events = new URL(`${API}/scheduled_events`);
+    events.searchParams.set("user", input.account.id);
+    events.searchParams.set("invitee_email", input.attendee.email);
+    events.searchParams.set("min_start_time", new Date(start - 60_000).toISOString());
+    events.searchParams.set("max_start_time", new Date(start + 60_000).toISOString());
+    events.searchParams.set("status", "active");
+    events.searchParams.set("count", "20");
+    const startsAt = new Date(start).toISOString();
+    const { payload } = await this.call(input.accessToken, events.toString(), "booking search");
+    const event = (Array.isArray(payload.collection) ? payload.collection.map(record) : []).find((item) => item.event_type === eventType && utcIso(item.start_time) === startsAt);
+    const eventUri = event ? apiUri(event.uri) : undefined;
+    const endsAt = event ? utcIso(event.end_time) : undefined;
+    if (!eventUri || !endsAt) return null;
+    const invitees = new URL(`${eventUri}/invitees`);
+    invitees.searchParams.set("email", input.attendee.email);
+    invitees.searchParams.set("status", "active");
+    const { payload: found } = await this.call(input.accessToken, invitees.toString(), "booking search");
+    const invitee = (Array.isArray(found.collection) ? found.collection.map(record) : [])[0];
+    const inviteeId = invitee ? apiUri(invitee.uri) : undefined;
+    if (!invitee || !inviteeId) return null;
+    return {
+      id: eventUri,
+      inviteeId,
+      startsAt,
+      endsAt,
+      status: "confirmed",
+      ...(text(invitee.cancel_url) ? { cancelUrl: text(invitee.cancel_url)! } : {}),
+      ...(text(invitee.reschedule_url) ? { rescheduleUrl: text(invitee.reschedule_url)! } : {}),
     };
   }
 

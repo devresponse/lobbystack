@@ -14,10 +14,11 @@ export type DomainContext = {
    */
   schedulers?: SchedulerAccess;
   /**
-   * The worker's database, for a dashboard request that hands part of its
-   * work to the worker's role: connecting or linking a scheduler refreshes
-   * its token and sets up its webhook as the worker does. Without it, `db`
-   * is used, as in the worker, the API and calls.
+   * The worker's database, for work on a scheduler's tokens and webhooks that
+   * must run in the worker's role and commit on its own: a dashboard request
+   * connecting or linking a scheduler lends it, and an API request with an
+   * Idempotency-Key, whose `db` is its transaction, gets it so a renewed token
+   * outlasts a rollback. Without it, `db` is used, as in the worker and calls.
    */
   workerDb?: Database;
 };

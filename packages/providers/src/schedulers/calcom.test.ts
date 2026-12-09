@@ -89,6 +89,33 @@ describe("CalcomSchedulerClient", () => {
     expect(sent(request).headers.get("cal-api-version")).toBe("2024-09-04");
   });
 
+  it("counts a booking's own time as open when it is the one being moved", async () => {
+    const request = vi.fn().mockResolvedValue(Response.json({ data: {} }));
+    vi.stubGlobal("fetch", request);
+    await client().listOpenTimes({ accessToken: "access", eventTypeId: "1", startsAt: "2026-12-10T08:00:00Z", endsAt: "2026-12-11T08:00:00Z", rescheduleBookingId: "uid-1" });
+    expect(new URL(sent(request).url).searchParams.get("bookingUidToReschedule")).toBe("uid-1");
+  });
+
+  it("finds the booking LobbyStack made for the person at that time, among Cal.com's bookings of the event type", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ data: [
+        { uid: "other", start: "2026-12-10T17:00:00Z", end: "2026-12-10T17:30:00Z", status: "accepted", metadata: {} },
+        { uid: "cancelled", start: "2026-12-10T17:00:00Z", end: "2026-12-10T17:30:00Z", status: "cancelled", metadata: { source: "lobbystack" } },
+        { uid: "ours", start: "2026-12-10T17:00:00.000Z", end: "2026-12-10T17:30:00Z", status: "accepted", metadata: { source: "lobbystack" }, attendees: [{ name: "Ana", email: "ana@example.invalid" }] },
+      ] }))
+      .mockResolvedValueOnce(Response.json({ data: [] }));
+    vi.stubGlobal("fetch", request);
+    const search = { accessToken: "access", account: { id: "7" }, eventTypeId: "1", startsAt: "2026-12-10T17:00:00Z", endsAt: "2026-12-10T17:30:00Z" };
+    await expect(client().findBooking({ ...search, attendee: { name: "Ana", email: "ana@example.invalid" } })).resolves.toMatchObject({ id: "ours", startsAt: "2026-12-10T17:00:00.000Z", status: "confirmed" });
+    const url = new URL(sent(request).url);
+    expect(url.pathname).toBe("/v2/bookings");
+    expect(Object.fromEntries(url.searchParams)).toEqual({ eventTypeId: "1", afterStart: "2026-12-10T16:59:00.000Z", beforeEnd: "2026-12-10T17:31:00.000Z", attendeeEmail: "ana@example.invalid", limit: "20" });
+    expect(sent(request).headers.get("cal-api-version")).toBe("2026-05-01");
+    // Without an email, the person's name narrows it.
+    await expect(client().findBooking({ ...search, attendee: { name: "Ana" } })).resolves.toBeNull();
+    expect(new URL(sent(request, 1).url).searchParams.get("attendeeName")).toBe("Ana");
+  });
+
   it("books with the person, their number where the event type asks, and the place it names", async () => {
     const request = vi.fn().mockResolvedValue(Response.json({ data: { uid: "booking-1", start: "2026-12-10T17:00:00.000Z", end: "2026-12-10T17:30:00.000Z", status: "accepted", attendees: [{ name: "Ana", email: "ana@example.invalid" }] } }, { status: 201 }));
     vi.stubGlobal("fetch", request);

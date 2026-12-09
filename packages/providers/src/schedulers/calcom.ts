@@ -17,7 +17,7 @@ export const CALCOM_SCOPES = ["PROFILE_READ", "EVENT_TYPE_READ", "BOOKING_READ",
  * Each endpoint's version. Without its own, Cal.com answers with an older
  * version of the endpoint, whose fields differ.
  */
-const VERSION = { bookings: "2026-02-25", slots: "2024-09-04", eventTypes: "2026-06-12" } as const;
+const VERSION = { bookings: "2026-02-25", bookingList: "2026-05-01", slots: "2024-09-04", eventTypes: "2026-06-12" } as const;
 /** Cancellations and moves made in Cal.com, which LobbyStack's copies follow. */
 const WEBHOOK_TRIGGERS = ["BOOKING_CANCELLED", "BOOKING_RESCHEDULED", "BOOKING_REJECTED"] as const;
 /** Booking fields LobbyStack fills, and the reason only asked when moving. Any other required one makes the event type unbookable. */
@@ -184,13 +184,17 @@ export class CalcomSchedulerClient implements SchedulerClient {
     return items.map(eventTypeOf).filter((item): item is SchedulerEventType => item !== null);
   }
 
-  async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string }): Promise<string[]> {
+  async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<string[]> {
     const from = Date.parse(input.startsAt);
     const to = Date.parse(input.endsAt);
     if (!Number.isFinite(from) || !Number.isFinite(to) || to <= from) return [];
     const { payload } = await this.call(input.accessToken, "/slots", "open time lookup", {
       version: VERSION.slots,
-      query: { eventTypeId: input.eventTypeId, start: new Date(from).toISOString(), end: new Date(to).toISOString(), timeZone: "UTC", format: "range" },
+      query: {
+        eventTypeId: input.eventTypeId, start: new Date(from).toISOString(), end: new Date(to).toISOString(), timeZone: "UTC", format: "range",
+        // The booking being moved: Cal.com counts its own time as open.
+        ...(input.rescheduleBookingId ? { bookingUidToReschedule: input.rescheduleBookingId } : {}),
+      },
     });
     const days = record(payload.data);
     const starts = Object.values(days).flatMap((slots) => Array.isArray(slots) ? slots.map((slot) => utcIso(typeof slot === "string" ? slot : record(slot).start)) : []);
@@ -222,6 +226,27 @@ export class CalcomSchedulerClient implements SchedulerClient {
       },
     });
     return bookingOf(payload.data);
+  }
+
+  /** Cal.com's bookings of the event type around that time for that person, and the one LobbyStack's metadata marks. */
+  async findBooking(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; attendee: { name: string; email?: string } }): Promise<SchedulerBooking | null> {
+    const start = Date.parse(input.startsAt);
+    const end = Date.parse(input.endsAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end)) return null;
+    const { payload } = await this.call(input.accessToken, "/bookings", "booking search", {
+      version: VERSION.bookingList,
+      query: {
+        eventTypeId: input.eventTypeId,
+        afterStart: new Date(start - 60_000).toISOString(),
+        beforeEnd: new Date(end + 60_000).toISOString(),
+        ...(input.attendee.email ? { attendeeEmail: input.attendee.email } : { attendeeName: input.attendee.name }),
+        limit: "20",
+      },
+    });
+    const startsAt = new Date(start).toISOString();
+    const found = (Array.isArray(payload.data) ? payload.data.map(record) : []).find((item) =>
+      utcIso(item.start) === startsAt && record(item.metadata).source === "lobbystack" && item.status !== "cancelled" && item.status !== "rejected");
+    return found ? bookingOf(found) : null;
   }
 
   async getBooking(input: { accessToken: string; bookingId: string }): Promise<SchedulerBooking | null> {

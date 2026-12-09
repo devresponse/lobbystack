@@ -1,6 +1,6 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
-import { schedulerBookings, schedulerConnections, schedulerServiceLinks, services, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
+import { schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
 
 import type { DomainContext } from "../context";
@@ -12,6 +12,15 @@ export function schedulerLabel(provider: string): string {
 }
 
 /**
+ * A condition on `staff` that leaves out each scheduler's stand-in, the
+ * inactive entry its copies carry: it never takes LobbyStack's bookings or
+ * services, even if something marks it active.
+ */
+export function notSchedulerStandIn(): SQL {
+  return sql`not exists (select 1 from ${schedulerConnections} where ${schedulerConnections.businessId} = ${staff.businessId} and ${schedulerConnections.placeholderStaffId} = ${staff.id})`;
+}
+
+/**
  * Where a service books when it's linked to an event type: the connection,
  * the event type, and what its bookings send. Undefined for a service that
  * books in LobbyStack.
@@ -20,6 +29,9 @@ export type SchedulerRoute = {
   provider: SchedulerProvider;
   connectionId: string;
   connectionStatus: "connected" | "error";
+  /** The connected account, which a booking search names: Calendly's user and organization. */
+  accountId: string;
+  organizationId: string | null;
   placeholderStaffId: string | null;
   serviceId: string;
   serviceName: string;
@@ -34,6 +46,8 @@ const routeColumns = {
   provider: schedulerConnections.provider,
   connectionId: schedulerConnections.id,
   connectionStatus: schedulerConnections.status,
+  accountId: schedulerConnections.externalAccountId,
+  organizationId: schedulerConnections.externalOrganizationId,
   placeholderStaffId: schedulerConnections.placeholderStaffId,
   serviceId: services.id,
   serviceName: services.name,
@@ -49,7 +63,8 @@ export async function schedulerRouteInTransaction(tx: DatabaseTransaction, input
   const [row] = await tx.select(routeColumns).from(schedulerServiceLinks)
     .innerJoin(schedulerConnections, and(eq(schedulerConnections.id, schedulerServiceLinks.connectionId), eq(schedulerConnections.businessId, schedulerServiceLinks.businessId)))
     .innerJoin(services, and(eq(services.id, schedulerServiceLinks.serviceId), eq(services.businessId, schedulerServiceLinks.businessId)))
-    .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.serviceId, input.serviceId), ne(schedulerConnections.status, "disconnected")))
+    // A service turned off books nowhere: it falls to LobbyStack's own check, which refuses it.
+    .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.serviceId, input.serviceId), ne(schedulerConnections.status, "disconnected"), eq(services.active, true), isNull(services.deletedAt)))
     .limit(1);
   return row ? { ...row, connectionStatus: row.connectionStatus === "error" ? "error" : "connected" } : undefined;
 }
@@ -66,7 +81,12 @@ export async function schedulerRoute(context: DomainContext, input: { businessId
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await schedulerRouteInTransaction(tx, input));
 }
 
-/** The scheduler's ids for an appointment LobbyStack booked there, or undefined for one it booked itself. */
+/**
+ * The scheduler's ids for a live copy: an appointment LobbyStack booked in a
+ * scheduler that is still connected. Undefined for one LobbyStack booked
+ * itself, and for a copy whose scheduler was disconnected or replaced, which
+ * no longer hears from LobbyStack and so is LobbyStack's to tell the person about.
+ */
 export async function schedulerBookingOfAppointmentInTransaction(tx: DatabaseTransaction, input: { businessId: string; appointmentId: string }) {
   const [row] = await tx.select({
     provider: schedulerBookings.provider,
@@ -75,7 +95,9 @@ export async function schedulerBookingOfAppointmentInTransaction(tx: DatabaseTra
     externalInviteeId: schedulerBookings.externalInviteeId,
     cancelledAt: schedulerBookings.cancelledAt,
     rescheduleUrl: schedulerBookings.rescheduleUrl,
-  }).from(schedulerBookings).where(and(eq(schedulerBookings.businessId, input.businessId), eq(schedulerBookings.appointmentId, input.appointmentId))).limit(1);
+  }).from(schedulerBookings)
+    .innerJoin(schedulerConnections, and(eq(schedulerConnections.id, schedulerBookings.connectionId), eq(schedulerConnections.businessId, schedulerBookings.businessId)))
+    .where(and(eq(schedulerBookings.businessId, input.businessId), eq(schedulerBookings.appointmentId, input.appointmentId), ne(schedulerConnections.status, "disconnected"))).limit(1);
   return row;
 }
 
@@ -100,14 +122,16 @@ export function schedulerClientFor(context: DomainContext, provider: SchedulerPr
 /**
  * A current access token. Concurrent refreshes of one connection wait for
  * each other on its row, since both schedulers replace the refresh token
- * with each refresh.
+ * with each refresh. The lock leaves out the share lock a new copy's row
+ * takes on its connection, so a request that recorded a copy in its own
+ * transaction never waits on itself here.
  */
 async function schedulerAccessToken(context: DomainContext, target: ConnectionTarget, forceRefresh: boolean): Promise<string> {
   const access = context.schedulers;
   const client = schedulerClientFor(context, target.provider);
   if (!access) throw new SchedulerError("unavailable", `${schedulerLabel(target.provider)} isn't available on this deployment.`);
   return await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => {
-    const [connection] = await tx.select().from(schedulerConnections).where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId))).limit(1).for("update");
+    const [connection] = await tx.select().from(schedulerConnections).where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId))).limit(1).for("no key update");
     if (!connection || connection.status === "disconnected") throw new SchedulerError("unavailable", `${schedulerLabel(target.provider)} is no longer connected.`);
     const now = Date.now();
     if (!forceRefresh && connection.encryptedAccessToken && connection.tokenExpiresAt && connection.tokenExpiresAt.getTime() > now + 60_000) return access.open(connection.encryptedAccessToken);
@@ -142,9 +166,10 @@ export async function markSchedulerConnectionError(context: DomainContext, targe
 /**
  * Runs `call` with a current token. A token the scheduler refuses is
  * refreshed once and the call tried again; a refused refresh marks the
- * connection, and the error goes on to the caller either way.
+ * connection, unless `markRefusal` is false, as for a connection being
+ * replaced, and the error goes on to the caller either way.
  */
-export async function withSchedulerToken<T>(context: DomainContext, target: ConnectionTarget, call: (client: SchedulerClient, accessToken: string) => Promise<T>): Promise<T> {
+export async function withSchedulerToken<T>(context: DomainContext, target: ConnectionTarget, call: (client: SchedulerClient, accessToken: string) => Promise<T>, options: { markRefusal?: boolean } = {}): Promise<T> {
   const worker = asSchedulerWorker(context);
   const client = schedulerClientFor(worker, target.provider);
   try {
@@ -156,7 +181,7 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
       return await call(client, await schedulerAccessToken(worker, target, true));
     }
   } catch (error) {
-    if (error instanceof SchedulerError && error.kind === "reconnect") await markSchedulerConnectionError(worker, target, error.message).catch(() => undefined);
+    if (error instanceof SchedulerError && error.kind === "reconnect" && options.markRefusal !== false) await markSchedulerConnectionError(worker, target, error.message).catch(() => undefined);
     throw error;
   }
 }

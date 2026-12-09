@@ -35,10 +35,13 @@ describe("MicrosoftCalendarProvider", () => {
   it("asks for a reconnection only when Microsoft says the grant is gone, and keeps its details private", async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(Response.json({ error: "invalid_grant", error_description: "AADSTS700082 private-detail" }, { status: 400 }))
-      .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 503 }));
+      .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 503 }))
+      // An expired client secret is the deployment's to fix, not the owner's.
+      .mockResolvedValueOnce(Response.json({ error: "invalid_client", error_description: "AADSTS7000222 expired" }, { status: 401 }));
     vi.stubGlobal("fetch", request);
     const provider = new MicrosoftCalendarProvider(config);
     await expect(provider.refreshAccessToken({ refreshToken: "refresh" })).rejects.toMatchObject({ reconnectRequired: true, message: "Outlook Calendar authorization requires reconnection." });
+    await expect(provider.refreshAccessToken({ refreshToken: "refresh" })).rejects.toMatchObject({ reconnectRequired: false });
     await expect(provider.refreshAccessToken({ refreshToken: "refresh" })).rejects.toMatchObject({ reconnectRequired: false });
   });
 
@@ -124,7 +127,7 @@ describe("MicrosoftCalendarProvider", () => {
     expect(created).toMatchObject({ subject: "Haircut", transactionId: "a1234567890abcdef", start: { dateTime: "2026-08-12T10:00:00", timeZone: "UTC" }, end: { dateTime: "2026-08-12T10:30:00", timeZone: "UTC" }, body: { contentType: "text", content: "Appointment for Sam" } });
     expect(created.singleValueExtendedProperties).toEqual([{ id: expect.stringContaining("LobbyStackAppointment"), value: "a1234567890abcdef" }]);
     await expect(provider.upsertEvent({ ...event, eventId: "event-1" })).resolves.toEqual({ externalEventId: "event-1" });
-    expect(request.mock.calls[1]?.[0]).toBe(`${graph}/me/events/event-1`);
+    expect(request.mock.calls[1]?.[0]).toBe(`${graph}/me/calendars/selected/events/event-1`);
     expect(request.mock.calls[1]?.[1]).toMatchObject({ method: "PATCH" });
   });
 
@@ -142,6 +145,22 @@ describe("MicrosoftCalendarProvider", () => {
     expect(JSON.parse(String(request.mock.calls[2]?.[1].body)).transactionId).toBeUndefined();
   });
 
+  it("tries the event carrying the tag once when the stored one is gone, then writes a new one, without looping", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      // The lookup still names the missing event, as a calendar Graph can't change by that id would.
+      .mockResolvedValueOnce(Response.json({ value: [{ id: "gone" }, { id: "tagged" }] }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ id: "event-3" }, { status: 201 }));
+    vi.stubGlobal("fetch", request);
+    const provider = new MicrosoftCalendarProvider(config);
+    await expect(provider.upsertEvent({ accessToken: "access", calendarId: "selected", eventId: "gone", clientEventId: "a1234567890abcdef", title: "Haircut", startsAt: "2026-08-12T10:00:00.000Z", endsAt: "2026-08-12T10:30:00.000Z" })).resolves.toEqual({ externalEventId: "event-3" });
+    expect(request).toHaveBeenCalledTimes(4);
+    expect(request.mock.calls[0]?.[0]).toBe(`${graph}/me/calendars/selected/events/gone`);
+    expect(request.mock.calls[2]?.[0]).toBe(`${graph}/me/calendars/selected/events/tagged`);
+    expect(request.mock.calls[3]?.[0]).toBe(`${graph}/me/calendars/selected/events`);
+  });
+
   it("deletes by the stored id, or finds the event by its tag when no id was stored, and counts a missing event as deleted", async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
@@ -154,7 +173,7 @@ describe("MicrosoftCalendarProvider", () => {
     await provider.deleteEvent({ accessToken: "access", calendarId: "selected", eventId: "event-1" });
     await provider.deleteEvent({ accessToken: "access", calendarId: "selected", eventId: "event-1" });
     await provider.deleteEvent({ accessToken: "access", calendarId: "selected", eventId: "a1234567890abcdef", clientEventId: "a1234567890abcdef" });
-    expect(request.mock.calls[3]?.[0]).toBe(`${graph}/me/events/tagged`);
+    expect(request.mock.calls[3]?.[0]).toBe(`${graph}/me/calendars/selected/events/tagged`);
     await expect(provider.deleteEvent({ accessToken: "access", calendarId: "selected", eventId: "event-1" })).rejects.toThrow("503");
   });
 

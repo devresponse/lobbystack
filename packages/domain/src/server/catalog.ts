@@ -8,6 +8,7 @@ import { normalizeHoursWindows } from "../hours";
 import { writeBusinessHoursInTransaction } from "./businessHours";
 import type { DomainContext } from "./context";
 import { loadReceptionistView } from "./receptionistProfile";
+import { notSchedulerStandIn } from "./schedulers/access";
 
 export async function listCatalog(
   context: DomainContext,
@@ -127,12 +128,13 @@ export async function deleteServiceInTransaction(tx: DatabaseTransaction, input:
  * Makes these staff members the only ones who take the service; an empty list
  * opens it to every active staff member again. Refreshes the snapshot when the
  * assignments change. Callers authorize first and check the service exists.
- * Lists the ids that aren't staff of this business, and changes nothing then.
+ * Lists the ids that aren't staff of this business, or are a scheduler's
+ * stand-in, and changes nothing then.
  */
 export async function replaceServiceStaffInTransaction(tx: DatabaseTransaction, input: { businessId: string; serviceId: string; staffIds: readonly string[] }): Promise<{ unknownStaffIds: string[]; changed: boolean }> {
   // Ids come back from the database in lowercase, so compare them that way.
   const wanted = [...new Set(input.staffIds.map((id) => id.toLowerCase()))];
-  const known = wanted.length ? (await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), inArray(staff.id, wanted)))).map((row) => row.id) : [];
+  const known = wanted.length ? (await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), inArray(staff.id, wanted), notSchedulerStandIn()))).map((row) => row.id) : [];
   const unknownStaffIds = wanted.filter((id) => !known.includes(id));
   if (unknownStaffIds.length) return { unknownStaffIds, changed: false };
   const current = (await tx.select({ staffId: staffServiceAssignments.staffId }).from(staffServiceAssignments).where(and(eq(staffServiceAssignments.businessId, input.businessId), eq(staffServiceAssignments.serviceId, input.serviceId)))).map((row) => row.staffId);
@@ -153,6 +155,9 @@ export async function assignStaffToService(
     await requireBusinessAdmin(tx, input);
     const [service] = await tx.select({ id: services.id }).from(services).where(and(eq(services.id, input.serviceId), eq(services.businessId, input.businessId), isNull(services.deletedAt))).limit(1);
     if (!service) throw Object.assign(new Error("Service not found."), { status: 404 });
+    // A scheduler's stand-in never takes a service: it would close the service to everyone else.
+    const [member] = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.id, input.staffId), eq(staff.businessId, input.businessId), notSchedulerStandIn())).limit(1);
+    if (!member) throw Object.assign(new Error("Staff member not found."), { status: 404 });
     await tx.insert(staffServiceAssignments).values(input).onConflictDoNothing();
     await enqueueOutbox(tx, {
       topic: "snapshot.refresh",

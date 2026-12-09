@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, asc, eq, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { appointments, businesses, calendarConnections, contacts, services, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { CALENDAR_SYNC_HORIZON_MS, markCalendarConnectionSync, queueUnsyncedAppointmentSyncs, recordProductEvent, repairSchedulerConnections, resolveCalendarAccessToken, syncSchedulerAppointment, updateAppointmentSyncState, updateAppointmentSyncStateInTransaction, upsertBusyBlocks, type DomainContext } from "@lobbystack/domain";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
@@ -49,7 +49,9 @@ export async function syncAppointmentCalendar(dependencies: Dependencies, input:
   }).from(appointments)
     .innerJoin(services, and(eq(services.id, appointments.serviceId), eq(services.businessId, businessId)))
     .leftJoin(contacts, and(eq(contacts.id, appointments.contactId), eq(contacts.businessId, businessId)))
-    .innerJoin(calendarConnections, and(eq(calendarConnections.businessId, businessId), ne(calendarConnections.status, "disconnected"), or(isNull(calendarConnections.staffId), eq(calendarConnections.staffId, appointments.staffId))))
+    // Only a connection with a calendar picked can take the appointment: one still waiting
+    // for its owner's pick (an Outlook added beside Google, say) mustn't win and leave it unwritten.
+    .innerJoin(calendarConnections, and(eq(calendarConnections.businessId, businessId), ne(calendarConnections.status, "disconnected"), isNotNull(calendarConnections.selectedCalendarId), or(isNull(calendarConnections.staffId), eq(calendarConnections.staffId, appointments.staffId))))
     .where(and(eq(appointments.id, appointmentId), eq(appointments.businessId, businessId)))
     // A staff member's own calendar first; among the business's, the one connected first gets the appointments.
     .orderBy(sql`(${calendarConnections.staffId} is not null) desc`, asc(calendarConnections.createdAt), asc(calendarConnections.id)).limit(1))[0];

@@ -8,9 +8,26 @@ import { changeAudit, type AppointmentChangeSource } from "../appointmentChangeA
 import { consumeAppointmentChangeVerificationInTransaction } from "../appointmentChanges";
 import type { DomainContext } from "../context";
 import { schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
-import { checkSchedulerTime, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
+import { checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
 
 type Moved = { appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date };
+
+// Moves of one copy in this process, one after another: a caller's
+// verification is used once the scheduler has moved the booking, so two moves
+// at once, such as a model's parallel tool calls, would both pass the check
+// and both move it. The scheduler call can't share a database transaction.
+const moving = new Map<string, Promise<unknown>>();
+
+async function oneMoveAtATime<T>(key: string, move: () => Promise<T>): Promise<T> {
+  const before = moving.get(key) ?? Promise.resolve();
+  const current = before.catch(() => undefined).then(move);
+  moving.set(key, current);
+  try {
+    return await current;
+  } finally {
+    if (moving.get(key) === current) moving.delete(key);
+  }
+}
 
 /**
  * Moves a copy of a scheduler's booking, in the scheduler first. Cal.com
@@ -33,6 +50,10 @@ export async function rescheduleSchedulerCopy(context: DomainContext, input: {
   verificationId?: string;
   prepare?: (tx: DatabaseTransaction) => Promise<void>;
 }): Promise<Moved | null | undefined> {
+  return await oneMoveAtATime(`${input.businessId}:${input.appointmentId}`, async () => await moveCopy(context, input));
+}
+
+async function moveCopy(context: DomainContext, input: Parameters<typeof rescheduleSchedulerCopy>[1]): Promise<Moved | null | undefined> {
   const { businessId, appointmentId } = input;
   const startsAt = new Date(input.startsAt);
   const verified = async (tx: DatabaseTransaction, peek: boolean) => !input.verificationId || await consumeAppointmentChangeVerificationInTransaction(tx, { businessId, appointmentId, verificationId: input.verificationId, callerPhone: input.callerPhone ?? "", action: "reschedule", peek });
@@ -64,7 +85,8 @@ export async function rescheduleSchedulerCopy(context: DomainContext, input: {
   const label = schedulerLabel(row.provider);
   // The service must still book in the connection that holds the booking.
   if (!route || route.connectionId !== row.connectionId) throw new BookingUnavailableError("scheduler_unavailable", `${label} can't move this booking now.`);
-  const when = { businessId, startsAt: startsAt.toISOString(), timezone: row.timezone };
+  // The booking's own time counts as open, where the scheduler can say so, for a move that overlaps it.
+  const when = { businessId, startsAt: startsAt.toISOString(), timezone: row.timezone, rescheduleBookingId: row.bookingId };
   const check = await checkSchedulerTime(context, route, { ...when, fresh: true });
   if (!check.slots.length) throw new BookingUnavailableError(check.reason ?? "taken", "That appointment time is no longer available.");
   const target = { businessId, connectionId: row.connectionId, provider: row.provider };
@@ -82,6 +104,7 @@ export async function rescheduleSchedulerCopy(context: DomainContext, input: {
   } catch (error) {
     throw await schedulerRefusal(context, route, when, error);
   }
+  forgetSchedulerOpenTimes(row.connectionId);
   const moved = await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
     // The scheduler moved it: the copy follows whether or not the verification is still there to use.
     await verified(tx, false);

@@ -197,6 +197,7 @@ export const snapshotSchema = z.object({
     localizedNames: z.object({ en: z.string().optional(), fr: z.string().optional() }).optional(),
     durationMinutes: z.number().int().positive(),
     description: z.string().optional(),
+    bookedIn: z.enum(["calcom", "calendly"]).optional(),
   })),
   contactChannels: z.object({
     phoneNumber: z.string().optional(),

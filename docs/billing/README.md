@@ -23,8 +23,8 @@ AlloPlace's plans, from [`brands/alloplace/billing.json`](../../brands/alloplace
 | Plan | Monthly | Yearly | Voice minutes | Alert text segments | Call transfers | Website chats | Knowledge storage | Phone numbers | Past the allowance |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | Free (`free_cloud`) | $0 | $0 | 30 | 10 | 2 | 5 | 1 MB | 0 | Refused, not billed |
-| Starter | $37 | $370 | 150 | 50 | 20 | 50 | 5 MB | 1 | $0.20 a minute, $0.02 a segment or transfer |
-| Pro | $87 | $870 | 500 | 200 | 100 | 200 | 20 MB | 1 | $0.18 a minute, $0.02 a segment or transfer |
+| Starter | $37 | $370 | 150 | 50 | 20 | 50 | 25 MB | 1 | $0.20 a minute, $0.02 a segment or transfer |
+| Pro | $87 | $870 | 500 | 200 | 100 | 200 | 50 MB | 1 | $0.18 a minute, $0.02 a segment or transfer |
 | Enterprise | Custom | Custom | Custom | Custom | Custom | Custom | Custom | Custom | Billed by hand |
 
 - Allowances reset on the first of each month (UTC), on monthly and yearly subscriptions alike, whatever day the subscription renews.
@@ -32,10 +32,11 @@ AlloPlace's plans, from [`brands/alloplace/billing.json`](../../brands/alloplace
 - A website chat counts once per conversation. On a paid plan, chats past the allowance are never billed, since Polar has no meter for them; on Free they stop.
 - A paid plan can have a monthly spending cap on its overage, set in **Settings > Plan** or with `pnpm lobbystack billing cap`. Since fork PR #68 the cap refuses only usage that itself pushes spend past it, so included minutes always work and website chats never stop.
 - A plan includes at most one phone number (fork PR #70), and a phone number claim counts the numbers the plan includes (fork PR #66): Free can't claim one.
+- Knowledge storage counts the text the receptionist searches, measured as the bytes of its indexed passages, not the size of the files uploaded. A single upload can be up to 25 MB (`KNOWLEDGE_UPLOAD_MAX_BYTES`) on every plan; a document whose text would take the business past its plan's storage isn't indexed, and once it is full, new uploads are refused.
 - Promo plans, sold only through codes, can carry their own allowances, storage and overage rates in place of their tier's. Their data retention and features stay the tier's.
 - The plan screens and the plans API show a yearly price as what it comes to a month: the price over twelve months, rounded to the nearest whole dollar, so Starter shows CA$31 and Pro CA$73 a month (fork PR #89). Polar charges the yearly price itself. The **Annual** tab says **Get 2 months for free!** when every plan's year costs a whole number of months, as AlloPlace's cost ten; otherwise it says the percent saved, such as the built-in plans' **Save 20%**.
 
-Until `pnpm billing apply` has run on a deployment, the dashboard shows and enforces the four standard plans of its brand's `billing.json` as the build carries them, in the file's currency, so AlloPlace shows the table above from its first start (fork PR #88). It sells them only through the four `POLAR_<PLAN>_<INTERVAL>_PRODUCT_ID` variables, if they are set. A brand without a file, such as LobbyStack, gets the code's built-in plans: the same allowances and rates, in US dollars, at $30 and $100 a month or $288 and $960 a year.
+Until `pnpm billing apply` has run on a deployment, the dashboard shows and enforces the four standard plans of its brand's `billing.json` as the build carries them, in the file's currency, so AlloPlace shows the table above from its first start (fork PR #88). It sells them only through the four `POLAR_<PLAN>_<INTERVAL>_PRODUCT_ID` variables, if they are set. A brand without a file, such as LobbyStack, gets the code's built-in plans: the same allowances and rates, except 5 MB and 20 MB of knowledge storage on Starter and Pro, in US dollars, at $30 and $100 a month or $288 and $960 a year.
 
 ## Follow the money
 

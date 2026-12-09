@@ -117,6 +117,7 @@ const article: HelpArticle = {
       steps: [
         "Select the button on the card to open the dialog.",
         "Select **Disconnect**. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.",
+        "If you later cancel one of those bookings in the app, cancel it in Cal.com or Calendly too: the app can't reach it there any more, so its **Calendar** column on the **Appointments** screen shows **Failed**.",
       ],
     },
     {

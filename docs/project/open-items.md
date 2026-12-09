@@ -228,6 +228,7 @@ Ranked by the review of 2026-11-23 for what each buys for its effort. The first 
 - Twilio's signing-key header: the delivery-report route reads `X-Twilio-Signature-Key-Sid` (`apps/admin/app/api/webhooks/twilio/status/route.ts`), while Twilio's page on shared keys names `X-Twilio-Webhooks-Signature-Settings`, so a separate alert account (`TWILIO_ALERT_*`) may have its delivery reports refused. Deployments that follow the guide leave those variables empty ([provider keys study](../research/business-provider-keys.md#know-what-it-found-on-the-way)).
 - Two prepaid pack gaps: a Polar checkout's expiry, which LobbyStack takes to be an hour (`PACK_CHECKOUT_PAGE_MS`), and a pack paid on a page opened before an operator gave the business a managed plan, which waits unused while that plan lasts ([prepaid packs](../features/prepaid-packs.md#know-what-isnt-built-or-tried)).
 - Taking back the dashboard's writes to `billing_packs` and `billing_pack_draws`, which `0148` granted and the dashboard never uses, once no deployment can roll back below `0149` ([data model](../billing/data-model.md#know-the-migrations)).
+- Google Calendar's answer to an expired or wrong client secret: `packages/providers/src/google/calendar.ts` takes Google's `invalid_client` as a grant gone, so every connection asks its owner to connect again, which can't help until the deployment has a working secret. Outlook stopped doing so on `develop/calendars` ([the calendar review](../reviews/calendar-integrations-2026-12-09.md#know-what-is-left)).
 
 ### Write these in the docs
 

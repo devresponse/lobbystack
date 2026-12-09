@@ -112,6 +112,7 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 
 1. Select the button on the card to open the dialog.
 2. Select **Disconnect**. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.
+3. If you later cancel one of those bookings in the app, cancel it in Cal.com or Calendly too: the app can't reach it there any more, so its **Calendar** column on the **Appointments** screen shows **Failed**.
 
 ## How to connect Zapier, on the Integrations screen
 

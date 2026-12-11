@@ -85,13 +85,18 @@ describe("the Autoresponders page's list of packages", () => {
   });
 
   // The settings' card is at the bottom of the page, under the packages.
-  it("says at the top, in red, that no package can go out while the sending settings lack something, with a link down to them", async () => {
+  it("says at the top, in a plain note, that the sending settings need filling in, with a link down to them, and opens with nothing in red", async () => {
     await setup([row({})], "");
     const needed = await screen.findByTestId("packages-settings-needed");
-    expect(needed.getAttribute("role")).toBe("alert");
+    await screen.findByTestId("package-settings");
+    expect(needed.getAttribute("role")).toBe("note");
+    expect(needed.className).not.toContain("destructive");
     expect(needed.textContent).toContain(en.page.settingsNeeded);
     expect(within(needed).getByRole("link", { name: en.editor.openSettings }).getAttribute("href")).toBe("#sending-settings");
     expect(document.getElementById("sending-settings")).toBeTruthy();
+    // The reply-to address is empty, yet nothing is marked until Save is clicked.
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(document.querySelectorAll("[aria-invalid=true]")).toHaveLength(0);
     cleanup();
     await setup([row({})]);
     await screen.findByTestId("package-settings");

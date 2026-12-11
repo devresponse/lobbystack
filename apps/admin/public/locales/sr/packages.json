@@ -16,7 +16,7 @@
     "waiting_one": "{{count}} zahtev čeka tim",
     "waiting_few": "{{count}} zahteva čekaju tim",
     "waiting_other": "{{count}} zahteva čeka tim",
-    "settingsNeeded": "Nijedan paket ne može da se uključi ni pošalje dok se podešavanja slanja na dnu ove stranice ne popune i sačuvaju."
+    "settingsNeeded": "Pre nego što paket može da se pošalje, popunite podešavanja slanja na dnu ove stranice i sačuvajte ih."
   },
   "usage": {
     "notIncluded": "Vaš plan ne uključuje informativne pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
@@ -73,6 +73,7 @@
     "restore": "Paket {{name}} je vraćen kao nacrt.",
     "delete": "Paket {{name}} je obrisan.",
     "saved": "Paket {{name}} je sačuvan.",
+    "savedNotReady": "Paket {{name}} je sačuvan. Pre nego što može da se pošalje, ispravite ono što je označeno crvenom bojom.",
     "settingsSaved": "Podešavanja slanja su sačuvana.",
     "resumed": "Slanje je ponovo uključeno.",
     "testSent": "Proba je na putu ka adresi {{email}}.",
@@ -112,10 +113,8 @@
     "privacyUrl": "Link ka politici privatnosti",
     "privacyUrlHint": "Adresa sa https://. Nije obavezno, ali se preporučuje.",
     "save": "Sačuvaj podešavanja",
+    "fixToSave": "Popunite polja označena crvenom bojom, pa sačuvajte.",
     "required": "Imejlovi sa paketima ne mogu da se šalju bez ovoga.",
-    "neededTitle": "Imejlovi sa paketima još ne mogu da se šalju",
-    "neededUnsaved": "Ova podešavanja još nisu sačuvana, pa polja prikazuju samo predloge. Proverite ih, popunite ono što je označeno crvenom bojom i sačuvajte.",
-    "neededMissing": "Nijedan paket ne može da se uključi ni pošalje dok se ova polja ne popune i sačuvaju: {{fields}}.",
     "pausedTitle": "Imejlovi sa paketima su pauzirani",
     "paused": "Ništa se ne šalje dok ne nastavite: {{reason}}",
     "pausedReasons": {

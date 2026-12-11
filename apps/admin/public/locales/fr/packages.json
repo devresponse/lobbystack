@@ -16,7 +16,7 @@
     "waiting_one": "{{count}} demande attend l'équipe",
     "waiting_many": "{{count}} demandes attendent l'équipe",
     "waiting_other": "{{count}} demandes attendent l'équipe",
-    "settingsNeeded": "Aucun lot ne peut être activé ni envoyé tant que les paramètres d'envoi, en bas de cette page, ne sont pas remplis et enregistrés."
+    "settingsNeeded": "Avant qu'un lot puisse partir, remplissez les paramètres d'envoi en bas de cette page et enregistrez-les."
   },
   "usage": {
     "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
@@ -73,6 +73,7 @@
     "restore": "{{name}} est restauré en brouillon.",
     "delete": "{{name}} est supprimé.",
     "saved": "{{name}} est enregistré.",
+    "savedNotReady": "{{name}} est enregistré. Avant qu'il puisse être envoyé, corrigez ce qui est marqué en rouge.",
     "settingsSaved": "Les paramètres d'envoi sont enregistrés.",
     "resumed": "Les envois reprennent.",
     "testSent": "Un test est en route vers {{email}}.",
@@ -112,10 +113,8 @@
     "privacyUrl": "Lien vers la politique de confidentialité",
     "privacyUrlHint": "Une adresse https://. Facultatif, mais recommandé.",
     "save": "Enregistrer les paramètres",
+    "fixToSave": "Remplissez les champs marqués en rouge, puis enregistrez.",
     "required": "Les courriels de lot ne peuvent pas partir sans ce champ.",
-    "neededTitle": "Les courriels de lot ne peuvent pas encore partir",
-    "neededUnsaved": "Ces paramètres ne sont pas encore enregistrés : les champs ne montrent que des suggestions. Vérifiez-les, remplissez ce qui est marqué en rouge et enregistrez.",
-    "neededMissing": "Aucun lot ne peut être activé ni envoyé tant que ces champs ne sont pas remplis et enregistrés : {{fields}}.",
     "pausedTitle": "Les courriels de lot sont en pause",
     "paused": "Rien n'est envoyé tant que vous ne reprenez pas : {{reason}}",
     "pausedReasons": {

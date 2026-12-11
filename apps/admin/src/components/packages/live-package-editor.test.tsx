@@ -246,10 +246,26 @@ describe("a package's email in other languages", () => {
 describe("what keeps a package from being sent", () => {
   const described = (element: Element) => document.getElementById(element.getAttribute("aria-describedby") ?? "")?.textContent;
 
-  it("lists it in red at the top, in the order of the page, each item taking the cursor to its field, which is marked too", async () => {
-    await setup(saved({ status: "draft", emailSubject: "", items: [], audience: "selected", receptionistIds: [] }), { settings: { replyTo: "" } });
+  const lacking = () => saved({ status: "draft", emailSubject: "", items: [], audience: "selected", receptionistIds: [] });
+
+  it("opens with nothing in red, though the package lacks what it needs to be sent", async () => {
+    await setup(lacking(), { settings: { replyTo: "" } });
+    expect(screen.queryByTestId("package-issues")).toBeNull();
+    // No message under a field either: each is a FieldError, an alert.
+    expect(screen.queryAllByRole("alert")).toHaveLength(0);
+    expect(document.querySelectorAll("[aria-invalid=true], [data-invalid=true]")).toHaveLength(0);
+    expect(screen.getByText(en.editor.noItems).className).not.toContain("text-destructive");
+  });
+
+  it("lists in red at the top, once Switch on is clicked, what keeps it from being sent, in the order of the page, each item taking the cursor to its field, which is marked too", async () => {
+    const { sent } = await setup(lacking(), { settings: { replyTo: "" } });
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.activate })[0]!);
+    expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSend);
+    expect(sent("POST")).toHaveLength(0);
     const alert = screen.getByTestId("package-issues");
     expect(alert.getAttribute("role")).toBe("alert");
+    // Brought into view, with the cursor on it.
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(within(alert).getByText(en.editor.issuesTitle)).toBeTruthy();
     expect(within(alert).getAllByRole("listitem").map((item) => item.textContent)).toEqual([
       en.issues.no_items,
@@ -293,15 +309,21 @@ describe("what keeps a package from being sent", () => {
   it("takes a field's mark away as soon as it is filled in, and the list with it", async () => {
     await setup(saved({ status: "draft", emailSubject: "" }));
     const subject = screen.getByRole("textbox", { name: en.editor.subject });
+    expect(subject.getAttribute("aria-invalid")).toBeNull();
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.activate })[0]!);
     expect(subject.getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId("package-issues")));
     await userEvent.type(subject, "Your move-in package");
     expect(subject.getAttribute("aria-invalid")).toBeNull();
     expect(screen.queryByTestId("package-issues")).toBeNull();
   });
 
-  it("says the sending settings must be saved while they never were, whatever their fields suggest", async () => {
-    await setup(saved({}), { settings: { saved: false, senderName: "", replyTo: "", mailingAddress: "" } });
+  it("says the sending settings must be saved while they never were, whatever their fields suggest, once a test is asked for", async () => {
+    const { sent } = await setup(saved({}), { settings: { saved: false, senderName: "", replyTo: "", mailingAddress: "" } });
+    expect(screen.queryByTestId("package-issues")).toBeNull();
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.sendTest })[0]!);
     expect(within(screen.getByTestId("package-issues")).getByText(en.issues.settings_unsaved)).toBeTruthy();
+    expect(sent("POST")).toHaveLength(0);
   });
 
   it("sends no test while the settings lack something, and says to fix what the list names", async () => {
@@ -323,36 +345,72 @@ describe("what keeps a package from being sent", () => {
     expect(await screen.findByText("Fill in these sending settings: Reply-to email.", { exact: false })).toBeTruthy();
   });
 
-  it("checks a save first: a field the server would refuse is marked and gets the cursor, and nothing is sent", async () => {
+  it("checks a save first: what the server would refuse is marked once Save is clicked, the first field gets the cursor, and nothing is sent", async () => {
     const { sent } = await setup(saved({}));
     await userEvent.clear(nameField());
-    expect(nameField().getAttribute("aria-invalid")).toBe("true");
-    expect(described(nameField())).toBe(en.fields.nameMissing);
+    const itemName = screen.getByRole("textbox", { name: "Name of item 1" });
+    await userEvent.clear(itemName);
     const days = screen.getByRole("spinbutton", { name: en.editor.linkDays });
     await userEvent.clear(days);
     await userEvent.type(days, "120");
-    expect(described(days)).toBe("Enter a whole number of days from 1 to 90.");
+    // Nothing is red while it's typed, before a click of Save.
+    for (const field of [nameField(), itemName, days]) expect(field.getAttribute("aria-invalid")).toBeNull();
     await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
     expect(toast.error).toHaveBeenCalledWith(en.errors.fixToSave);
+    expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    expect(described(nameField())).toBe(en.fields.nameMissing);
+    expect(described(itemName)).toBe(en.fields.itemName);
+    expect(described(days)).toBe("Enter a whole number of days from 1 to 90.");
     // The first one on the page.
-    expect(document.activeElement).toBe(nameField());
+    await waitFor(() => expect(document.activeElement).toBe(nameField()));
     expect(sent("PATCH")).toHaveLength(0);
+    // From then on the marks follow what is typed.
+    await userEvent.type(nameField(), "Move-in package");
+    expect(nameField().getAttribute("aria-invalid")).toBeNull();
+    expect(days.getAttribute("aria-invalid")).toBe("true");
   });
 
-  it("marks a language's text without a subject, and a variable the email doesn't know", async () => {
+  it("marks, once Save is clicked, a language's text without a subject, and a variable the email doesn't know", async () => {
     await setup(saved({}));
     await userEvent.click(screen.getByRole("button", { name: en.editor.addLanguage }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Spanish" }));
     const spanish = screen.getByRole("group", { name: "Spanish" });
     await userEvent.type(within(spanish).getByLabelText("Text in Spanish"), "Hola, aquí está.");
     const spanishSubject = within(spanish).getByLabelText("Subject in Spanish");
-    expect(spanishSubject.getAttribute("aria-invalid")).toBe("true");
-    expect(described(spanishSubject)).toBe(en.errors.translations);
     const subject = screen.getByRole("textbox", { name: en.editor.subject });
     await userEvent.type(subject, " {{{{name}}");
-    expect(described(subject)).toBe("Use only {{first_name}}, {{business_name}} and {{package_name}} in the subject and text.");
+    expect(spanishSubject.getAttribute("aria-invalid")).toBeNull();
+    expect(subject.getAttribute("aria-invalid")).toBeNull();
     await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
-    expect(document.activeElement).toBe(subject);
+    expect(spanishSubject.getAttribute("aria-invalid")).toBe("true");
+    expect(described(spanishSubject)).toBe(en.errors.translations);
+    expect(described(subject)).toBe("Use only {{first_name}}, {{business_name}} and {{package_name}} in the subject and text.");
+    await waitFor(() => expect(document.activeElement).toBe(subject));
+  });
+
+  // A draft is saved without what it needs to be sent, so it can be finished later.
+  it("saves a draft that still lacks what it needs to be sent, says so, and keeps in red what's left", async () => {
+    const { sent } = await setup(saved({ status: "draft", emailSubject: "", issues: ["no_subject"] }));
+    await userEvent.type(nameField(), " 2027");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(en.toast.savedNotReady.replace("{{name}}", "Move-in package 2027")));
+    expect(sent("PATCH")).toHaveLength(1);
+    expect(within(screen.getByTestId("package-issues")).getAllByRole("listitem").map((item) => item.textContent)).toEqual([en.issues.no_subject]);
+    expect(screen.getByRole("textbox", { name: en.editor.subject }).getAttribute("aria-invalid")).toBe("true");
+  });
+
+  it("waits for the next click to mark anything again once a save leaves nothing to fix", async () => {
+    const { sent } = await setup(saved({ status: "draft" }));
+    await userEvent.clear(nameField());
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    expect(nameField().getAttribute("aria-invalid")).toBe("true");
+    await userEvent.type(nameField(), "Welcome kit");
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(en.toast.saved.replace("{{name}}", "Welcome kit")));
+    expect(sent("PATCH")).toHaveLength(1);
+    await waitFor(() => expect(nameField().disabled).toBe(false));
+    await userEvent.clear(nameField());
+    expect(nameField().getAttribute("aria-invalid")).toBeNull();
   });
 
   it("marks the field a refused save names, with the server's words, until it changes", async () => {

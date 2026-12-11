@@ -72,36 +72,63 @@ describe("the sending settings card", () => {
     }
   });
 
-  it("says in red that package emails can't go out, and marks each required field left empty", async () => {
+  it("marks nothing in red when it opens, though required fields are empty", async () => {
     await setup({ replyTo: "", mailingAddress: "" });
-    const needed = screen.getByTestId("package-settings-needed");
-    expect(needed.textContent).toContain(en.settings.neededTitle);
-    expect(needed.textContent).toContain("until these are filled in and saved: Reply-to email and Mailing address.");
+    expect(document.querySelector("[aria-invalid=true]")).toBeNull();
+    expect(document.querySelector("[role=alert]")).toBeNull();
+    expect(screen.queryByText(en.settings.required)).toBeNull();
+  });
+
+  it("marks each required field left empty once Save is clicked, takes the cursor to the first and saves nothing", async () => {
+    const { saves } = await setup({ replyTo: "", mailingAddress: "" });
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    expect(toast.error).toHaveBeenCalledWith(en.settings.fixToSave);
+    expect(saves()).toHaveLength(0);
     expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBe("true");
     expect(described(input(en.settings.replyTo))).toBe(en.settings.required);
     expect(input(en.settings.mailingAddress).getAttribute("aria-invalid")).toBe("true");
     expect(input(en.settings.senderName).getAttribute("aria-invalid")).toBeNull();
     // Optional ones stay as they are.
     expect(input(en.settings.contactLine).getAttribute("aria-invalid")).toBeNull();
-    cleanup();
-    await setup({});
-    expect(screen.queryByTestId("package-settings-needed")).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(input(en.settings.replyTo)));
   });
 
-  it("says settings that were never saved must be saved, though the suggestions fill their fields", async () => {
-    await setup({ saved: false, senderName: "", replyTo: "", mailingAddress: "", suggested: { senderName: "Maple Strata", mailingAddress: "100 Main St" } });
-    expect(screen.getByTestId("package-settings-needed").textContent).toContain(en.settings.neededUnsaved);
+  it("starts settings that were never saved from the suggestions, with nothing in red, and saves them once the reply-to address is in", async () => {
+    const { saves } = await setup({ saved: false, senderName: "", replyTo: "", mailingAddress: "", suggested: { senderName: "Maple Strata", mailingAddress: "100 Main St" } });
     expect(input(en.settings.senderName).value).toBe("Maple Strata");
+    expect(document.querySelector("[aria-invalid=true]")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    expect(saves()).toHaveLength(0);
     expect(input(en.settings.senderName).getAttribute("aria-invalid")).toBeNull();
     expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBe("true");
+    await userEvent.type(input(en.settings.replyTo), "office@maple.example");
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    expect(JSON.parse(String(saves()[0]![1]!.body))).toMatchObject({ senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St" });
   });
 
   it("takes a mark away as the field is filled in, and says when changes wait to be saved", async () => {
     await setup({ replyTo: "" });
     expect(screen.queryByText(en.editor.unsaved)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBe("true");
     await userEvent.type(input(en.settings.replyTo), "office@maple.example");
     expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBeNull();
     expect(screen.getByText(en.editor.unsaved)).toBeTruthy();
+  });
+
+  it("waits for the next Save to mark a field emptied after a save went through", async () => {
+    const { saves } = await setup({ replyTo: "" });
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    await userEvent.type(input(en.settings.replyTo), "office@maple.example");
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith(en.toast.settingsSaved));
+    expect(saves()).toHaveLength(1);
+    await userEvent.clear(input(en.settings.mailingAddress));
+    expect(input(en.settings.mailingAddress).getAttribute("aria-invalid")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: en.settings.save }));
+    expect(input(en.settings.mailingAddress).getAttribute("aria-invalid")).toBe("true");
+    expect(saves()).toHaveLength(1);
   });
 
   it("checks the reply-to address before saving, marks it and keeps the cursor there", async () => {
@@ -124,10 +151,11 @@ describe("the sending settings card", () => {
     expect(toast.error).toHaveBeenCalledWith(en.errors.privacyUrl);
   });
 
-  it("comes into view with the cursor in the first field to fill in when a link points at it", async () => {
+  it("comes into view with the cursor in the first field to fill in when a link points at it, still with nothing in red", async () => {
     window.location.hash = "#sending-settings";
     await setup({ replyTo: "" });
     expect(screen.getByTestId("package-settings").id).toBe("sending-settings");
     await waitFor(() => expect(document.activeElement).toBe(input(en.settings.replyTo)));
+    expect(input(en.settings.replyTo).getAttribute("aria-invalid")).toBeNull();
   });
 });

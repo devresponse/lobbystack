@@ -45,9 +45,10 @@ export const newItemKey = () => `new-${(nextKey += 1)}`;
 
 // onChange takes an update of the items as they are when it applies, so an
 // upload that finishes after other changes adds its file to them. When the
-// editor marks the list (no items, or a save refused for one), it is drawn in
-// red, and describedBy names the message the editor shows under it; an item
-// without a name is marked on its own.
+// editor marks the list (after a click of Save, Switch on or Send a test finds
+// no items or an item without a name, or a save refused for one), it is drawn
+// in red, and describedBy names the message the editor shows under it; an item
+// without a name is then marked on its own.
 type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; disabled: boolean; invalid?: boolean; describedBy?: string | undefined };
 
 export function PackageItemsField({ businessId, items, onChange, disabled, invalid = false, describedBy }: Props) {
@@ -100,7 +101,7 @@ export function PackageItemsField({ businessId, items, onChange, disabled, inval
           {items.map((item, index) => (
             <li className="flex flex-wrap items-center gap-2 p-3" key={item.key}>
               {item.kind === "file" ? <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
-              <Input aria-describedby={itemNameMissing(item) ? describedBy : undefined} aria-invalid={itemNameMissing(item) || undefined} aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => { const displayName = event.target.value; onChange((current) => current.map((other) => (other.key === item.key ? { ...other, displayName } : other))); }} value={item.displayName} />
+              <Input aria-describedby={invalid && itemNameMissing(item) ? describedBy : undefined} aria-invalid={(invalid && itemNameMissing(item)) || undefined} aria-label={t("editor.itemName", { position: index + 1 })} className="min-w-40 flex-1" disabled={disabled} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => { const displayName = event.target.value; onChange((current) => current.map((other) => (other.key === item.key ? { ...other, displayName } : other))); }} value={item.displayName} />
               <span className="min-w-0 max-w-64 truncate text-xs text-muted-foreground" title={item.url ?? item.fileName}>
                 {item.kind === "link" ? item.url : [item.fileName, item.sizeBytes ? formatBytes(item.sizeBytes, locale) : null].filter(Boolean).join(" · ")}
               </span>

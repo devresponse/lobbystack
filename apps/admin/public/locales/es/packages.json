@@ -16,7 +16,7 @@
     "waiting_one": "{{count}} solicitud espera al equipo",
     "waiting_many": "{{count}} solicitudes esperan al equipo",
     "waiting_other": "{{count}} solicitudes esperan al equipo",
-    "settingsNeeded": "Ningún paquete se puede activar ni enviar hasta que la configuración de envío, al final de esta página, esté completa y guardada."
+    "settingsNeeded": "Antes de que un paquete pueda salir, completa la configuración de envío al final de esta página y guárdala."
   },
   "usage": {
     "notIncluded": "Tu plan no incluye paquetes de información. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
@@ -73,6 +73,7 @@
     "restore": "{{name}} se restauró como borrador.",
     "delete": "{{name}} se eliminó.",
     "saved": "{{name}} se guardó.",
+    "savedNotReady": "{{name}} se guardó. Antes de que pueda enviarse, corrige lo marcado en rojo.",
     "settingsSaved": "La configuración de envío se guardó.",
     "resumed": "Los envíos se reanudaron.",
     "testSent": "Una prueba va en camino a {{email}}.",
@@ -112,10 +113,8 @@
     "privacyUrl": "Enlace a la política de privacidad",
     "privacyUrlHint": "Una dirección https://. Opcional y recomendado.",
     "save": "Guardar configuración",
+    "fixToSave": "Completa los campos marcados en rojo y luego guarda.",
     "required": "Los correos de paquete no pueden salir sin este dato.",
-    "neededTitle": "Los correos de paquete aún no pueden salir",
-    "neededUnsaved": "Esta configuración aún no está guardada, así que los campos solo muestran sugerencias. Revísalos, completa lo marcado en rojo y guarda.",
-    "neededMissing": "Ningún paquete se puede activar ni enviar hasta que estos campos estén completos y guardados: {{fields}}.",
     "pausedTitle": "Los correos de paquete están en pausa",
     "paused": "No se envía nada hasta que los reanudes: {{reason}}",
     "pausedReasons": {

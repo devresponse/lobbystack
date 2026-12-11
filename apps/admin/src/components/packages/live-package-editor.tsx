@@ -39,9 +39,10 @@ import { usePackageMarks } from "./use-package-marks";
 // (docs/features/info-packages.md). As a long
 // form it repeats its buttons at the bottom. Owners and admins change it;
 // the rest of the team reads it. What it can't be saved or sent without has a
-// red asterisk. What keeps the package from being sent is listed in red at the
-// top and marked in red on each field, from the draft as it is typed
-// (use-package-marks.ts), and a refused save marks the field it names.
+// red asterisk. Nothing is red when it opens: a click of Save, Switch on or
+// Send a test lists in red at the top what keeps the package from being sent
+// and marks each field to fix, and the marks then follow the draft as it is
+// typed (use-package-marks.ts). A refused save marks the field it names.
 
 type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; items: DraftItem[] };
 
@@ -140,7 +141,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   const saved = query.data?.package;
   useEffect(() => { if (saved) setEditing((current) => rebaseDraft(current, saved)); }, [saved]);
   const settingsNow = settings.data?.settings;
-  const { issues, problems, marks, fieldId, focusField, issuesRef, showIssues, refuse, clearRefused, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
+  const { issues, problems, marks, shown, fieldId, focusField, issuesRef, reveal, showIssues, refuse, clearAfterSave, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
   /** The server knew of something missing that the page didn't, as settings saved in another tab: ask again, then show it. */
   const recheck = async () => {
     await Promise.all([
@@ -160,7 +161,8 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
   // that finished uploading meanwhile kept for the next save.
   const save = useMutation({
     mutationFn: async (from: Editing) => (await requestJson<{ package: PackageDetail }>(packageUrl(businessId!, packageId), { method: "PATCH", body: JSON.stringify(patchOf(from.draft, from.base.revision)) })).package,
-    onSuccess: async (next, from) => { clearRefused(); setEditing((current) => afterSave(current, from, next)); await refresh(next); toast.success(t("toast.saved", { name: next.name })); },
+    // A draft saves without what it needs to be sent: the marks a click of Save showed stay and say what's left.
+    onSuccess: async (next, from) => { clearAfterSave(!next.issues.length); setEditing((current) => afterSave(current, from, next)); await refresh(next); toast.success(t(next.issues.length ? "toast.savedNotReady" : "toast.saved", { name: next.name })); },
     onError: (error) => {
       // A package that is on can't be saved without what it needs to be sent, which the list at the top names.
       if (isNotReady(error)) { void recheck(); toast.error(t("errors.fixToSaveOn")); return; }
@@ -208,7 +210,8 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
       }}
       onSave={() => {
         const first = PACKAGE_FIELDS.find((field) => problems[field]);
-        if (first) { focusField(first); toast.error(t("errors.fixToSave")); return; }
+        reveal(first);
+        if (first) { toast.error(t("errors.fixToSave")); return; }
         save.mutate(editing);
       }}
       onTest={() => {
@@ -237,7 +240,7 @@ export function LivePackageEditor({ packageId }: { packageId: string }) {
           <Badge variant={saved.status === "active" ? "default" : "outline"}>{t(`status.${saved.status}`)}</Badge>
         </div>
         {actions}
-        {issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
+        {shown && issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
         <RequiredNote text={t("fields.requiredNote")} />
         <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
         <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
@@ -383,7 +386,7 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
         <Mark field="body" fieldId={fieldId} marks={marks} />
       </Field>
       <div className="flex flex-col gap-2" id={fieldId("translations")}>
-        <PackageTranslationsField describedBy={marks.translations ? `${fieldId("translations")}-error` : undefined} disabled={disabled} onChange={(next) => onChange({ translations: next })} translations={draft.translations} />
+        <PackageTranslationsField describedBy={marks.translations ? `${fieldId("translations")}-error` : undefined} disabled={disabled} invalid={Boolean(marks.translations)} onChange={(next) => onChange({ translations: next })} translations={draft.translations} />
         <Mark field="translations" fieldId={fieldId} marks={marks} />
       </div>
       <div className="rounded-lg bg-muted/50 p-4" data-testid="package-preview">

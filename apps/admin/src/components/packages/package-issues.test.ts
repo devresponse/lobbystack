@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { blocksTest, draftIssues, draftProblems, isNotReady, missingSettings, packageFieldOfError, settingsFieldOfError, settingsProblem, translationProblems, validLinkDays } from "./package-issues";
+import { blocksTest, draftIssues, draftProblems, isNotReady, missingSettings, packageFieldOfError, settingsFieldOfError, settingsProblems, translationProblems, validLinkDays } from "./package-issues";
 
 const settings = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St", saved: true };
 const draft = { name: "Move-in package", linkDays: "30", emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}", audience: "all" as const, receptionistIds: [], items: [{ displayName: "Building rules" }], translations: [] };
@@ -53,11 +53,13 @@ describe("what a save would be refused for", () => {
     expect(draftProblems({ ...draft, translations: [{ subject: "{{x}}", body: "" }] })).toEqual({ translations: "errors.variables" });
   });
 
-  it("checks the settings' reply-to address and privacy link as the server does", () => {
-    expect(settingsProblem({ replyTo: "", privacyUrl: "" })).toBeUndefined();
-    expect(settingsProblem({ replyTo: "office@maple.example", privacyUrl: "https://maple.example/privacy" })).toBeUndefined();
-    expect(settingsProblem({ replyTo: "office@maple", privacyUrl: "" })).toEqual({ field: "replyTo", key: "errors.replyTo" });
-    expect(settingsProblem({ replyTo: "", privacyUrl: "http://maple.example" })).toEqual({ field: "privacyUrl", key: "errors.privacyUrl" });
+  it("asks for the three required settings and checks the reply-to address and privacy link as the server does", () => {
+    const filled = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St", contactLine: "", privacyUrl: "" };
+    expect(settingsProblems(filled)).toEqual({});
+    expect(settingsProblems({ ...filled, privacyUrl: "https://maple.example/privacy" })).toEqual({});
+    // Spaces alone count as empty; the optional contact line may stay empty.
+    expect(settingsProblems({ ...filled, senderName: " ", replyTo: "", mailingAddress: "" })).toEqual({ senderName: "settings.required", replyTo: "settings.required", mailingAddress: "settings.required" });
+    expect(settingsProblems({ ...filled, replyTo: "office@maple", privacyUrl: "http://maple.example" })).toEqual({ replyTo: "errors.replyTo", privacyUrl: "errors.privacyUrl" });
   });
 
   it("finds the field a refusal names by its code", () => {

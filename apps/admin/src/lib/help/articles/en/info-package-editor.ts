@@ -14,9 +14,9 @@ const article: HelpArticle = {
   ],
   areas: [
     { name: "Buttons", description: "At the top of the screen and again at the bottom: **Save**, **Switch on** or **Pause**, and **Send a test to me**, which emails the package to you as a recipient would get it. Save your changes before you switch a package on or send a test." },
-    { name: "Fix these before this package can be sent", description: "A red box under the buttons, there until the package has everything it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Select an item to go to its field, which is marked in red too. The sending settings are on the Autoresponders screen: **Open the sending settings** goes to them." },
+    { name: "Fix these before this package can be sent", description: "A red box under the buttons. It appears when you select **Save**, **Switch on** or **Send a test to me** while the package lacks something it needs to be switched on and sent: an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. It goes once the package has them. Select an item to go to its field, which is marked in red too. The sending settings are on the Autoresponders screen: **Open the sending settings** goes to them." },
     { name: "Red asterisks", description: "A red asterisk after a field's name, or after **Files and links**, marks what the package can't be saved or sent without: its **Name**, at least one file or link, the **Subject**, how long the link works and, when it is for chosen receptionists, at least one receptionist." },
-    { name: "Fields marked in red", description: "A field marked in red says under it what to fix: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. The mark goes as soon as the field is fixed. When a save is refused, the field it was refused for is marked with the reason." },
+    { name: "Fields marked in red", description: "Nothing is red when a package opens. When you select **Save**, **Switch on** or **Send a test to me**, each field to fix is marked in red, with what to fix under it: something the package needs before it can be sent, or a value that keeps it from being saved, such as an empty name, a language's text without a subject or link days outside 1 to 90. A value that keeps the package from being saved stops the save. What it needs before it can be sent doesn't, so a draft can be saved and finished later, and its marks stay until it has it. A mark goes as soon as its field is fixed. When a save is refused, the field it was refused for is marked with the reason." },
     { name: "Package", description: "The package's **Name** and its **When to offer** line." },
     { name: "Files and links", description: "What the person receives, in order. **Upload a file** adds a PDF, Word, PNG or JPEG file of up to 25 MB; **Add link** adds an address that starts with `https://`. Each item's name can be changed, and the arrows move it up or down. A package holds up to 10 items." },
     { name: "Email", description: "The email's **Subject** and **Text**, the same in **other languages**, and a **Preview** with sample values. Once the email has another language, **Preview in** shows what someone in each language gets. The email adds a button to open the documents, the list of files, why it was sent, the mailing address and an unsubscribe link." },
@@ -63,16 +63,16 @@ const article: HelpArticle = {
     {
       title: "Send yourself a test",
       steps: [
-        "If a red box at the top lists anything but the receptionists, fix it: a test needs everything else.",
         "Save your changes.",
         "Select **Send a test to me**. The email goes to the address you sign in with, and shows in the Sent log as a test.",
+        "If a red box appears at the top instead, fix what it lists, save, and select **Send a test to me** again. A test needs everything but the receptionists.",
       ],
     },
     {
       title: "Switch the package on",
       steps: [
-        "Check that the red box **Fix these before this package can be sent** isn't at the top. If it is, select each item and fix it, and save.",
         "Select **Switch on**. Receptionists offer it from their next conversation.",
+        "If the red box **Fix these before this package can be sent** appears at the top instead, select each item, fix it, save, and select **Switch on** again.",
       ],
     },
   ],
@@ -89,7 +89,7 @@ const article: HelpArticle = {
     },
     {
       question: "Why does Send a test to me say the package can't be sent yet?",
-      answer: "A test needs an email subject, at least one file or link, and the sending settings filled in and saved. The red box at the top of the package lists what is missing. The sending settings are on the Autoresponders screen, under the table: until you save them, the sender name and mailing address there are only suggestions, so select **Save settings** even when they look right.",
+      answer: "A test needs an email subject, at least one file or link, and the sending settings filled in and saved. When something is missing, a red box at the top of the package lists it. The sending settings are on the Autoresponders screen, under the table: until you save them, the sender name and mailing address there are only suggestions, so select **Save settings** even when they look right.",
     },
     {
       question: "Why does saving say someone else changed the package?",

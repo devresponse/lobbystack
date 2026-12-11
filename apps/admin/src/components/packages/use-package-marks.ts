@@ -16,11 +16,16 @@ type MarkDraft = Parameters<typeof draftIssues>[0] & Parameters<typeof draftProb
  * (docs/features/info-packages.md#know-what-keeps-a-package-from-sending): what
  * keeps the draft from being sent, what a save would be refused for, and the
  * field a refused save named, with the ids that tie each field to its message
- * and the moves that bring a field, or the list at the top, into view.
+ * and the moves that bring a field, or the list at the top, into view. None
+ * shows when the editor opens: a click of Save, Switch on or Send a test
+ * shows them, and from then on they follow what is typed, until a save leaves
+ * nothing to fix. The checks behind the buttons read `issues` and `problems`
+ * either way.
  */
 export function usePackageMarks(draft: MarkDraft | undefined, saved: PackageDetail | undefined, settings: PackageSettings | undefined) {
   const { t } = useTranslation("packages");
   const [refused, setRefused] = useState<{ field: PackageField; message: string } | null>(null);
+  const [shown, setShown] = useState(false);
   const issuesRef = useRef<HTMLDivElement>(null);
   const base = useId();
   const fieldId = (field: PackageField) => `${base}-${field}`;
@@ -31,6 +36,7 @@ export function usePackageMarks(draft: MarkDraft | undefined, saved: PackageDeta
   const markOf = (field: PackageField): string | undefined => {
     if (!open) return undefined;
     if (refused?.field === field) return refused.message;
+    if (!shown) return undefined;
     const problem = problems[field];
     if (problem) return t(problem, { max: INFO_PACKAGE_LINK_DAYS_MAX, ...TEXT_VARIABLES });
     const issue = issues.find((one) => ISSUE_FIELDS[one] === field);
@@ -50,11 +56,16 @@ export function usePackageMarks(draft: MarkDraft | undefined, saved: PackageDeta
     issues,
     problems,
     marks,
+    /** Whether the red marks and the list at the top show yet. */
+    shown,
     fieldId,
     focusField,
     issuesRef,
-    /** Brings the list of what the package lacks into view, once it has rendered. */
+    /** Shows the marks, as a click of Save does, and takes the cursor to a field once they have rendered. */
+    reveal: (field?: PackageField) => { setShown(true); if (field) setTimeout(() => focusField(field), 0); },
+    /** Shows the list of what the package lacks, with the marks, and brings it into view once it has rendered. */
     showIssues: () => {
+      setShown(true);
       setTimeout(() => {
         issuesRef.current?.scrollIntoView?.({ block: "center" });
         issuesRef.current?.focus({ preventScroll: true });
@@ -62,8 +73,8 @@ export function usePackageMarks(draft: MarkDraft | undefined, saved: PackageDeta
     },
     /** Marks the field a refused save named, with the server's words, and takes the cursor there. */
     refuse: (field: PackageField, message: string) => { setRefused({ field, message }); setTimeout(() => focusField(field), 0); },
-    /** A save went through: nothing it named is wrong any more. */
-    clearRefused: () => setRefused(null),
+    /** A save went through: nothing it named is wrong any more, and when it left nothing to fix, the marks wait for the next click. */
+    clearAfterSave: (nothingLeft: boolean) => { setRefused(null); if (nothingLeft) setShown(false); },
     /** A change in these fields takes away the mark a refused save left on them. */
     touch: (fields: PackageField[]) => setRefused((current) => (current && fields.includes(current.field) ? null : current)),
   };

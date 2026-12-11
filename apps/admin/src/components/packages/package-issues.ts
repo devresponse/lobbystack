@@ -3,9 +3,10 @@ import { INFO_PACKAGE_LINK_DAYS_MAX, normalizeEmailAddress, unknownInfoPackageVa
 import type { PackageDetail, PackageSettings } from "./package-queries";
 
 // What keeps a package from going out, worked out on the page from the draft
-// being edited and the business's saved sending settings, so the editor can
-// mark each field in red while it is being filled in, before a save or a send
-// meets the server's refusal (docs/features/info-packages.md#know-what-keeps-a-package-from-sending).
+// being edited and the business's saved sending settings, so a click of Save,
+// Switch on or Send a test can mark in red what to fix before the server
+// refuses it. Nothing is marked before such a click
+// (docs/features/info-packages.md#know-what-keeps-a-package-from-sending).
 // The server's rules are the same: the package's issues in
 // packages/domain/src/server/infoPackages/library.ts, the send's checks in
 // sending.ts and the inputs in input.ts.
@@ -89,12 +90,22 @@ export function draftProblems(draft: ProblemDraft): Partial<Record<PackageField,
   return problems;
 }
 
-/** What a save of the sending settings would be refused for, checked before the server is asked (readInfoPackageSettingsInput in input.ts). */
-export function settingsProblem(form: { replyTo: string; privacyUrl: string }): { field: SettingsField; key: string } | undefined {
-  if (form.replyTo.trim() && !normalizeEmailAddress(form.replyTo)) return { field: "replyTo", key: "errors.replyTo" };
+/** The sending settings' fields, in the order they come on their card. */
+export const SETTINGS_FIELDS = ["senderName", "replyTo", "mailingAddress", "contactLine", "privacyUrl"] as const satisfies readonly SettingsField[];
+
+/**
+ * What keeps the sending settings from being saved, by field, as keys in the
+ * packages namespace: a required one left empty, which the card asks for
+ * before it saves though the server would keep it empty, and a value the
+ * server would refuse (readInfoPackageSettingsInput in input.ts).
+ */
+export function settingsProblems(form: Record<SettingsField, string>): Partial<Record<SettingsField, string>> {
+  const problems: Partial<Record<SettingsField, string>> = {};
+  for (const name of REQUIRED_SETTINGS) if (!form[name].trim()) problems[name] = "settings.required";
+  if (form.replyTo.trim() && !normalizeEmailAddress(form.replyTo)) problems.replyTo = "errors.replyTo";
   const privacyUrl = form.privacyUrl.trim();
-  if (privacyUrl && !/^https:\/\/\S+$/.test(privacyUrl)) return { field: "privacyUrl", key: "errors.privacyUrl" };
-  return undefined;
+  if (privacyUrl && !/^https:\/\/\S+$/.test(privacyUrl)) problems.privacyUrl = "errors.privacyUrl";
+  return problems;
 }
 
 const FIELDS_BY_CODE: Record<string, PackageField> = {

@@ -21,7 +21,7 @@ import { PackageSettingsCard } from "./packages/package-settings-card";
 import { PageSurface } from "./page-surface";
 import { useReceptionistChoices, type ReceptionistOption } from "./receptionists/receptionist-choices";
 import { ReceptionistNames } from "./receptionists/receptionist-names";
-import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Alert, AlertDescription } from "./ui/alert";
 import { Badge } from "./ui/badge";
 import { Button } from "./ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
@@ -34,8 +34,9 @@ import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRo
 // under (docs/features/info-packages.md). Everyone on the team reads it;
 // owners and admins add, switch on, pause, archive, restore and delete
 // packages, and change the settings. While the settings lack what every
-// package email needs, it says so in red at the top, since their card is at
-// the bottom.
+// package email needs, a plain note at the top points down to their card at
+// the bottom. Nothing on the page is red when it opens: the card marks what
+// to fix once Save is clicked.
 
 type RowAction = PackageAction | "delete";
 
@@ -124,14 +125,13 @@ export function LivePackagesSurface() {
   );
 }
 
-/** Said at the top while the sending settings lack what every package email needs, with a link down to their card. */
+/** A plain note at the top while the sending settings lack what every package email needs, with a link down to their card: a next step, not an error. */
 function SettingsNeeded() {
   const { t } = useTranslation("packages");
   return (
-    <Alert data-testid="packages-settings-needed" variant="destructive">
-      <AlertTitle>{t("settings.neededTitle")}</AlertTitle>
+    <Alert data-testid="packages-settings-needed" role="note">
       <AlertDescription>
-        <p>{t("page.settingsNeeded")} <a className="font-medium underline underline-offset-4" href={`#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</a></p>
+        <p>{t("page.settingsNeeded")} <a className="font-medium text-foreground underline underline-offset-4" href={`#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</a></p>
       </AlertDescription>
     </Alert>
   );

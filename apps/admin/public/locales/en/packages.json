@@ -15,7 +15,7 @@
     },
     "waiting_one": "{{count}} request waits for the team",
     "waiting_other": "{{count}} requests wait for the team",
-    "settingsNeeded": "No package can be switched on or sent until the sending settings at the bottom of this page are filled in and saved."
+    "settingsNeeded": "Before a package can go out, fill in the sending settings at the bottom of this page and save them."
   },
   "usage": {
     "notIncluded": "Your plan doesn't include info packages. Upgrade your plan to email packages to callers and visitors.",
@@ -70,6 +70,7 @@
     "restore": "{{name}} is restored as a draft.",
     "delete": "{{name}} is deleted.",
     "saved": "{{name}} is saved.",
+    "savedNotReady": "{{name}} is saved. Before it can be sent, fix what's marked in red.",
     "settingsSaved": "Sending settings are saved.",
     "resumed": "Sending is on again.",
     "testSent": "A test is on its way to {{email}}.",
@@ -109,10 +110,8 @@
     "privacyUrl": "Privacy policy link",
     "privacyUrlHint": "An https:// address. Optional, and recommended.",
     "save": "Save settings",
+    "fixToSave": "Fill in the fields marked in red, then save.",
     "required": "Package emails can't go out without this.",
-    "neededTitle": "Package emails can't go out yet",
-    "neededUnsaved": "These settings aren't saved yet, so the fields only show suggestions. Check them, fill in what's marked in red and save.",
-    "neededMissing": "No package can be switched on or sent until these are filled in and saved: {{fields}}.",
     "pausedTitle": "Package emails are paused",
     "paused": "Nothing is sent until you resume: {{reason}}",
     "pausedReasons": {

@@ -27,7 +27,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 
 ## What you see on the Autoresponders screen (continued)
 
-- **Sending settings**: The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Those three have a red asterisk after their names. Until then, a red box at the top of the screen and another on the card say so, and each of those fields left empty is marked in red. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
+- **Sending settings**: The card under the table. Every package email goes out under these settings, and no package can be switched on or sent until the sender name, reply-to email and mailing address are filled in and saved. Those three have a red asterisk after their names. Until they are saved, a note at the top of the screen says so and links down to the card. **Save settings** saves nothing while any of the three is empty: it marks each one left empty in red and takes you to the first. The suggested sender name and mailing address count only once you save them. When package emails are paused, the card says why: more than 5% of the emails from the last 30 days bounced, or 2 from the last 7 days were marked as spam. Owners and admins see **Resume sending** there.
 
 ## What you see on the Autoresponders screen (continued)
 
@@ -150,7 +150,7 @@ Only owners and admins can add packages, and only on a plan that includes them. 
 
 ## Why does Switch on fail? (Autoresponders screen)
 
-A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Open the package: a red box at the top lists what it still needs, and each field to fix is marked in red. When the red box at the top of this screen says package emails can't go out yet, fill in and save the **Sending settings** first.
+A package needs an email subject, at least one file or link, at least one receptionist when it is for chosen receptionists, and the sending settings filled in and saved. Open the package and select **Switch on**: a red box at the top lists what it still needs, and each field to fix is marked in red. When the note at the top of this screen says the sending settings need filling in, fill in and save the **Sending settings** first.
 
 ## Why didn't the receptionist offer a package? (Autoresponders screen)
 

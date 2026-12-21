@@ -6,15 +6,23 @@ import { logEvent } from "@lobbystack/telemetry/node";
 
 import type { JobResult } from "./handlers";
 import { businessIdOrThrow } from "./jobInput";
+import type { TranslationLock, TranslationLocks } from "./translationLocks";
 
 // Translated transcripts (docs/features/translations.md). A call's turns are
 // translated beside its summary, in the summary's job, so the call's page and
 // the team's emails have them as soon as the call is saved; a
 // conversation.translate job translates whatever is still waiting: a call's
 // turns the summary job couldn't finish, a chat's or text conversation's new
-// messages, and what someone asked for with Translate.
+// messages, and what someone asked for with Translate. Each such job
+// translates everything its call or conversation still has waiting, so only
+// one runs at a time for each: the others wait for its lock (translationLocks.ts).
 
-type Dependencies = { domain: DomainContext; conversationTranslator?: ConversationTranslator | undefined };
+type Dependencies = {
+  domain: DomainContext;
+  conversationTranslator?: ConversationTranslator | undefined;
+  /** One translation at a time for each call or conversation, on every copy of the worker. Without it, jobs don't wait for each other. */
+  translationLocks?: TranslationLocks | undefined;
+};
 
 /** What the generation events of a translation are recorded under. */
 export const TRANSLATION_OPERATION = "conversation.translation";
@@ -22,6 +30,8 @@ export const TRANSLATION_OPERATION = "conversation.translation";
 export const AFTER_CALL_TRANSLATION_MS = 20_000;
 /** How long one translation request may take in a job of its own, which nobody waits on. */
 const JOB_REQUEST_TIMEOUT_MS = 60_000;
+/** How long a job waits, each time, while another job translates its call or conversation: most translations take a second or two. */
+export const TRANSLATION_LOCK_WAIT_MS = 1_000;
 
 type Subject = { businessId: string; callId?: string | undefined; conversationId?: string | null | undefined };
 
@@ -85,7 +95,9 @@ export async function translateCallForSummary(dependencies: Dependencies, input:
  * conversation.translate: translates what is still waiting in a call or a
  * chat or text conversation, and saves what came back. A call's failure
  * throws after that, so the job tries again later. A conversation's doesn't:
- * its next message tries again, and Translate is offered meanwhile.
+ * its next message tries again, and Translate is offered meanwhile. While
+ * another job translates the same call or conversation, this one waits for it
+ * without spending a try, and then translates only what that job left.
  */
 export async function runTranslationJob(dependencies: Dependencies, job: JobEnvelope): Promise<JobResult> {
   const businessId = businessIdOrThrow(job);
@@ -95,6 +107,28 @@ export async function runTranslationJob(dependencies: Dependencies, job: JobEnve
   if (!entityId) return { status: "skipped" };
   const translator = dependencies.conversationTranslator;
   if (!translator) return { status: "skipped", entityId };
+  const ids = callId ? { callId } : { conversationId: entityId };
+  let lock: TranslationLock | null | undefined;
+  try {
+    lock = await dependencies.translationLocks?.take(callId ? `call:${callId}` : `conversation:${entityId}`);
+  } catch {
+    // The lock keeps the model from translating a message twice; without it the translation still has to happen.
+    logEvent("warn", "conversation.translation_lock_unavailable", { businessId, ...ids });
+  }
+  if (lock === null) {
+    logEvent("info", "conversation.translation_waiting", { businessId, ...ids });
+    return { status: "deferred", entityId, retryAt: new Date(Date.now() + TRANSLATION_LOCK_WAIT_MS) };
+  }
+  try {
+    return await translateWaiting(dependencies, translator, { businessId, callId, entityId });
+  } finally {
+    await lock?.release().catch(() => undefined);
+  }
+}
+
+/** Translates and saves what a call or conversation has waiting, for the job that holds its lock. */
+async function translateWaiting(dependencies: Dependencies, translator: ConversationTranslator, input: { businessId: string; callId: string | undefined; entityId: string }): Promise<JobResult> {
+  const { businessId, callId, entityId } = input;
   if (callId) {
     const pending = await loadCallTranslationInput(dependencies.domain, { businessId, callId });
     if (!pending) return { status: "skipped", entityId };

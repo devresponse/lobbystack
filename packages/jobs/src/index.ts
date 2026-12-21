@@ -103,8 +103,9 @@ export async function enqueueJob(
  * How many jobs of each queue one copy of the worker runs at once, unless the
  * worker passes its own number: two documents or crawls at a time on `bulk`,
  * which read big files, and eight on every other queue. The replies to texts
- * start at eight too, and the worker takes AI_TEXT_REPLIES_CONCURRENCY for
- * them where it is set (apps/worker/src/queueWorkers.ts).
+ * and the translations start at eight too, and the worker takes
+ * AI_TEXT_REPLIES_CONCURRENCY and AI_TRANSLATION_CONCURRENCY for them where
+ * they are set (apps/worker/src/queueWorkers.ts).
  */
 export const DEFAULT_QUEUE_CONCURRENCY = {
   critical: 8,
@@ -113,6 +114,7 @@ export const DEFAULT_QUEUE_CONCURRENCY = {
   maintenance: 8,
   webhooks: 8,
   "text-replies": 8,
+  translations: 8,
 } as const satisfies Record<JobQueue, number>;
 
 export function createWorkerOptions(

@@ -20,8 +20,9 @@ vi.mock("@lobbystack/domain", async (importOriginal) => {
   };
 });
 
-import { AFTER_CALL_TRANSLATION_MS } from "./conversationTranslations";
+import { AFTER_CALL_TRANSLATION_MS, TRANSLATION_LOCK_WAIT_MS } from "./conversationTranslations";
 import { handleJob } from "./handlers";
+import type { TranslationLocks } from "./translationLocks";
 
 afterEach(() => {
   vi.clearAllMocks();
@@ -32,7 +33,31 @@ const domain = { db: undefined as never };
 const usage = { provider: "openai", model: "gpt-6-luna", latencyMs: 700, inputTokens: 380, outputTokens: 60, totalTokens: 440 };
 
 function job(type: "conversation.finalizeSession" | "conversation.translate", businessId: string, payload: Record<string, unknown>): JobEnvelope {
-  return { jobId: randomUUID(), type, queue: "default", businessId, payload, trace: {}, idempotencyKey: randomUUID(), scheduled: false };
+  return { jobId: randomUUID(), type, queue: type === "conversation.translate" ? "translations" : "default", businessId, payload, trace: {}, idempotencyKey: randomUUID(), scheduled: false };
+}
+
+/**
+ * The locks as one process keeps them, which the worker keeps in Redis for all
+ * its copies (translationLocks.ts), with everything that was asked of them in order.
+ */
+function locksInMemory(): { locks: TranslationLocks; held: Set<string>; asked: string[] } {
+  const held = new Set<string>();
+  const asked: string[] = [];
+  return {
+    held,
+    asked,
+    locks: {
+      take: async (subject) => {
+        if (held.has(subject)) {
+          asked.push(`refused ${subject}`);
+          return null;
+        }
+        held.add(subject);
+        asked.push(`locked ${subject}`);
+        return { release: async () => { held.delete(subject); asked.push(`unlocked ${subject}`); } };
+      },
+    },
+  };
 }
 
 function translator(translate: ConversationTranslator["translate"]): ConversationTranslator {
@@ -245,5 +270,146 @@ describe("conversation.translate", () => {
     expect(conversationTranslator.translate).not.toHaveBeenCalled();
     expect(saveCallTranslations).not.toHaveBeenCalled();
     expect(saveMessageTranslations).not.toHaveBeenCalled();
+  });
+});
+
+// Two jobs of one conversation used to run side by side, as when a customer
+// sends two texts back to back or two copies of the worker each take one:
+// both read the same waiting messages, so the model translated them twice and
+// the second save replaced the first. Now each call or conversation is
+// translated by one job at a time, and the others wait for it.
+describe("conversation.translate, one job at a time for each conversation", () => {
+  const usageOf = (turns: number) => ({ ...usage, outputTokens: 20 * turns });
+
+  it("waits while another job translates the conversation, without reading it or asking the model", async () => {
+    const businessId = randomUUID();
+    const conversationId = randomUUID();
+    const { locks, held, asked } = locksInMemory();
+    held.add(`conversation:${conversationId}`);
+    const conversationTranslator = translator(async () => ({ turns: [], usage: [] }));
+    const before = Date.now();
+
+    const result = await handleJob(job("conversation.translate", businessId, { conversationId }), { domain, conversationTranslator, translationLocks: locks });
+
+    expect(result).toEqual({ status: "deferred", entityId: conversationId, retryAt: expect.any(Date) });
+    const retryAt = (result as { retryAt: Date }).retryAt.getTime();
+    expect(retryAt).toBeGreaterThanOrEqual(before + TRANSLATION_LOCK_WAIT_MS);
+    expect(retryAt).toBeLessThanOrEqual(Date.now() + TRANSLATION_LOCK_WAIT_MS);
+    expect(asked).toEqual([`refused conversation:${conversationId}`]);
+    expect(loadConversationTranslationInput).not.toHaveBeenCalled();
+    expect(conversationTranslator.translate).not.toHaveBeenCalled();
+    expect(saveMessageTranslations).not.toHaveBeenCalled();
+  });
+
+  it("locks the conversation before it reads what's waiting, and unlocks it once the translations are saved", async () => {
+    const businessId = randomUUID();
+    const conversationId = randomUUID();
+    const subject = `conversation:${conversationId}`;
+    const { locks, held, asked } = locksInMemory();
+    const pending: PendingConversationTranslations = { conversationId, targetLocale: "en", turns: [{ id: "m1", speaker: "customer", text: "¿Abren el sábado?" }], context: [] };
+    vi.mocked(loadConversationTranslationInput).mockImplementation(async () => { asked.push(`read, locked: ${held.has(subject)}`); return pending; });
+    vi.mocked(saveMessageTranslations).mockImplementation(async () => { asked.push(`saved, locked: ${held.has(subject)}`); return 1; });
+    const conversationTranslator = translator(async () => ({ turns: [{ id: "m1", language: "es", translation: "Are you open on Saturday?" }], usage: [usage] }));
+
+    await expect(handleJob(job("conversation.translate", businessId, { conversationId }), { domain, conversationTranslator, translationLocks: locks })).resolves.toEqual({ status: "completed", entityId: conversationId });
+
+    expect(asked).toEqual([`locked ${subject}`, "read, locked: true", "saved, locked: true", `unlocked ${subject}`]);
+    expect(held.size).toBe(0);
+  });
+
+  it("sends each message to the model once when two jobs of a conversation run at the same moment", async () => {
+    const businessId = randomUUID();
+    const conversationId = randomUUID();
+    const { locks, asked } = locksInMemory();
+    // The conversation as the database holds it: two texts sent back to back, each with its job.
+    const waiting = new Map([["m1", "¿Abren el sábado?"], ["m2", "¿Y el domingo?"]]);
+    vi.mocked(loadConversationTranslationInput).mockImplementation(async () => waiting.size ? { conversationId, targetLocale: "en", turns: [...waiting].map(([id, text]) => ({ id, speaker: "customer" as const, text })), context: [] } : undefined);
+    vi.mocked(saveMessageTranslations).mockImplementation(async (_context, input) => { for (const turn of input.turns) waiting.delete(turn.id); return input.turns.length; });
+    let modelAnswers!: () => void;
+    const modelBusy = new Promise<void>((resolve) => { modelAnswers = resolve; });
+    const sent: string[][] = [];
+    const conversationTranslator = translator(async (input) => {
+      sent.push(input.turns.map((turn) => turn.id));
+      await modelBusy;
+      return { turns: input.turns.map((turn) => ({ id: turn.id, language: "es", translation: `${turn.id} in English` })), usage: [usageOf(input.turns.length)] };
+    });
+    const dependencies = { domain, conversationTranslator, translationLocks: locks };
+    const second = job("conversation.translate", businessId, { conversationId });
+
+    const firstRun = handleJob(job("conversation.translate", businessId, { conversationId }), dependencies);
+    await vi.waitFor(() => expect(sent).toHaveLength(1));
+    // The second job starts while the model still works on the first one's request: it waits instead of asking again.
+    await expect(handleJob(second, dependencies)).resolves.toMatchObject({ status: "deferred", entityId: conversationId });
+    modelAnswers();
+    await expect(firstRun).resolves.toEqual({ status: "completed", entityId: conversationId });
+    // It runs once the first has saved: nothing is left waiting, so the model isn't asked again.
+    await expect(handleJob(second, dependencies)).resolves.toEqual({ status: "skipped", entityId: conversationId });
+
+    expect(sent).toEqual([["m1", "m2"]]);
+    expect(saveMessageTranslations).toHaveBeenCalledTimes(1);
+    const subject = `conversation:${conversationId}`;
+    expect(asked).toEqual([`locked ${subject}`, `refused ${subject}`, `unlocked ${subject}`, `locked ${subject}`, `unlocked ${subject}`]);
+  });
+
+  it("holds up no other conversation, and a call has a lock of its own", async () => {
+    const businessId = randomUUID();
+    const busy = randomUUID();
+    const other = randomUUID();
+    const { locks, held, asked } = locksInMemory();
+    held.add(`conversation:${busy}`);
+    vi.mocked(loadConversationTranslationInput).mockResolvedValue(undefined);
+    vi.mocked(loadCallTranslationInput).mockResolvedValue(undefined);
+    const conversationTranslator = translator(async () => ({ turns: [], usage: [] }));
+    const dependencies = { domain, conversationTranslator, translationLocks: locks };
+
+    await expect(handleJob(job("conversation.translate", businessId, { conversationId: other }), dependencies)).resolves.toEqual({ status: "skipped", entityId: other });
+    // A call of the same id as the busy conversation is another subject.
+    await expect(handleJob(job("conversation.translate", businessId, { callId: busy }), dependencies)).resolves.toEqual({ status: "skipped", entityId: busy });
+    held.add(`call:${busy}`);
+    await expect(handleJob(job("conversation.translate", businessId, { callId: busy }), dependencies)).resolves.toMatchObject({ status: "deferred", entityId: busy });
+
+    expect(asked).toEqual([`locked conversation:${other}`, `unlocked conversation:${other}`, `locked call:${busy}`, `unlocked call:${busy}`, `refused call:${busy}`]);
+  });
+
+  it("unlocks when the translation fails or can't be saved, so the next job isn't kept waiting", async () => {
+    const businessId = randomUUID();
+    const { locks, held } = locksInMemory();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const pending = pendingCall();
+    vi.mocked(loadCallTranslationInput).mockResolvedValue(pending);
+    const failing = translator(async () => ({ turns: [], usage: [], failure: "generation_failed" }));
+    await expect(handleJob(job("conversation.translate", businessId, { callId: pending.callId }), { domain, conversationTranslator: failing, translationLocks: locks })).rejects.toThrow("The call's translation failed (generation_failed).");
+    expect(held.size).toBe(0);
+
+    const conversationId = randomUUID();
+    vi.mocked(loadConversationTranslationInput).mockResolvedValue({ conversationId, targetLocale: "en", turns: [{ id: "m1", speaker: "customer", text: "Hola" }], context: [] });
+    vi.mocked(saveMessageTranslations).mockRejectedValue(new Error("database down"));
+    const answering = translator(async () => ({ turns: [{ id: "m1", language: "es", translation: "Hello" }], usage: [usage] }));
+    await expect(handleJob(job("conversation.translate", businessId, { conversationId }), { domain, conversationTranslator: answering, translationLocks: locks })).rejects.toThrow("database down");
+    expect(held.size).toBe(0);
+  });
+
+  it("translates anyway when the locks can't be reached, and says so once", async () => {
+    const businessId = randomUUID();
+    const conversationId = randomUUID();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    vi.mocked(loadConversationTranslationInput).mockResolvedValue({ conversationId, targetLocale: "en", turns: [{ id: "m1", speaker: "customer", text: "Hola" }], context: [] });
+    vi.mocked(saveMessageTranslations).mockResolvedValue(1);
+    const conversationTranslator = translator(async () => ({ turns: [{ id: "m1", language: "es", translation: "Hello" }], usage: [usage] }));
+    const translationLocks: TranslationLocks = { take: async () => { throw new Error("Connection is closed."); } };
+
+    await expect(handleJob(job("conversation.translate", businessId, { conversationId }), { domain, conversationTranslator, translationLocks })).resolves.toEqual({ status: "completed", entityId: conversationId });
+
+    expect(saveMessageTranslations).toHaveBeenCalledTimes(1);
+    expect(warnings(warn)).toEqual([{ level: "warn", message: "conversation.translation_lock_unavailable", businessId, conversationId }]);
+  });
+
+  it("takes no lock when there is nothing it could translate", async () => {
+    const businessId = randomUUID();
+    const { locks, asked } = locksInMemory();
+    // Without a translator, or without a call or conversation, the job ends before it would lock anything.
+    await expect(handleJob(job("conversation.translate", businessId, { conversationId: randomUUID() }), { domain, translationLocks: locks })).resolves.toMatchObject({ status: "skipped" });
+    await expect(handleJob(job("conversation.translate", businessId, { callId: "call-1" }), { domain, conversationTranslator: translator(async () => ({ turns: [], usage: [] })), translationLocks: locks })).resolves.toEqual({ status: "skipped" });
+    expect(asked).toEqual([]);
   });
 });

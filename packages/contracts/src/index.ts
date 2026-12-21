@@ -358,7 +358,9 @@ export const outboxMessageSchema = z.object({
 // The receptionist's replies to texts get one too: each holds its slot while
 // the model writes, up to 45 s, and must not hold up the default queue's live
 // dashboard updates and alerts (docs/architecture/overview.md#know-the-worker-queues).
-export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks", "text-replies"] as const;
+// So do the translations of chats and texts: each holds its slot while the
+// model answers, up to 60 s, and every answered text queues two of them.
+export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks", "text-replies", "translations"] as const;
 export type JobQueue = (typeof jobQueues)[number];
 
 export const queueForJobType = {
@@ -404,7 +406,9 @@ export const queueForJobType = {
   "notification.dispatch": "default",
   "notification.dailySummary": "maintenance",
   "conversation.finalizeSession": "default",
-  "conversation.translate": "default",
+  // The translation of a conversation's new messages, or of a call's turns its summary job left: a model
+  // request of up to 60 seconds, on a queue of its own whose slots AI_TRANSLATION_CONCURRENCY sets.
+  "conversation.translate": "translations",
   "conversation.expireTeamRequest": "default",
   "survey.fill": "default",
   "survey.sortCohorts": "default",

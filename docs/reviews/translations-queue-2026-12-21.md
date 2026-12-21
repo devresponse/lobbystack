@@ -28,7 +28,7 @@ Two things were wrong, and both are fixed. In 23 runs and 6,360 texts, against o
 
 ## Know how it was measured
 
-As [the text replies' queue was](text-replies-two-workers-2026-12-21.md#know-how-it-was-measured): the bundle the worker's image runs, one process for each copy, one PostgreSQL 16 and one Redis on the same computer with 4 processor cores, texts written by the webhook's own step to 20 or 40 businesses that answer every text and translate into English, and a stand-in for the model. A reply took 2.5 s give or take 0.5 s and a translation 1.2 s give or take 0.3 s, unless the run says otherwise.
+As [the text replies' queue was](text-replies-two-workers-2026-12-21.md#know-how-it-was-measured): the bundle the worker's image runs, one process for each copy, one PostgreSQL 16 and one Redis on the same computer with 4 processor cores, texts written by the webhook's own step to 20 or 40 businesses that translate into English and, unless the run says otherwise, answer every text, and a stand-in for the model. A reply took 2.5 s give or take 0.5 s and a translation 1.2 s give or take 0.3 s, unless the run says otherwise.
 
 - **Before and after:** the worker of `releases/r3.1` at `3f678277`, where translations ran on `default`, and the worker of this change.
 - **What the stand-in counted:** for each message, how often it was sent for translation, and how many translation requests of one conversation were under way at once.
@@ -37,7 +37,7 @@ As [the text replies' queue was](text-replies-two-workers-2026-12-21.md#know-how
 
 ## Know what the queue of its own buys
 
-Each copy had 8 slots a queue, and 16 for replies in the first row so that the replies kept up.
+Each copy had 8 slots a queue, and 16 for replies in the first two rows so that the replies kept up.
 
 | Load | Copies | A live update's wait before: middle and 95th percentile | After | Longest wait on `default` before | After |
 | --- | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ Each copy had 8 slots a queue, and 16 for replies in the first row so that the r
 | 480 texts at once that nobody answers: a translation and an alert each | 2 | 20.0 s and 28.5 s | 1 ms and 3 ms | 28.5 s | 23 ms |
 
 - **The replies didn't change.** At 8 texts a second a reply came 10.8 s after its text before and after, of which 8 s are the wait that lets a customer finish typing. In the bursts of 240, 27.3 s on two copies both times, and 46.2 s and 46.7 s on one.
-- **The team's alerts all went out** in every run, one email for each text that called for one.
+- **The team's alerts went out as before:** each pair of runs sent the same number of emails before and after, 480 and 480 at 8 texts a second.
 - **The translations took as long as before,** since they have the same slots. At 8 texts a second two copies need 19 translation slots and have 16, so a text was translated 5.8 s after it came in before and 5.4 s after, and the wait showed on the `translations` queue alone: 10.6 s at its longest. With `AI_TRANSLATION_CONCURRENCY=16` the same load was translated in 1.4 s in the middle and 1.8 s at the 95th percentile, and its queue's longest wait was 2 ms.
 - **What one copy and two keep up with:** 480 messages at once took one copy 74 s to translate, 388 a minute, and two copies 38 s, 762 a minute. The rule is the replies': slots times 60, divided by the seconds a translation takes.
 

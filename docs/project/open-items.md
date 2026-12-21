@@ -200,6 +200,8 @@ Ranked by the review of 2026-11-23 for what each buys for its effort. The first 
 
 ### Build these when they're needed
 
+**Give the other jobs that wait on the model a queue of their own.** A call's summary and translation (`conversation.finalizeSession`) and a survey's answers (`survey.fill`) still run on the `default` queue, each holding one of a worker copy's 8 slots while the model answers, a call's translation alone for up to 20 s, beside the live updates and alerts. The replies to texts left it with fork PR #370 and the translations of chats and texts with fork PR #374, which took the wait behind 8 texts a second from 9.9 s to 1 ms ([the validation](../reviews/translations-queue-2026-12-21.md)). One job runs for each call, not for each message, so these fill the slots only when many calls end in the same seconds: 8 at once for each worker copy. A queue for them would be the same three things again: a name, its slots and a test. It waits until calls end in such bursts.
+
 **Keep a business on the plan step where its brand offers no Free.** Since fork PR #274 RealInfoBot's plan step offers no Free, but only the screens enforce it: `POST /api/onboarding/stage` still moves a business from `plan` to `website` without a payment, as **Start free** does elsewhere, so a request made outside the screens can finish setup on Free there. Where the brand offers no Free, `onboardingStepFor` would refuse that move unless the plan in force is a paid plan, a prepaid pack or a managed plan ([onboarding](../features/onboarding.md#offer-no-free-plan-at-sign-up)).
 
 **Stripe billing's technical debt** ([the list](../billing/stripe-history.md#technical-debt)): a promo plan bought as an upgrade that waits for 3-D Secure loses its coupon on Stripe directly, affiliate payouts pay only US dollar commissions while both brands bill in Canadian dollars, and smaller clean-ups.
@@ -295,6 +297,7 @@ What each triage closed, and each pull request that finished an item, grouped by
 | Item | Why it's closed |
 | --- | --- |
 | A queue of its own for the replies to texts, `sms.answer`, before many businesses answer texts | Fork PR #370, on `develop/r3.2`, the branch the maintainer made for the worker queues' scalability, puts the replies on a queue no other job shares, `text-replies`, with `AI_TEXT_REPLIES_CONCURRENCY` slots on each worker copy, 8 unless set ([the worker queues](../architecture/overview.md#know-the-worker-queues)). It reaches a release only when `develop/r3.2` does. |
+| A queue of its own for translations, `conversation.translate`, which held live updates and alerts up past about 3 texts a second for each worker copy | Fork PR #374, on `develop/r3.2`, puts them on a queue no other job shares, `translations`, with `AI_TRANSLATION_CONCURRENCY` slots on each worker copy, 8 unless set, and lets one job at a time translate a call or conversation, so two workers no longer send the same message to the model twice ([translations](../features/translations.md#know-how-translations-keep-out-of-each-others-way), [the validation](../reviews/translations-queue-2026-12-21.md)). |
 
 ### Closed on 2026-12-20
 

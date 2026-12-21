@@ -9,6 +9,7 @@ import { runSurveyCohortSortJob } from "./surveyCohortSort";
 import { runSurveyFillJob } from "./surveyFill";
 import { runTextMediaDeletionJob } from "./textMediaDeletion";
 import { runTextReplyJob } from "./textReplies";
+import type { TranslationLocks } from "./translationLocks";
 
 // The jobs whose whole handler is a module of its own, by job type.
 //
@@ -32,6 +33,8 @@ export type JobModuleDependencies = {
   packageMailer?: PackageMailer;
   /** Writes the receptionist's replies to texts with the AI_CHAT_* model. Without it, every text gets the team's alert instead. */
   textReplyWriter?: TextReplyWriter;
+  /** Lets one conversation.translate job at a time translate a call or conversation, on every copy of the worker. Without them, two jobs can translate the same message. */
+  translationLocks?: TranslationLocks;
 };
 
 /** A job's handler: it is given what the worker has, the job and its try, and says what became of it. */

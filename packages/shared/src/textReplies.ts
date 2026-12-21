@@ -5,6 +5,7 @@
 // handled, the team alerted.
 
 import { envFlag } from "./env";
+import { queueSlots, queueSlotsErrors } from "./queueSlots";
 
 /** A business's Answer texts setting: off, or always while it is on. */
 export const textReplyModes = ["off", "always"] as const;
@@ -59,27 +60,20 @@ export const TEXT_REPLIES_CONCURRENCY_DEFAULT = 8;
  */
 export const TEXT_REPLIES_CONCURRENCY_MAX = 50;
 
+const TEXT_REPLIES_SLOTS = { name: "AI_TEXT_REPLIES_CONCURRENCY", fallback: TEXT_REPLIES_CONCURRENCY_DEFAULT, max: TEXT_REPLIES_CONCURRENCY_MAX };
+
 /**
  * AI_TEXT_REPLIES_CONCURRENCY, which the worker reads as it starts, as a whole
  * number from 1 to 50; unset or empty means 8. Throws on anything else, naming
  * the setting, so a mistake stops the worker rather than read as another number.
  */
 export function textRepliesConcurrency(env: Readonly<Record<string, string | undefined>> = process.env): number {
-  const raw = env.AI_TEXT_REPLIES_CONCURRENCY?.trim();
-  if (!raw) return TEXT_REPLIES_CONCURRENCY_DEFAULT;
-  const value = Number(raw);
-  if (/^\d+$/.test(raw) && value >= 1 && value <= TEXT_REPLIES_CONCURRENCY_MAX) return value;
-  throw new Error(`AI_TEXT_REPLIES_CONCURRENCY must be a whole number from 1 to ${TEXT_REPLIES_CONCURRENCY_MAX}, or unset for ${TEXT_REPLIES_CONCURRENCY_DEFAULT}, not "${raw}".`);
+  return queueSlots(TEXT_REPLIES_SLOTS, env);
 }
 
 /** What's wrong with AI_TEXT_REPLIES_CONCURRENCY, if anything, so the worker can refuse to start and say so. */
 export function textRepliesConcurrencyErrors(env: Readonly<Record<string, string | undefined>>): string[] {
-  try {
-    textRepliesConcurrency(env);
-    return [];
-  } catch (error) {
-    return [error instanceof Error ? error.message : String(error)];
-  }
+  return queueSlotsErrors(TEXT_REPLIES_SLOTS, env);
 }
 
 /**

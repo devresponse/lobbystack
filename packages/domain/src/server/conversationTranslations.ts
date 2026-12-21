@@ -188,7 +188,11 @@ export async function loadConversationTranslationInput(context: DomainContext, i
 /**
  * Saves the translations of a conversation's messages into the language and
  * publishes message.translated for the Messages page. A message retention
- * blanked meanwhile gets none.
+ * blanked meanwhile gets none, and one another job translated into the
+ * language meanwhile keeps that translation: the worker runs one job at a
+ * time for a conversation (apps/worker/src/translationLocks.ts), and where two
+ * still overlap, as while an older release's copy runs beside this one, the
+ * second never replaces what the team may have read.
  */
 export async function saveMessageTranslations(context: DomainContext, input: { businessId: string; conversationId: string; targetLocale: RuntimeLocale; turns: TranslationOutcome[] }): Promise<number> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -197,7 +201,7 @@ export async function saveMessageTranslations(context: DomainContext, input: { b
     for (const turn of input.turns) {
       const rows = await tx.update(messages)
         .set({ translation: turn.translation, translationLocale: input.targetLocale, sourceLocale: normalizeSpokenLanguage(turn.language), updatedAt: now })
-        .where(and(eq(messages.id, turn.id), eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), ne(messages.body, EXPIRED_MESSAGE_BODY)))
+        .where(and(eq(messages.id, turn.id), eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), ne(messages.body, EXPIRED_MESSAGE_BODY), or(isNull(messages.translationLocale), ne(messages.translationLocale, input.targetLocale))))
         .returning({ id: messages.id });
       saved += rows.length;
     }

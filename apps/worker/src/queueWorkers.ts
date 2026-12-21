@@ -1,5 +1,5 @@
 import { createWorkerOptions, DEFAULT_QUEUE_CONCURRENCY, jobQueues, type JobEnvelope, type JobQueue, type RedisClientOptions } from "@lobbystack/jobs";
-import { textRepliesConcurrency } from "@lobbystack/shared";
+import { textRepliesConcurrency, translationConcurrency } from "@lobbystack/shared";
 import { getMeter, redactOtelExceptionText } from "@lobbystack/telemetry/node";
 import { Worker, type Processor } from "bullmq";
 
@@ -12,7 +12,8 @@ import { jobFailureLogLine } from "./jobFailureLog";
 // since develop/r3.2 the receptionist's replies to texts have text-replies:
 // each holds its slot while the model writes, up to 45 s, and on the default
 // queue a burst of texts held up the live dashboard updates and alerts
-// waiting behind it.
+// waiting behind it. The translations of chats and texts have translations
+// for the same reason: every answered text queues two, each a model request.
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -21,13 +22,15 @@ export type QueueProcessor = Processor<JobEnvelope>;
 
 /**
  * How many jobs of a queue one copy of the worker runs at once:
- * AI_TEXT_REPLIES_CONCURRENCY for the replies to texts, 8 unless set, and the
- * queue's own number for every other (DEFAULT_QUEUE_CONCURRENCY). Throws on an
- * AI_TEXT_REPLIES_CONCURRENCY it can't read, which the worker checks as it
- * starts.
+ * AI_TEXT_REPLIES_CONCURRENCY for the replies to texts and
+ * AI_TRANSLATION_CONCURRENCY for the translations, 8 each unless set, and the
+ * queue's own number for every other (DEFAULT_QUEUE_CONCURRENCY). Throws on a
+ * setting it can't read, which the worker checks as it starts.
  */
 export function queueConcurrency(queue: JobQueue, env: Environment = process.env): number {
-  return queue === "text-replies" ? textRepliesConcurrency(env) : DEFAULT_QUEUE_CONCURRENCY[queue];
+  if (queue === "text-replies") return textRepliesConcurrency(env);
+  if (queue === "translations") return translationConcurrency(env);
+  return DEFAULT_QUEUE_CONCURRENCY[queue];
 }
 
 /**

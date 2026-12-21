@@ -38,13 +38,26 @@ describe("job queue contracts", () => {
     expect(queueForJobType["sms.deleteMedia"]).toBe("maintenance");
   });
 
+  it("gives the translations of chats and texts a queue that nothing else shares", () => {
+    // Each translation holds its slot while the model answers, up to 60 s, and every answered text
+    // queues two: on the default queue they held up the live updates and alerts behind them.
+    expect(queueForJobType["conversation.translate"]).toBe("translations");
+    expect(jobTypes.filter((type) => queueForJobType[type] === "translations")).toEqual(["conversation.translate"]);
+    // A call's summary, which translates the call beside it, and a survey's answers stay on the default queue.
+    expect(queueForJobType["conversation.finalizeSession"]).toBe("default");
+    expect(queueForJobType["survey.fill"]).toBe("default");
+    // And the live updates and alerts a burst of translations must not hold up.
+    expect(queueForJobType["realtime.publish"]).toBe("default");
+    expect(queueForJobType["notification.dispatch"]).toBe("default");
+  });
+
   it("recognizes only declared job types", () => {
     expect(isKnownJobType("email.send")).toBe(true);
     expect(isKnownJobType("not.a.job")).toBe(false);
   });
 
   it("uses queue-aware worker concurrency without opening a connection", () => {
-    const expected = { bulk: 2, default: 8, critical: 8, maintenance: 8, webhooks: 8, "text-replies": 8 } as const;
+    const expected = { bulk: 2, default: 8, critical: 8, maintenance: 8, webhooks: 8, "text-replies": 8, translations: 8 } as const;
     expect(Object.keys(DEFAULT_QUEUE_CONCURRENCY).sort()).toEqual([...jobQueues].sort());
     for (const queue of jobQueues) {
       const options = createWorkerOptions(queue, { prefix: "test-prefix" });
@@ -56,6 +69,9 @@ describe("job queue contracts", () => {
     const replies = createWorkerOptions("text-replies", { prefix: "test-prefix", concurrency: 20 });
     expect(replies.concurrency).toBe(20);
     (replies.connection as unknown as { disconnect: () => void }).disconnect();
+    const translations = createWorkerOptions("translations", { prefix: "test-prefix", concurrency: 3 });
+    expect(translations.concurrency).toBe(3);
+    (translations.connection as unknown as { disconnect: () => void }).disconnect();
   });
 
   it("keeps BullMQ connections on RESP2 with unlimited command retries", () => {

@@ -1,6 +1,6 @@
 import { assertDatabaseRole, businesses, createDatabaseClient, databaseHealthCheck, enqueueOutbox, listReembedBusinesses, listSchedulerBusinesses, listSummaryBackfillBusinesses, registerPoolMetrics, withBusinessTransaction, withDispatcherTransaction } from "@lobbystack/db";
 import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, createSurveyAnswerReader, createTextReplyWriter, recordedGreetingEnabled } from "@lobbystack/agent-core";
-import { assertProductionSecrets, booleanSettingErrors, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode, liveModelSettingErrors, textRepliesConcurrencyErrors } from "@lobbystack/shared";
+import { assertProductionSecrets, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode } from "@lobbystack/shared";
 import type { OnboardingFollowupSender } from "@lobbystack/domain";
 import { createQueue, createRedisConnection, enqueueJob, jobQueues, type FleetQueueCounts, type JobQueue } from "@lobbystack/jobs";
 import { createEmbeddingProvider } from "@lobbystack/providers/ai/embeddingProvider";
@@ -27,7 +27,9 @@ import { createLiveCallHandler, liveDrainTimeoutMs } from "./liveCalls";
 import { OutboxDispatcher } from "./outboxDispatcher";
 import { startQueueWorkers } from "./queueWorkers";
 import { configureSchedulers, type Schedule } from "./scheduler";
+import { workerSettingErrors } from "./settings";
 import { getWorkerSnapshotCache } from "./snapshot-cache";
+import { createTranslationLocks } from "./translationLocks";
 import { logUnhandledRejections } from "./processGuards";
 import { createProductAnalytics } from "./productAnalytics";
 
@@ -110,8 +112,8 @@ async function main(): Promise<void> {
   ]);
   // A true/false setting whose value is neither, such as SMTP_SECURE=ssl, used to
   // read as off and say nothing (AUDIT-017). Now the worker refuses to start, and
-  // names every setting it can't read, LIVE_MODEL and AI_TEXT_REPLIES_CONCURRENCY included.
-  const settingErrors = [...booleanSettingErrors(process.env), ...liveModelSettingErrors(process.env), ...textRepliesConcurrencyErrors(process.env)];
+  // names every setting it can't read, LIVE_MODEL and its queues' slots included.
+  const settingErrors = workerSettingErrors(process.env);
   if (settingErrors.length) throw new Error(settingErrors.join(" "));
   // The brand emails and texts go out under, from APP_BASE_URL like the admin's.
   const brand = brandStartupReport(currentBrand());
@@ -182,6 +184,8 @@ async function main(): Promise<void> {
     ...(productAnalytics ? { productAnalytics } : {}),
     ...(callSummarizer ? { callSummarizer } : {}),
     ...(conversationTranslator ? { conversationTranslator } : {}),
+    // One conversation.translate job at a time for each call or conversation, on every copy of the worker.
+    translationLocks: createTranslationLocks(realtime),
     ...(surveyAnswerReader ? { surveyAnswerReader } : {}),
     ...(businessSummarizer ? { businessSummarizer } : {}),
     ...(businessHoursExtractor ? { businessHoursExtractor } : {}),
@@ -226,7 +230,8 @@ async function main(): Promise<void> {
     },
   };
   // One BullMQ worker per queue, each with its own slots: the replies to texts
-  // take AI_TEXT_REPLIES_CONCURRENCY of them, so they never hold up the default queue.
+  // take AI_TEXT_REPLIES_CONCURRENCY of them and the translations
+  // AI_TRANSLATION_CONCURRENCY, so neither holds up the default queue.
   const workers = startQueueWorkers((queueName) => createJobProcessor(queueName, dependencies, state));
   const dispatcher = new OutboxDispatcher(dispatcherDatabase.db, new Map(queues));
   const abort = new AbortController();

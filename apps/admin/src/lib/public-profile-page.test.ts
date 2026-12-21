@@ -208,11 +208,9 @@ describe("details", () => {
     expect(embed).toContain("&language=sr-Latn");
   });
 
-  it("suggests the business's language first, else English or French", () => {
-    expect(profileLanguages("en", "fr")).toEqual({ suggested: "fr", others: ["fr", "es", "sr"] });
-    expect(profileLanguages("fr", "fr")).toEqual({ suggested: "en", others: ["en", "es", "sr"] });
-    expect(profileLanguages("en", "en")).toEqual({ suggested: "fr", others: ["fr", "es", "sr"] });
-    expect(profileLanguages("es", "en").suggested).toBe("en");
+  it("offers every language but the page's own", () => {
+    expect(profileLanguages("en")).toEqual(["fr", "es", "sr"]);
+    expect(profileLanguages("fr")).toEqual(["en", "es", "sr"]);
   });
 });
 

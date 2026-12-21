@@ -235,6 +235,12 @@ describe("a published page", () => {
     expect(html).toContain(">English</a>");
     expect(html).not.toContain(">Français</a>");
   });
+
+  it("offers its other languages only in the footer", async () => {
+    const [top, footer] = (await render()).split("<footer");
+    expect(top).not.toContain("hrefLang=");
+    for (const name of ["Français", "Español"]) expect(footer).toContain(`>${name}</a>`);
+  });
 });
 
 // Where receptionists are listings, a paused or archived listing's old page sends the visitor here

@@ -157,8 +157,8 @@ test("an owner publishes the business's public profile, where visitors read its 
     await expect(visitorPage.getByText(profileCopy.stage.talkLoading)).toHaveCount(0);
     await visitorPage.screenshot({ path: testInfo.outputPath("public-profile-talk.png"), fullPage: true });
 
-    // The page offers its other languages.
-    await visitorPage.getByRole("link", { name: "Français" }).first().click();
+    // The page offers its other languages in its footer.
+    await visitorPage.getByRole("link", { name: "Français" }).click();
     await expect(visitorPage.getByRole("heading", { name: frenchProfileCopy.hours.title })).toBeVisible();
 
     // Unpublishing takes the page down on the next request.

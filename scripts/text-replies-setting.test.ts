@@ -46,6 +46,26 @@ describe("the deployment's cap on replies a day", () => {
   });
 });
 
+// How many replies to texts each copy of the worker writes at once,
+// AI_TEXT_REPLIES_CONCURRENCY, on the text-replies queue that nothing else
+// shares (docs/architecture/overview.md#know-the-worker-queues): only the worker
+// reads it, empty for the default, 8, and kept as the operator sets it.
+describe("the worker's slots for replies to texts", () => {
+  it("is empty in the env file and Docker Compose, and kept by the Railway template, on the worker only", () => {
+    expect(read(".env.example")).toMatch(/^AI_TEXT_REPLIES_CONCURRENCY=$/m);
+    const template = read(".railway/template.ts");
+    expect(template.match(/AI_TEXT_REPLIES_CONCURRENCY: preserve\(\)/g)).toHaveLength(1);
+    expect(template.indexOf("AI_TEXT_REPLIES_CONCURRENCY: preserve()")).toBeGreaterThan(template.indexOf('AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}"'));
+    const compose = read("docker-compose.yml");
+    expect(compose.match(/AI_TEXT_REPLIES_CONCURRENCY: \$\{AI_TEXT_REPLIES_CONCURRENCY:-\}/g)).toHaveLength(1);
+    expect(compose.indexOf("AI_TEXT_REPLIES_CONCURRENCY:")).toBeGreaterThan(compose.indexOf("\n  worker:"));
+  });
+
+  it("is documented with the other variables", () => {
+    expect(read("docs/deployment/guide/appendix-a-variables.md")).toMatch(/^\| `AI_TEXT_REPLIES_CONCURRENCY` \| The worker \|/m);
+  });
+});
+
 // Whether the receptionist looks at the pictures customers text,
 // AI_TEXT_REPLIES_PICTURES, which only the worker reads: off unless the
 // operator turns it on, and kept as they set it.

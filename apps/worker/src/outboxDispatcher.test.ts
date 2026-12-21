@@ -104,6 +104,21 @@ describe("OutboxDispatcher", () => {
     expect(mocks.reportError).not.toHaveBeenCalled();
   });
 
+  it("queues the reply to a text on the text-replies queue, and an alert beside it on the default one", async () => {
+    // Each reply holds its slot while the model writes, so it gets a queue of its own (docs/architecture/overview.md#know-the-worker-queues).
+    const answer = { ...row, id: "00000000-0000-4000-8000-000000000003", topic: "sms.answer", businessId: "00000000-0000-4000-8000-000000000002", aggregateType: "message", aggregateId: "00000000-0000-4000-8000-000000000004", dedupeKey: "message:00000000-0000-4000-8000-000000000004:answer", payload: { messageId: "00000000-0000-4000-8000-000000000004", hasMedia: false, to: "+14375550100" } };
+    mocks.claimOutboxBatch.mockResolvedValue([answer, row]);
+    mocks.markOutboxPublished.mockResolvedValue(true);
+    const { jobQueues } = await import("@lobbystack/jobs");
+    const queues = new Map(jobQueues.map((name) => [name, { name } as never]));
+    await new OutboxDispatcher({} as Database, queues).dispatchOnce();
+    expect(mocks.enqueueJob.mock.calls.map(([queue, input]) => [(queue as { name: string }).name, input.type, input.idempotencyKey])).toEqual([
+      ["text-replies", "sms.answer", answer.dedupeKey],
+      ["default", "notification.dispatch", row.dedupeKey],
+    ]);
+    expect(mocks.markOutboxFailed).not.toHaveBeenCalled();
+  });
+
   it("does not report a fenced claim as published", async () => {
     mocks.claimOutboxBatch.mockResolvedValue([row]);
     mocks.markOutboxPublished.mockResolvedValue(false);

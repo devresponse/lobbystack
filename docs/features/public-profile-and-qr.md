@@ -12,7 +12,7 @@ The page shows, in the deployment brand's colour:
 - whether it is open now and when it next opens, from its opening hours (cached for 5 minutes);
 - its services, hours and location, with a Google map when `GOOGLE_MAPS_EMBED_API_KEY` is set on the admin, or a drawn map that links to Google Maps without it;
 - the website widget, docked into the page, using the business's widget key: the chat, or since fork PR #279, on `develop/r3`, only the Talk button ([below](#show-the-chat-or-only-the-talk-button)). The widget API accepts the deployment's own origin only for the key of a published page;
-- a footer that links to the brand's website.
+- a footer that links to the brand's website and to the page in its other languages. The top of the page has no language link.
 
 The business's name heads the page at 40 px on a phone and, from 1,024 px wide, at 5% of the window's width, between 48 and 68 px (`apps/admin/src/components/public-profile/profile-page.tsx`). Fork PR #162 on `releases/r2` made it about a fifth smaller, from 48 px and 56 to 88 px, so that a long name, such as a street address, no longer fills the top of the page.
 

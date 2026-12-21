@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { jobEnvelopeSchema, jobQueues, jobTypes } from "@lobbystack/contracts";
 
-import { enqueueJob, createRedisConnection, createWorkerOptions, isKnownJobType, jobEnvelopeSchema as reexportedEnvelopeSchema, jobQueues as reexportedQueues, jobTypes as reexportedTypes, queueForJobType } from "./index";
+import { DEFAULT_QUEUE_CONCURRENCY, enqueueJob, createRedisConnection, createWorkerOptions, isKnownJobType, jobEnvelopeSchema as reexportedEnvelopeSchema, jobQueues as reexportedQueues, jobTypes as reexportedTypes, queueForJobType } from "./index";
 
 const UUID_V5_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -28,18 +28,34 @@ describe("job queue contracts", () => {
     expect(queueForJobType["webhook.deliver"]).toBe("webhooks");
   });
 
+  it("gives the receptionist's replies to texts a queue that nothing else shares", () => {
+    // Each reply holds its slot while the model writes, up to 45 s: on the default
+    // queue, eight replies at once held up every live update and alert behind them.
+    expect(queueForJobType["sms.answer"]).toBe("text-replies");
+    expect(jobTypes.filter((type) => queueForJobType[type] === "text-replies")).toEqual(["sms.answer"]);
+    // A text's other jobs stay where they were: sending on critical, deleting its pictures on maintenance.
+    expect(queueForJobType["sms.send"]).toBe("critical");
+    expect(queueForJobType["sms.deleteMedia"]).toBe("maintenance");
+  });
+
   it("recognizes only declared job types", () => {
     expect(isKnownJobType("email.send")).toBe(true);
     expect(isKnownJobType("not.a.job")).toBe(false);
   });
 
   it("uses queue-aware worker concurrency without opening a connection", () => {
-    for (const [queue, expected] of [["bulk", 2], ["default", 8], ["critical", 8], ["maintenance", 8], ["webhooks", 8]] as const) {
+    const expected = { bulk: 2, default: 8, critical: 8, maintenance: 8, webhooks: 8, "text-replies": 8 } as const;
+    expect(Object.keys(DEFAULT_QUEUE_CONCURRENCY).sort()).toEqual([...jobQueues].sort());
+    for (const queue of jobQueues) {
       const options = createWorkerOptions(queue, { prefix: "test-prefix" });
-      expect(options.concurrency).toBe(expected);
+      expect(options.concurrency).toBe(expected[queue]);
       expect(options.prefix).toBe("test-prefix");
       (options.connection as unknown as { disconnect: () => void }).disconnect();
     }
+    // The worker's own number wins over the queue's.
+    const replies = createWorkerOptions("text-replies", { prefix: "test-prefix", concurrency: 20 });
+    expect(replies.concurrency).toBe(20);
+    (replies.connection as unknown as { disconnect: () => void }).disconnect();
   });
 
   it("keeps BullMQ connections on RESP2 with unlimited command retries", () => {

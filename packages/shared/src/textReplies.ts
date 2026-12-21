@@ -45,6 +45,44 @@ export function textRepliesPerDay(env: Readonly<Record<string, string | undefine
 }
 
 /**
+ * How many texts one copy of the worker answers at once, on the text-replies
+ * queue that only the replies use, unless AI_TEXT_REPLIES_CONCURRENCY says
+ * otherwise. Each reply holds its slot while the model writes, mostly waiting
+ * on the AI provider, so a slot costs little of the worker's processor.
+ */
+export const TEXT_REPLIES_CONCURRENCY_DEFAULT = 8;
+
+/**
+ * The most AI_TEXT_REPLIES_CONCURRENCY may be. A reply that reads pictures
+ * holds up to about 35 MB while it writes, so 50 at once can hold 1.75 GB, and
+ * every reply's tools share the worker's database pool.
+ */
+export const TEXT_REPLIES_CONCURRENCY_MAX = 50;
+
+/**
+ * AI_TEXT_REPLIES_CONCURRENCY, which the worker reads as it starts, as a whole
+ * number from 1 to 50; unset or empty means 8. Throws on anything else, naming
+ * the setting, so a mistake stops the worker rather than read as another number.
+ */
+export function textRepliesConcurrency(env: Readonly<Record<string, string | undefined>> = process.env): number {
+  const raw = env.AI_TEXT_REPLIES_CONCURRENCY?.trim();
+  if (!raw) return TEXT_REPLIES_CONCURRENCY_DEFAULT;
+  const value = Number(raw);
+  if (/^\d+$/.test(raw) && value >= 1 && value <= TEXT_REPLIES_CONCURRENCY_MAX) return value;
+  throw new Error(`AI_TEXT_REPLIES_CONCURRENCY must be a whole number from 1 to ${TEXT_REPLIES_CONCURRENCY_MAX}, or unset for ${TEXT_REPLIES_CONCURRENCY_DEFAULT}, not "${raw}".`);
+}
+
+/** What's wrong with AI_TEXT_REPLIES_CONCURRENCY, if anything, so the worker can refuse to start and say so. */
+export function textRepliesConcurrencyErrors(env: Readonly<Record<string, string | undefined>>): string[] {
+  try {
+    textRepliesConcurrency(env);
+    return [];
+  } catch (error) {
+    return [error instanceof Error ? error.message : String(error)];
+  }
+}
+
+/**
  * Whether the receptionist reads the pictures customers text
  * (docs/features/sms.md#let-the-receptionist-read-pictures): the worker's
  * AI_TEXT_REPLIES_PICTURES, off unless an operator turns it on. A picture

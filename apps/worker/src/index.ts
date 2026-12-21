@@ -1,8 +1,8 @@
 import { assertDatabaseRole, businesses, createDatabaseClient, databaseHealthCheck, enqueueOutbox, listReembedBusinesses, listSchedulerBusinesses, listSummaryBackfillBusinesses, registerPoolMetrics, withBusinessTransaction, withDispatcherTransaction } from "@lobbystack/db";
 import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, createSurveyAnswerReader, createTextReplyWriter, recordedGreetingEnabled } from "@lobbystack/agent-core";
-import { assertProductionSecrets, booleanSettingErrors, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode, liveModelSettingErrors } from "@lobbystack/shared";
+import { assertProductionSecrets, booleanSettingErrors, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode, liveModelSettingErrors, textRepliesConcurrencyErrors } from "@lobbystack/shared";
 import type { OnboardingFollowupSender } from "@lobbystack/domain";
-import { createQueue, createRedisConnection, createWorkerOptions, enqueueJob, jobQueues, type FleetQueueCounts, type JobEnvelope, type JobQueue } from "@lobbystack/jobs";
+import { createQueue, createRedisConnection, enqueueJob, jobQueues, type FleetQueueCounts, type JobQueue } from "@lobbystack/jobs";
 import { createEmbeddingProvider } from "@lobbystack/providers/ai/embeddingProvider";
 import { FirecrawlProvider } from "@lobbystack/providers/crawling/firecrawl";
 import { createPackageMailer } from "@lobbystack/providers/email/packageMailer";
@@ -14,9 +14,7 @@ import { createBillingCatalogClient, createBillingProvider } from "@lobbystack/p
 import { checkedBilling } from "./billing/account";
 import { createStorageProvider } from "@lobbystack/providers/storage/provider";
 import { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
-import { getMeter, initializeTelemetry, redactOtelExceptionText, shutdownTelemetry } from "@lobbystack/telemetry/node";
-import { jobFailureLogLine } from "./jobFailureLog";
-import { Worker } from "bullmq";
+import { initializeTelemetry, redactOtelExceptionText, shutdownTelemetry } from "@lobbystack/telemetry/node";
 import { and, eq, isNull } from "drizzle-orm";
 import OpenAI from "openai";
 
@@ -27,6 +25,7 @@ import { startHealthServer } from "./health";
 import { createJobProcessor } from "./jobProcessor";
 import { createLiveCallHandler, liveDrainTimeoutMs } from "./liveCalls";
 import { OutboxDispatcher } from "./outboxDispatcher";
+import { startQueueWorkers } from "./queueWorkers";
 import { configureSchedulers, type Schedule } from "./scheduler";
 import { getWorkerSnapshotCache } from "./snapshot-cache";
 import { logUnhandledRejections } from "./processGuards";
@@ -111,8 +110,8 @@ async function main(): Promise<void> {
   ]);
   // A true/false setting whose value is neither, such as SMTP_SECURE=ssl, used to
   // read as off and say nothing (AUDIT-017). Now the worker refuses to start, and
-  // names every setting it can't read, LIVE_MODEL included.
-  const settingErrors = [...booleanSettingErrors(process.env), ...liveModelSettingErrors(process.env)];
+  // names every setting it can't read, LIVE_MODEL and AI_TEXT_REPLIES_CONCURRENCY included.
+  const settingErrors = [...booleanSettingErrors(process.env), ...liveModelSettingErrors(process.env), ...textRepliesConcurrencyErrors(process.env)];
   if (settingErrors.length) throw new Error(settingErrors.join(" "));
   // The brand emails and texts go out under, from APP_BASE_URL like the admin's.
   const brand = brandStartupReport(currentBrand());
@@ -226,25 +225,9 @@ async function main(): Promise<void> {
       });
     },
   };
-  const workers = jobQueues.map((queueName) => {
-    const queue = queues.get(queueName);
-    if (!queue) {
-      throw new Error(`Queue ${queueName} is not configured.`);
-    }
-    const worker = new Worker<JobEnvelope>(queueName, createJobProcessor(queueName, dependencies, state), createWorkerOptions(queueName));
-    // BullMQ emits connection problems as "error" events; without a listener
-    // Node treats one as fatal.
-    worker.on("error", (error) => console.error(JSON.stringify({ event: "worker.error", queue: queueName, message: redactOtelExceptionText(error.message) })));
-    const failedJobs = getMeter("lobbystack-worker").createCounter("lobbystack.worker.jobs.failed");
-    worker.on("failed", (job, error) => {
-      failedJobs.add(1, {
-        "messaging.destination.name": queueName,
-        ...(job?.data.type ? { "lobbystack.job_type": job.data.type } : {}),
-      });
-      console.error(jobFailureLogLine(queueName, job, error));
-    });
-    return worker;
-  });
+  // One BullMQ worker per queue, each with its own slots: the replies to texts
+  // take AI_TEXT_REPLIES_CONCURRENCY of them, so they never hold up the default queue.
+  const workers = startQueueWorkers((queueName) => createJobProcessor(queueName, dependencies, state));
   const dispatcher = new OutboxDispatcher(dispatcherDatabase.db, new Map(queues));
   const abort = new AbortController();
   const dispatchLoop = dispatcher.run(abort.signal).catch((error) => console.error("outbox dispatcher stopped", redactOtelExceptionText(error instanceof Error ? error.message : String(error))));

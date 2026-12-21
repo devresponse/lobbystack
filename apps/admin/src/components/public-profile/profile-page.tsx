@@ -175,7 +175,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
   const hint = bookingHint({ chat: stage === "chat", talk: stage === "talk", phone: Boolean(phone) }, t);
   const nextService = profile.nextOpening && profile.services ? serviceName({ name: profile.nextOpening.serviceName, localizedNames: profile.nextOpening.serviceLocalizedNames }, locale) : null;
   const eyebrow = [profile.category, profile.address?.city].filter(Boolean).join(" · ");
-  const languages = profileLanguages(locale, profile.defaultLocale);
+  const languages = profileLanguages(locale);
   const website = profile.websiteUrl ? { href: profile.websiteUrl, host: new URL(profile.websiteUrl).host.replace(/^www\./, "") } : null;
   const hours = profile.hours?.length ? hoursRows(profile.hours, clock) : null;
   const closures = profile.closures?.length ? closureLines(profile.closures, clock) : [];
@@ -203,16 +203,15 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
       {listingData ? <script type="application/ld+json" nonce={nonce} dangerouslySetInnerHTML={{ __html: listingData }} /> : null}
 
       <div className="mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12">
-        <div className="flex flex-wrap items-center justify-end gap-x-7 pt-2 lg:py-3">
-          {phone ? (
-            <a href={phone.href} className="hidden min-h-11 items-center gap-2 text-base font-semibold text-[#000] no-underline tabular-nums lg:inline-flex">
+        {phone ? (
+          <div className="hidden justify-end py-3 lg:flex">
+            <a href={phone.href} className="inline-flex min-h-11 items-center gap-2 text-base font-semibold text-[#000] no-underline tabular-nums">
               <Phone aria-hidden="true" className="size-[18px] flex-none" />{phone.display}
             </a>
-          ) : null}
-          <LanguageLink locale={languages.suggested} name={languageNames[languages.suggested]} via={via} from={from} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#000] underline decoration-1 underline-offset-[0.22em] lg:text-base" />
-        </div>
+          </div>
+        ) : null}
 
-        <section aria-labelledby="profile-name" className={stage ? "grid grid-cols-1 pt-1 lg:grid-cols-[minmax(0,540fr)_minmax(0,580fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 lg:gap-y-5 lg:pt-4 lg:pb-24" : "grid max-w-[760px] grid-cols-1 pt-1 pb-12 lg:gap-y-5 lg:pt-4 lg:pb-24"}>
+        <section aria-labelledby="profile-name" className={`grid grid-cols-1 pt-8 lg:gap-y-5 lg:pb-24 ${phone ? "lg:pt-4" : "lg:pt-14"} ${stage ? "lg:grid-cols-[minmax(0,540fr)_minmax(0,580fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16" : "max-w-[760px] pb-12"}`}>
           <div className="flex min-w-0 flex-col gap-3 pb-7 lg:col-start-1 lg:row-start-1 lg:gap-5 lg:pb-0">
             {eyebrow ? <p className="text-[13px] leading-[18px] font-[650] tracking-[0.06em] uppercase lg:text-sm lg:leading-5">{eyebrow}</p> : null}
             <h1 id="profile-name" className="text-[40px] leading-[0.95] font-[780] tracking-[-0.035em] text-balance [overflow-wrap:anywhere] lg:text-[clamp(48px,5vw,68px)]">{profile.name}</h1>
@@ -372,7 +371,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
               </a>
             </p>
             <nav aria-label={t("footer.languages")} className="flex flex-wrap gap-x-5">
-              {languages.others.map((other) => <LanguageLink key={other} locale={other} name={languageNames[other]} via={via} from={from} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#fff] underline decoration-1 underline-offset-[0.22em]" />)}
+              {languages.map((other) => <LanguageLink key={other} locale={other} name={languageNames[other]} via={via} from={from} className="inline-flex min-h-11 items-center text-[15px] font-semibold text-[#fff] underline decoration-1 underline-offset-[0.22em]" />)}
             </nav>
           </div>
         </div>

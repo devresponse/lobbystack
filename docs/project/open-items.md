@@ -267,7 +267,6 @@ Ranked by the review of 2026-11-23 for what each buys for its effort. The first 
 - Taking back the dashboard's writes to `billing_packs` and `billing_pack_draws`, which `0148` granted and the dashboard never uses, once no deployment can roll back below `0149` ([data model](../billing/data-model.md#know-the-migrations)).
 - Google Calendar's answer to an expired or wrong client secret: `packages/providers/src/google/calendar.ts` takes Google's `invalid_client` as a grant gone, so every connection asks its owner to connect again, which can't help until the deployment has a working secret. Outlook stopped doing so on `develop/calendars` ([the calendar review](../reviews/calendar-integrations-2026-12-09.md#know-what-is-left)).
 - A mailing address field outside packages for appointment texts, with a note under the address fields that appointment texts show the address. Until it ships, a business that saved no mailing address under **Autoresponders** sends its page's address, published or not, as the maintainer chose on 2026-12-20 ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)).
-- A queue of its own for the replies to texts, `sms.answer`, before many businesses answer texts: it shares the worker's default queue, 8 jobs at a time on each worker copy, with live updates and alerts, and holds its slot while the model writes, up to 45 s ([review before production](../reviews/develop-r3-production-2026-12-20.md#know-the-background-work)).
 - Pruning `text_reply_runs`, which keeps a row for each text the reply job looked at and is never cleaned up. The caps count only the last day, but the loop guard reads back to its last stop and the job reads the runs of a conversation's latest texts, so a pruning job keeps those ([code review of `develop/sms`](../reviews/sms-replies-code-review-2026-12-20.md#know-the-concerns)).
 - A faster **Messages** list for a business with tens of thousands of conversations: 1.3 s at 60,000, against 14 ms for a typical business, because the query looks up every conversation's latest message before it sorts ([review before production](../reviews/develop-r3-production-2026-12-20.md#know-what-was-slow-before)).
 
@@ -290,6 +289,12 @@ The docs no longer link to the original project's sites, but some code and confi
 ## Done or obsolete
 
 What each triage closed, and each pull request that finished an item, grouped by date, newest first, with the reason. Add a later date's group above this one.
+
+### Closed on 2026-12-21
+
+| Item | Why it's closed |
+| --- | --- |
+| A queue of its own for the replies to texts, `sms.answer`, before many businesses answer texts | Fork PR #370, on `develop/r3.2`, the branch the maintainer made for the worker queues' scalability, puts the replies on a queue no other job shares, `text-replies`, with `AI_TEXT_REPLIES_CONCURRENCY` slots on each worker copy, 8 unless set ([the worker queues](../architecture/overview.md#know-the-worker-queues)). It reaches a release only when `develop/r3.2` does. |
 
 ### Closed on 2026-12-20
 

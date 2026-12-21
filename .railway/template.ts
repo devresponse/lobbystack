@@ -199,6 +199,8 @@ export default defineRailway((ctx) => {
       AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}",
       // The most replies to texts the deployment sends in a day, every business together; empty means 2,000.
       AI_TEXT_REPLIES_PER_DAY: preserve(),
+      // How many replies to texts each copy writes at once, on their own queue; empty means 8.
+      AI_TEXT_REPLIES_CONCURRENCY: preserve(),
       // Whether the receptionist looks at the pictures customers text; empty means off.
       AI_TEXT_REPLIES_PICTURES: preserve(),
       PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",

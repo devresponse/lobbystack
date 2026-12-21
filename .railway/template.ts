@@ -203,6 +203,10 @@ export default defineRailway((ctx) => {
       AI_TEXT_REPLIES_CONCURRENCY: preserve(),
       // How many translations each copy runs at once, on their own queue; empty means 8.
       AI_TRANSLATION_CONCURRENCY: preserve(),
+      // How many call summaries each copy writes at once, on their own queue; empty means 8.
+      AI_CALL_SUMMARIES_CONCURRENCY: preserve(),
+      // How many survey calls' answers each copy reads at once, on their own queue; empty means 8.
+      AI_SURVEY_ANSWERS_CONCURRENCY: preserve(),
       // Whether the receptionist looks at the pictures customers text; empty means off.
       AI_TEXT_REPLIES_PICTURES: preserve(),
       PACKAGE_EMAILS_PER_HOUR: "${{admin.PACKAGE_EMAILS_PER_HOUR}}",

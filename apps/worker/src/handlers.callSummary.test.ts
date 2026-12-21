@@ -28,7 +28,7 @@ afterEach(() => {
 const domain = { db: undefined as never };
 
 function finalizeJob(businessId: string, callId: string): JobEnvelope {
-  return { jobId: randomUUID(), type: "conversation.finalizeSession", queue: "default", businessId, payload: { callId }, trace: {}, idempotencyKey: `call:${callId}:finalize`, scheduled: false };
+  return { jobId: randomUUID(), type: "conversation.finalizeSession", queue: "call-summaries", businessId, payload: { callId }, trace: {}, idempotencyKey: `call:${callId}:finalize`, scheduled: false };
 }
 
 function summaryInput(overrides: Partial<CallSummaryInput> = {}): CallSummaryInput {

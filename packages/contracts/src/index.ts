@@ -360,7 +360,10 @@ export const outboxMessageSchema = z.object({
 // dashboard updates and alerts (docs/architecture/overview.md#know-the-worker-queues).
 // So do the translations of chats and texts: each holds its slot while the
 // model answers, up to 60 s, and every answered text queues two of them.
-export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks", "text-replies", "translations"] as const;
+// And a call's summary and the reading of a survey's answers, one queue each:
+// every call that ends queues the first and every survey call the second, and
+// each holds its slot while the model answers, up to 20 s and up to 45 s.
+export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks", "text-replies", "translations", "call-summaries", "survey-answers"] as const;
 export type JobQueue = (typeof jobQueues)[number];
 
 export const queueForJobType = {
@@ -405,12 +408,16 @@ export const queueForJobType = {
   "receptionists.enforceAllowance": "default",
   "notification.dispatch": "default",
   "notification.dailySummary": "maintenance",
-  "conversation.finalizeSession": "default",
+  // A finished call's summary, with the call's translation beside it: two model requests of up to 20
+  // seconds, on a queue of its own whose slots AI_CALL_SUMMARIES_CONCURRENCY sets.
+  "conversation.finalizeSession": "call-summaries",
   // The translation of a conversation's new messages, or of a call's turns its summary job left: a model
   // request of up to 60 seconds, on a queue of its own whose slots AI_TRANSLATION_CONCURRENCY sets.
   "conversation.translate": "translations",
   "conversation.expireTeamRequest": "default",
-  "survey.fill": "default",
+  // The reading of a survey call's answers: a model request of up to 45 seconds, tried again for hours
+  // when it fails, on a queue of its own whose slots AI_SURVEY_ANSWERS_CONCURRENCY sets.
+  "survey.fill": "survey-answers",
   "survey.sortCohorts": "default",
   "package.send": "default",
   "privacy.scrubMessage": "maintenance",

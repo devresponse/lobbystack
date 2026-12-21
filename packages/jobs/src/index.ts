@@ -26,8 +26,8 @@ export type RedisClientOptions = {
 };
 
 const DEFAULT_REDIS_URL = "redis://127.0.0.1:6379";
-export function createRedisConnection(options: RedisClientOptions = {}): Redis {
-  const connectionName = `${options.prefix ?? process.env.REDIS_PREFIX ?? "lobbystack"}:client`;
+function openRedisConnection(options: RedisClientOptions, purpose: string): Redis {
+  const connectionName = `${options.prefix ?? process.env.REDIS_PREFIX ?? "lobbystack"}:${purpose}`;
   return logRedisErrors(new Redis(options.url ?? process.env.REDIS_URL ?? DEFAULT_REDIS_URL, {
     // ioredis 6 defaults to RESP3. BullMQ 6 still runs its own tests on
     // ioredis 5 over RESP2, so keep the protocol production already uses.
@@ -39,15 +39,38 @@ export function createRedisConnection(options: RedisClientOptions = {}): Redis {
   }), connectionName);
 }
 
+export function createRedisConnection(options: RedisClientOptions = {}): Redis {
+  return openRedisConnection(options, "client");
+}
+
+/**
+ * The one Redis connection that every queue and every queue's worker of a
+ * copy share (docs/architecture/overview.md#know-the-worker-queues), named
+ * `<prefix>:queues` so a list of Redis clients tells it from the others. Hand
+ * it to createQueue and createWorkerOptions as `connection`: BullMQ sends all
+ * their commands through it and opens one more only for each worker's
+ * blocking wait for jobs, so a queue costs a copy one connection and not
+ * three. BullMQ never closes a connection it was handed: whoever made it
+ * quits it, once its queues and workers are closed.
+ */
+export function createQueueConnection(options: RedisClientOptions = {}): Redis {
+  return openRedisConnection(options, "queues");
+}
+
+/**
+ * A handle on a queue. It talks to Redis through `connection` when it is
+ * handed one (createQueueConnection), and opens a connection of its own
+ * otherwise, as a script with a single queue does.
+ */
 export function createQueue(
   queue: JobQueue,
   options: RedisClientOptions & Partial<QueueOptions> = {},
 ): Queue<JobEnvelope> {
-  const { url, prefix, ...queueOptions } = options;
+  const { url, prefix, connection, ...queueOptions } = options;
   return new Queue<JobEnvelope>(queue, {
     ...queueOptions,
     prefix: prefix ?? process.env.REDIS_PREFIX ?? "lobbystack",
-    connection: createRedisConnection({ ...(url !== undefined ? { url } : {}), ...(prefix !== undefined ? { prefix } : {}) }),
+    connection: connection ?? createRedisConnection({ ...(url !== undefined ? { url } : {}), ...(prefix !== undefined ? { prefix } : {}) }),
     defaultJobOptions: {
       removeOnComplete: { age: 86_400, count: 1000 },
       removeOnFail: { age: 604_800, count: 5000 },
@@ -102,10 +125,12 @@ export async function enqueueJob(
 /**
  * How many jobs of each queue one copy of the worker runs at once, unless the
  * worker passes its own number: two documents or crawls at a time on `bulk`,
- * which read big files, and eight on every other queue. The replies to texts
- * and the translations start at eight too, and the worker takes
- * AI_TEXT_REPLIES_CONCURRENCY and AI_TRANSLATION_CONCURRENCY for them where
- * they are set (apps/worker/src/queueWorkers.ts).
+ * which read big files, and eight on every other queue. The replies to texts,
+ * the translations, the call summaries and the survey answers start at eight
+ * too, and the worker takes AI_TEXT_REPLIES_CONCURRENCY,
+ * AI_TRANSLATION_CONCURRENCY, AI_CALL_SUMMARIES_CONCURRENCY and
+ * AI_SURVEY_ANSWERS_CONCURRENCY for them where they are set
+ * (apps/worker/src/queueWorkers.ts).
  */
 export const DEFAULT_QUEUE_CONCURRENCY = {
   critical: 8,
@@ -115,17 +140,24 @@ export const DEFAULT_QUEUE_CONCURRENCY = {
   webhooks: 8,
   "text-replies": 8,
   translations: 8,
+  "call-summaries": 8,
+  "survey-answers": 8,
 } as const satisfies Record<JobQueue, number>;
 
+/**
+ * A queue's worker options. The worker talks to Redis through `connection`
+ * when it is handed one (createQueueConnection), so every queue's worker of a
+ * copy shares it and BullMQ opens only the worker's blocking wait beside it.
+ */
 export function createWorkerOptions(
   queue: JobQueue,
   options: RedisClientOptions & Partial<WorkerOptions> = {},
 ): WorkerOptions {
-  const { url, prefix, ...workerOptions } = options;
+  const { url, prefix, connection, ...workerOptions } = options;
   return {
     ...workerOptions,
     prefix: prefix ?? process.env.REDIS_PREFIX ?? "lobbystack",
-    connection: createRedisConnection({ ...(url !== undefined ? { url } : {}), ...(prefix !== undefined ? { prefix } : {}) }),
+    connection: connection ?? createRedisConnection({ ...(url !== undefined ? { url } : {}), ...(prefix !== undefined ? { prefix } : {}) }),
     concurrency: workerOptions.concurrency ?? DEFAULT_QUEUE_CONCURRENCY[queue],
   };
 }

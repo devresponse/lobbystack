@@ -1,0 +1,109 @@
+import { randomUUID } from "node:crypto";
+
+import { createQueue, enqueueJob, jobQueues, queueForJobType, type JobEnvelope, type JobQueue, type JobType } from "@lobbystack/jobs";
+import type { Job, Queue, Worker } from "bullmq";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+
+import { startQueueWorkers, type QueueProcessor } from "./queueWorkers";
+
+// The worker's queues against a real Redis, as CI's database job runs it
+// (REDIS_TEST_URL): the receptionist's replies to texts hold their slots
+// while the model writes, and on a queue of their own they never hold up the
+// live dashboard updates and alerts on the default queue.
+const testUrl = process.env.REDIS_TEST_URL;
+const prefix = `lobbystack:queue-test:${randomUUID()}`;
+const businessId = "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3e";
+
+/** Waits until the check holds, trying every 20 ms, and fails after the time given. */
+async function until(check: () => boolean | Promise<boolean>, what: string, timeoutMs = 10_000): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!await check()) {
+    if (Date.now() > deadline) throw new Error(`Timed out waiting for ${what}.`);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+}
+
+describe.runIf(Boolean(testUrl))("the worker's queues in Redis", () => {
+  let queues: Map<JobQueue, Queue<JobEnvelope>>;
+  let workers: Worker<JobEnvelope>[] = [];
+
+  beforeAll(() => {
+    queues = new Map(jobQueues.map((name) => [name, createQueue(name, { url: testUrl!, prefix })]));
+  });
+
+  afterEach(async () => {
+    await Promise.all(workers.map(async (worker) => await worker.close()));
+    workers = [];
+    await Promise.all([...queues.values()].map(async (queue) => await queue.obliterate({ force: true })));
+  });
+
+  afterAll(async () => {
+    await Promise.all([...queues.values()].map(async (queue) => await queue.close()));
+  });
+
+  /** Queues a job where the outbox dispatcher would put it: the queue its type belongs to. */
+  const enqueue = async (type: JobType, key: string) => {
+    const queue = queues.get(queueForJobType[type])!;
+    return await enqueueJob(queue, { type, businessId, payload: { messageId: randomUUID() }, idempotencyKey: `${key}:${randomUUID()}` });
+  };
+
+  it("runs a live update at once while every reply slot is held by a model that is still writing", async () => {
+    // Each reply "writes" until the test lets it finish, as a slow model would.
+    let finishWriting!: () => void;
+    const writing = new Promise<void>((resolve) => { finishWriting = resolve; });
+    const repliesStarted: string[] = [];
+    const othersFinished: JobType[] = [];
+    const processorFor = (): QueueProcessor => async (job: Job<JobEnvelope>) => {
+      if (job.data.type === "sms.answer") {
+        repliesStarted.push(job.data.jobId);
+        await writing;
+      } else {
+        othersFinished.push(job.data.type);
+      }
+      return { status: "completed" };
+    };
+    workers = startQueueWorkers(processorFor, { url: testUrl!, prefix, env: { AI_TEXT_REPLIES_CONCURRENCY: "3" } });
+    // Ten texts from ten people at once, more than the default queue's 8 slots: on that queue
+    // they would hold every slot and the live update below would wait for a reply to finish.
+    const texts = 10;
+    try {
+      for (let index = 0; index < texts; index += 1) await enqueue("sms.answer", "message:answer");
+      await until(() => repliesStarted.length === 3, "three replies to start");
+
+      const started = Date.now();
+      await enqueue("realtime.publish", "conversation:updated");
+      await enqueue("notification.dispatch", "notification:dispatch");
+      await until(() => othersFinished.length === 2, "the live update and the alert to run");
+      // Both ran while every reply slot was still held, without waiting for a reply to finish.
+      expect(othersFinished.sort()).toEqual(["notification.dispatch", "realtime.publish"]);
+      expect(Date.now() - started).toBeLessThan(5_000);
+      // Three replies write and the rest wait for a slot of their own queue.
+      expect(repliesStarted).toHaveLength(3);
+      expect(await queues.get("text-replies")!.getJobCounts("active", "waiting")).toEqual({ active: 3, waiting: texts - 3 });
+      expect(await queues.get("default")!.getJobCounts("active", "waiting")).toEqual({ active: 0, waiting: 0 });
+    } finally {
+      finishWriting();
+    }
+    // Once the model is done, the waiting texts get their replies too.
+    await until(async () => (await queues.get("text-replies")!.getJobCounts("completed")).completed === texts, "every reply to finish");
+    expect(repliesStarted).toHaveLength(texts);
+  });
+
+  it("answers as many texts at once as AI_TEXT_REPLIES_CONCURRENCY allows on each copy, and no more", async () => {
+    let writing = 0;
+    let most = 0;
+    const processorFor = (): QueueProcessor => async (job: Job<JobEnvelope>) => {
+      if (job.data.type === "sms.answer") {
+        writing += 1;
+        most = Math.max(most, writing);
+        await new Promise((resolve) => setTimeout(resolve, 150));
+        writing -= 1;
+      }
+      return { status: "completed" };
+    };
+    workers = startQueueWorkers(processorFor, { url: testUrl!, prefix, env: { AI_TEXT_REPLIES_CONCURRENCY: "4" } });
+    for (let index = 0; index < 10; index += 1) await enqueue("sms.answer", "message:answer");
+    await until(async () => (await queues.get("text-replies")!.getJobCounts("completed")).completed === 10, "every reply to finish");
+    expect(most).toBe(4);
+  });
+});

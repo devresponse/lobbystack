@@ -45,7 +45,7 @@ const texter = "+14165550134";
 const number = "+16045550199";
 
 function job(payload: Record<string, unknown> = { messageId, hasMedia: false, to: number }): JobEnvelope {
-  return { jobId: randomUUID(), type: "sms.answer", queue: "default", businessId, payload, trace: {}, idempotencyKey: `message:${messageId}:answer`, scheduled: false };
+  return { jobId: randomUUID(), type: "sms.answer", queue: "text-replies", businessId, payload, trace: {}, idempotencyKey: `message:${messageId}:answer`, scheduled: false };
 }
 
 function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {

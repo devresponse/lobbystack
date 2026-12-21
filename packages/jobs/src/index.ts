@@ -99,6 +99,22 @@ export async function enqueueJob(
   return jobId;
 }
 
+/**
+ * How many jobs of each queue one copy of the worker runs at once, unless the
+ * worker passes its own number: two documents or crawls at a time on `bulk`,
+ * which read big files, and eight on every other queue. The replies to texts
+ * start at eight too, and the worker takes AI_TEXT_REPLIES_CONCURRENCY for
+ * them where it is set (apps/worker/src/queueWorkers.ts).
+ */
+export const DEFAULT_QUEUE_CONCURRENCY = {
+  critical: 8,
+  default: 8,
+  bulk: 2,
+  maintenance: 8,
+  webhooks: 8,
+  "text-replies": 8,
+} as const satisfies Record<JobQueue, number>;
+
 export function createWorkerOptions(
   queue: JobQueue,
   options: RedisClientOptions & Partial<WorkerOptions> = {},
@@ -108,7 +124,7 @@ export function createWorkerOptions(
     ...workerOptions,
     prefix: prefix ?? process.env.REDIS_PREFIX ?? "lobbystack",
     connection: createRedisConnection({ ...(url !== undefined ? { url } : {}), ...(prefix !== undefined ? { prefix } : {}) }),
-    concurrency: workerOptions.concurrency ?? (queue === "bulk" ? 2 : 8),
+    concurrency: workerOptions.concurrency ?? DEFAULT_QUEUE_CONCURRENCY[queue],
   };
 }
 

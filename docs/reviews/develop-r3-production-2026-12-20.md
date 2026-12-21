@@ -10,7 +10,7 @@ Three things to settle, none of them a performance problem:
 
 1. **The address in appointment texts.** Every appointment text gains the business's address and phone on deploy ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)). With no mailing address saved, the address comes from the business page even when the page is unpublished, so a home address typed there would go out. The maintainer chose the same day to keep it and to add a mailing address field outside packages later ([decisions](../project/decisions.md#choose-what-to-build)).
 2. **RealInfoBot.** `ca.realinfobot.com` should take this only once its listings have addresses and `BRAND_REQUIRED=true` is set on its admin and worker.
-3. **AI text replies at volume.** They share the worker's default queue with live dashboard updates and alerts. That is fine for a few businesses; they need a queue of their own before many businesses switch **Answer texts** on.
+3. **AI text replies at volume.** They share the worker's default queue with live dashboard updates and alerts. That is fine for a few businesses; they need a queue of their own before many businesses switch **Answer texts** on. Since fork PR #370, on `develop/r3.2`, they have one, `text-replies` ([the worker queues](../architecture/overview.md#know-the-worker-queues)).
 
 ## Know what changes for production
 
@@ -92,7 +92,7 @@ The model's instructions grow 7 to 10% for a typical business and about 30% for 
 
 The one limit worth acting on is the worker queue that AI text replies share; the rest is small at the sizes measured.
 
-- **Text replies share the default queue.** Each worker copy runs 8 default-queue jobs at a time (`createWorkerOptions` in `packages/jobs`). `sms.answer` sits there beside live dashboard updates (`realtime.publish`), alerts (`notification.dispatch`), emails and snapshot refreshes, and holds its slot while the model writes: usually seconds, at most 45. Eight texts answered at the same moment on one worker copy fill every slot, and dashboard updates and alerts wait until one frees. A reply that waits for an earlier one in the same conversation holds no slot. With the switch off, or a few businesses texting minutes apart, nothing changes. After switching it on, watch `lobbystack.worker.job_wait_ms` for the default queue.
+- **Text replies share the default queue.** Each worker copy runs 8 default-queue jobs at a time (`createWorkerOptions` in `packages/jobs`). `sms.answer` sits there beside live dashboard updates (`realtime.publish`), alerts (`notification.dispatch`), emails and snapshot refreshes, and holds its slot while the model writes: usually seconds, at most 45. Eight texts answered at the same moment on one worker copy fill every slot, and dashboard updates and alerts wait until one frees. A reply that waits for an earlier one in the same conversation holds no slot. With the switch off, or a few businesses texting minutes apart, nothing changes. After switching it on, watch `lobbystack.worker.job_wait_ms` for the default queue. Since fork PR #370, on `develop/r3.2`, the replies run on a queue of their own, `text-replies`, with `AI_TEXT_REPLIES_CONCURRENCY` slots on each copy, 8 unless set, so they hold up no live update or alert; watch that queue's wait instead.
 - **Snapshot refresh with many listings:** 216 ms at 300 listings, 38 ms before, because each receptionist now gets its own view (`receptionist_context_snapshots`, `0183`): 201 views of about 42 KB of text each, about 1 MB stored. Each refresh replaces the views, so storage stays at one view per receptionist. 300 listings is above the default cap of 50 receptionists a business (`MAX_RECEPTIONISTS_PER_BUSINESS`, up to 500), so this is a worst case. In exchange, reading a view got faster (7 ms to 2 ms).
 - **Memory:** a reply that reads pictures holds about 35 MB at worst (3 pictures of 5 MB and their encoded copies). The snapshot cache stays capped at 16 million characters a process.
 - **Reply records:** `text_reply_runs` keeps a row for each text the receptionist handled, and nothing deletes them. The counts read from it stay fast (22 ms deployment-wide at 50,000 replies a day), but old rows should be pruned in time.
@@ -113,7 +113,7 @@ Seven of the eleven decisions behind `develop/r3` hold up for production as buil
 | Every plan stops at its reply allowance (Free 0, Starter 150, Pro 500 a month), with no overage charge | Keep | No surprise charges; the 5 cents a segment in `billing.json` bills nothing. |
 | Only the business's own Canadian local number answers texts | Keep | It keeps the first launch to Canadian rules; US and toll-free numbers need their own carrier registration first. |
 | One reply job per text, an earlier reply first | Keep | 80 texts at once finished in 0.48 s with no deadlocks, and the wait holds no worker slot. |
-| Replies run on the worker's default queue | Change before volume | Fine for a few businesses ([background work](#know-the-background-work)). |
+| Replies run on the worker's default queue | Change before volume | Fine for a few businesses ([background work](#know-the-background-work)). Changed on `develop/r3.2` by fork PR #370. |
 | The address and phone in appointment texts, chosen on 2026-12-20 | Decide | Canada's anti-spam law asks commercial texts for the sender's mailing address. With no mailing address saved, the business page's address is used even when the page is unpublished, and only businesses with packages on can save a post office box instead. The maintainer kept it on 2026-12-20, with a mailing address field to come. |
 | Each receptionist gets its own stored view of the business | Keep | Calls and chats read less (7 ms to 2 ms); only businesses with hundreds of listings refresh slower. |
 | Locations are always on, with no switch | Check first | Fine for AlloPlace. On RealInfoBot the business page shows the default listing's address, **Edit details** needs a listing address, and creating a receptionist through the API needs a location ([`develop/locations` review](develop-locations-2026-12-19.md)). |
@@ -147,7 +147,7 @@ A rollback is a Railway rollback of the admin and worker to the previous deploym
 
 None of these blocks the deploy; each is in the [open items](../project/open-items.md).
 
-1. Give `sms.answer` its own worker queue before many businesses answer texts: a queue name, its worker and a test.
+1. Give `sms.answer` its own worker queue before many businesses answer texts: a queue name, its worker and a test. Done on `develop/r3.2` by fork PR #370.
 2. Add the mailing address field outside packages, with a note under the address fields that appointment texts show it, as the maintainer chose on 2026-12-20.
 3. Prune old `text_reply_runs` rows; nothing deletes them today.
 4. Make the **Messages** list fast for businesses with tens of thousands of conversations; it was slow before `develop/r3`.

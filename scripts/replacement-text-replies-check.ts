@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 
 import { writeTextReply, type TextReplyWriter } from "@lobbystack/agent-core";
-import type { JobEnvelope } from "@lobbystack/contracts";
+import { queueForJobType, type JobEnvelope } from "@lobbystack/contracts";
 import { businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, textReplyRuns, textReplySettings, users } from "@lobbystack/db";
 import { appendMessage, receiveInboundSms, refreshBusinessSnapshot, setAutomationState, setContactSmsManualBlock } from "@lobbystack/domain";
 import { handleJob } from "../apps/worker/src/handlers";
@@ -94,7 +94,7 @@ async function main(): Promise<void> {
     const runJob = async (messageId: string, writer: TextReplyWriter, values: { business?: string; envelopeMessageId?: string } = {}) => {
       const queued = await answerJob(values.envelopeMessageId ?? messageId);
       assert(queued, "The webhook didn't queue the reply job.");
-      const envelope: JobEnvelope = { jobId: randomUUID(), type: "sms.answer", queue: "default", businessId: values.business ?? businessId, payload: { ...queued.payload, messageId }, trace: {}, idempotencyKey: queued.dedupeKey, scheduled: false };
+      const envelope: JobEnvelope = { jobId: randomUUID(), type: "sms.answer", queue: queueForJobType["sms.answer"], businessId: values.business ?? businessId, payload: { ...queued.payload, messageId }, trace: {}, idempotencyKey: queued.dedupeKey, scheduled: false };
       return await handleJob(envelope, { domain, textReplyWriter: writer });
     };
     const conversationOf = async (phone: string, business: string = businessId) => {

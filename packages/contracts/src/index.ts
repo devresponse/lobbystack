@@ -355,7 +355,10 @@ export const outboxMessageSchema = z.object({
 
 // Webhook deliveries get their own queue: a tenant's slow endpoint holds a slot
 // for up to 10 s per attempt and must not hold up other tenants' bookings.
-export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks"] as const;
+// The receptionist's replies to texts get one too: each holds its slot while
+// the model writes, up to 45 s, and must not hold up the default queue's live
+// dashboard updates and alerts (docs/architecture/overview.md#know-the-worker-queues).
+export const jobQueues = ["critical", "default", "bulk", "maintenance", "webhooks", "text-replies"] as const;
 export type JobQueue = (typeof jobQueues)[number];
 
 export const queueForJobType = {
@@ -364,8 +367,9 @@ export const queueForJobType = {
   "sms.send": "critical",
   "appointment.sendChangeOtp": "critical",
   "sms.syncPrice": "critical",
-  // The receptionist's reply to a text: a model run of up to 45 seconds, beside the other AI jobs.
-  "sms.answer": "default",
+  // The receptionist's reply to a text: a model run of up to 45 seconds, on a queue of its own whose slots
+  // AI_TEXT_REPLIES_CONCURRENCY sets, so a burst of texts never holds up the default queue.
+  "sms.answer": "text-replies",
   // Deletes Twilio's copy of a text's pictures once its content expires, which nothing waits on.
   "sms.deleteMedia": "maintenance",
   "call.syncPrice": "critical",

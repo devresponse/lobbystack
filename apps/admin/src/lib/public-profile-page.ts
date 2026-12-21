@@ -321,10 +321,9 @@ export function mapLinks(address: PublicProfileAddress, input: { embedKey?: stri
   };
 }
 
-/** The other languages the page offers: the one the top of the page suggests, and every other one. */
-export function profileLanguages(current: SupportedLocale, businessLocale: SupportedLocale): { suggested: SupportedLocale; others: SupportedLocale[] } {
-  const suggested = current !== businessLocale ? businessLocale : current === "en" ? "fr" : "en";
-  return { suggested, others: SUPPORTED_LOCALES.filter((locale) => locale !== current) };
+/** The other languages the page offers, in its footer. */
+export function profileLanguages(current: SupportedLocale): SupportedLocale[] {
+  return SUPPORTED_LOCALES.filter((locale) => locale !== current);
 }
 
 const SCHEMA_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

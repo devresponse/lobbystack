@@ -225,6 +225,40 @@ describe.skipIf(!testUrl)("translated transcripts against PostgreSQL under RLS",
     });
   });
 
+  it("keep a message's translation when a second job's arrives for it, and tell the Messages page only of what changed", async () => {
+    await rollbackTest(async (tx) => {
+      const fixture = await seed(tx);
+      const conversationId = fixture.textConversationId;
+      const insert = async (body: string, direction: "inbound" | "outbound" = "inbound") => await fixture.asWorkerTx(async (workerTx) => await insertMessageInTransaction(workerTx, { businessId: fixture.businessId, conversationId, body, direction, channel: "sms", providerMessageId: randomUUID() }));
+      const first = (await insert("Hola, ¿abren el sábado?"))!;
+      const second = (await insert("Sí, de 9 a 1.", "outbound"))!;
+      const save = async (targetLocale: "en" | "fr", turns: Array<{ id: string; language: string | null; translation: string | null }>) => { await asWorker(tx); return await saveMessageTranslations({ db: fixture.db }, { businessId: fixture.businessId, conversationId, targetLocale, turns }); };
+      const translated = async () => (await fixture.outbox("realtime.publish")).filter((row) => row.payload.type === "message.translated").length;
+      const saved = async () => { await asOwner(tx); const rows = await tx.select({ id: messages.id, translation: messages.translation, translationLocale: messages.translationLocale }).from(messages).where(eq(messages.conversationId, conversationId)); return new Map(rows.map((row) => [row.id, [row.translation, row.translationLocale]])); };
+
+      expect(await save("en", [{ id: first, language: "es", translation: "Hi, are you open on Saturday?" }])).toBe(1);
+      expect(await translated()).toBe(1);
+
+      // A second job read both messages as waiting before that save, as two jobs side by side did, and its answer
+      // comes in later: the first message keeps the translation the team may have read, the second gets its own.
+      expect(await save("en", [{ id: first, language: "es", translation: "Hello, do you open on Saturdays?" }, { id: second, language: "es", translation: "Yes, from 9 to 1." }])).toBe(1);
+      expect(await saved()).toEqual(new Map([[first, ["Hi, are you open on Saturday?", "en"]], [second, ["Yes, from 9 to 1.", "en"]]]));
+      expect(await translated()).toBe(2);
+
+      // With nothing left to save, nothing is saved and the page isn't told.
+      expect(await save("en", [{ id: first, language: "es", translation: "Hello again" }, { id: second, language: "es", translation: "Yes again" }])).toBe(0);
+      expect(await translated()).toBe(2);
+
+      // Another language is another translation: once the business reads French, both wait again and are replaced.
+      await fixture.setLocale("fr");
+      await asWorker(tx);
+      expect((await loadConversationTranslationInput({ db: fixture.db }, { businessId: fixture.businessId, conversationId }))?.turns.map((turn) => turn.id).sort()).toEqual([first, second].sort());
+      expect(await save("fr", [{ id: first, language: "es", translation: "Bonjour, ouvrez-vous le samedi ?" }])).toBe(1);
+      expect((await saved()).get(first)).toEqual(["Bonjour, ouvrez-vous le samedi ?", "fr"]);
+      expect((await saved()).get(second)).toEqual(["Yes, from 9 to 1.", "en"]);
+    });
+  });
+
   it("queue a translation for each text a customer sends, which the keyword reply it gets goes with", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);

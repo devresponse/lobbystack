@@ -119,6 +119,23 @@ describe("OutboxDispatcher", () => {
     expect(mocks.markOutboxFailed).not.toHaveBeenCalled();
   });
 
+  it("queues a conversation's translation on the translations queue, and the live update beside it on the default one", async () => {
+    // Each translation holds its slot while the model answers, so they get a queue of their own (docs/architecture/overview.md#know-the-worker-queues).
+    const conversationId = "00000000-0000-4000-8000-000000000005";
+    const translation = { ...row, id: "00000000-0000-4000-8000-000000000006", topic: "conversation.translate", businessId: "00000000-0000-4000-8000-000000000002", aggregateType: "conversation", aggregateId: conversationId, dedupeKey: `conversation:${conversationId}:translate:message:00000000-0000-4000-8000-000000000004`, payload: { conversationId } };
+    const update = { ...row, id: "00000000-0000-4000-8000-000000000007", topic: "realtime.publish", businessId: translation.businessId, aggregateType: "conversation", aggregateId: conversationId, dedupeKey: `conversation:${conversationId}:message:00000000-0000-4000-8000-000000000004`, payload: { type: "message.upserted", entityId: conversationId } };
+    mocks.claimOutboxBatch.mockResolvedValue([translation, update]);
+    mocks.markOutboxPublished.mockResolvedValue(true);
+    const { jobQueues } = await import("@lobbystack/jobs");
+    const queues = new Map(jobQueues.map((name) => [name, { name } as never]));
+    await new OutboxDispatcher({} as Database, queues).dispatchOnce();
+    expect(mocks.enqueueJob.mock.calls.map(([queue, input]) => [(queue as { name: string }).name, input.type, input.idempotencyKey])).toEqual([
+      ["translations", "conversation.translate", translation.dedupeKey],
+      ["default", "realtime.publish", update.dedupeKey],
+    ]);
+    expect(mocks.markOutboxFailed).not.toHaveBeenCalled();
+  });
+
   it("does not report a fenced claim as published", async () => {
     mocks.claimOutboxBatch.mockResolvedValue([row]);
     mocks.markOutboxPublished.mockResolvedValue(false);

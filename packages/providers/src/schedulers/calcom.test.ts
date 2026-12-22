@@ -83,6 +83,12 @@ describe("CalcomSchedulerClient", () => {
     expect(types[7]).toMatchObject({ needsEmail: false, details: { location: { kind: "integration", integration: "cal-video" } } });
   });
 
+  it("doesn't take an answer without a list for an account without event types", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ status: "error" })).mockResolvedValueOnce(Response.json({ status: "success", data: [] })));
+    await expect(client().listEventTypes({ accessToken: "access" })).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(client().listEventTypes({ accessToken: "access" })).resolves.toEqual([]);
+  });
+
   it("lists open start times in UTC, inside the window and still ahead", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-10T08:00:00Z"), toFake: ["Date"] });
     const request = vi.fn().mockResolvedValue(Response.json({ data: { "2026-12-10": [{ start: "2026-12-10T07:00:00.000Z" }, { start: "2026-12-10T09:00:00.000-08:00" }, { start: "2026-12-10T17:30:00Z" }], "2026-12-11": [{ start: "2026-12-11T17:00:00Z" }] } }));

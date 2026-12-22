@@ -85,6 +85,13 @@ describe("CalendlySchedulerClient", () => {
     expect(sent(request, 1).url).toBe(`${api}/event_types?page_token=2`);
   });
 
+  it("doesn't take an answer without a list for an account without event types", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(Response.json({ message: "Try again." })).mockResolvedValueOnce(Response.json({ collection: [], pagination: { next_page: null } })));
+    const account = { id: user, organizationId: organization };
+    await expect(client().listEventTypes({ accessToken: "access", account })).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(client().listEventTypes({ accessToken: "access", account })).resolves.toEqual([]);
+  });
+
   it("asks for open times a week at a time, never in the past", async () => {
     vi.useFakeTimers({ now: new Date("2026-12-10T08:00:00Z"), toFake: ["Date"] });
     const request = vi.fn()

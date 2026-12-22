@@ -279,6 +279,11 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
     await withSchedulerToken(asSchedulerWorker(context), target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
     forgetSchedulerOpenTimes(route.connectionId);
   };
+  // The event type was made to need the host's confirmation after it was linked: nobody hears that a time is theirs while the host can still refuse it.
+  if (made.status === "pending") {
+    await cancelThere();
+    throw unavailable(route);
+  }
   let copy: Awaited<ReturnType<typeof recordSchedulerCopy>>;
   try {
     copy = await recordSchedulerCopy(context, route, input, booking, email);

@@ -11,6 +11,7 @@ import type { DomainContext } from "../context";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerLabel, withSchedulerToken } from "./access";
 import { forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction } from "./booking";
+import { refreshSchedulerLinks } from "./connections";
 import { ensureSchedulerWebhook } from "./webhooks";
 
 /** What a calendar.syncAppointment job did with a copy of a scheduler's booking. */
@@ -176,9 +177,10 @@ const REPAIR_SPACING_MS = 3_000;
 /**
  * Every six hours for each connected scheduler: reads its upcoming copies
  * again, since a webhook that never arrived leaves a cancelled or moved
- * booking looking current, retries cancellations it still owes, and
- * subscribes to its webhooks again when that failed before. Jobs are spaced
- * out to stay under the scheduler's rate limits. Returns how many were queued.
+ * booking looking current, retries cancellations it still owes, brings the
+ * linked services in step with their event types, and subscribes to its
+ * webhooks again when that failed before. Jobs are spaced out to stay under
+ * the scheduler's rate limits. Returns how many were queued.
  */
 export async function repairSchedulerConnections(context: DomainContext, input: { businessId: string; now?: Date }): Promise<number> {
   // A deployment without a scheduler's variables has nothing to reach.
@@ -221,6 +223,7 @@ export async function repairSchedulerConnections(context: DomainContext, input: 
     return { connections, queued };
   });
   for (const connection of due.connections) {
+    await refreshSchedulerLinks(context, { businessId: input.businessId, connectionId: connection.id }).catch(() => undefined);
     if (connection.webhookId || !isSchedulerProviderName(connection.provider)) continue;
     await ensureSchedulerWebhook(context, { businessId: input.businessId, connectionId: connection.id, provider: connection.provider }).catch(() => undefined);
   }

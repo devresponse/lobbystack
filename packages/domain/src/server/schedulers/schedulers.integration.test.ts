@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, like, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, deploymentBranding, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
@@ -31,7 +31,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
-afterEach(() => { clearSchedulerOpenTimesCache(); forgetCachedDeploymentAppName(); });
+afterEach(() => { vi.restoreAllMocks(); clearSchedulerOpenTimesCache(); forgetCachedDeploymentAppName(); });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -65,20 +65,20 @@ function asRole(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_wo
 }
 
 /**
- * The database as `db` sees it, refusing every change to `table` in the
+ * The database as `db` sees it, refusing every row written to `table` in the
  * transactions the domain opens, as when a write fails on its way.
  */
-function refusingUpdates(db: Database, table: unknown): Database {
+function refusingWrites(db: Database, table: unknown): Database {
   return new Proxy(db, {
     get(target, property, receiver) {
       if (property !== "transaction") return Reflect.get(target, property, receiver);
       const transaction = target.transaction.bind(target) as (...args: unknown[]) => Promise<unknown>;
       return async (callback: (inner: DatabaseTransaction) => Promise<unknown>, ...rest: unknown[]) => await transaction(async (inner: DatabaseTransaction) => await callback(new Proxy(inner, {
         get(innerTarget, innerProperty, innerReceiver) {
-          if (innerProperty !== "update") return Reflect.get(innerTarget, innerProperty, innerReceiver);
-          return (updated: unknown) => {
-            if (updated === table) throw new Error("The database refused the change.");
-            return innerTarget.update(updated as never);
+          if (innerProperty !== "update" && innerProperty !== "insert") return Reflect.get(innerTarget, innerProperty, innerReceiver);
+          return (written: unknown) => {
+            if (written === table) throw new Error("The database refused the change.");
+            return innerTarget[innerProperty](written as never);
           };
         },
       })), ...rest);
@@ -455,7 +455,7 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       const [startsAt, later] = [at(3, 9), at(3, 14)];
       fake.state.open = [startsAt, later];
       const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
-      const refusing: DomainContext = { ...worker, db: refusingUpdates(worker.db, appointments) };
+      const refusing: DomainContext = { ...worker, db: refusingWrites(worker.db, appointments) };
       await expect(rescheduleSchedulerCopy(refusing, { businessId, appointmentId, startsAt: later, change: { source: "caller" } })).rejects.toThrow("The database refused the change.");
       expect(fake.calls("book").at(-1)).toMatchObject({ startsAt: later });
       expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
@@ -522,6 +522,67 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(Math.abs(queued[0]!.availableAt.getTime() - queued[1]!.availableAt.getTime())).toBe(3000);
       expect(fake.calls("createWebhook")).toHaveLength(2);
       expect(await repairSchedulerConnections(worker, { businessId, now: new Date(now.getTime() + 60 * 60_000) })).toBe(0);
+    });
+  });
+
+  it("reads linked event types again every six hours, and tells the team once about one that can't be booked any more", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      let hours = 0;
+      const check = async () => await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+      const linked = async () => (await tx.select({ eventTypeName: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, needsEmail: schedulerServiceLinks.needsEmail, bookingUrl: schedulerServiceLinks.bookingUrl, details: schedulerServiceLinks.details }).from(schedulerServiceLinks).where(eq(schedulerServiceLinks.businessId, businessId)))[0];
+      const longer: SchedulerEventType = { ...consultation, name: "Long consultation", durationMinutes: 60, needsEmail: true, bookingUrl: "https://cal.example/long", details: { location: { kind: "attendeePhone", callerPhone: true } } };
+      const kept = { eventTypeName: "Long consultation", durationMinutes: 60, needsEmail: true, bookingUrl: "https://cal.example/long", details: longer.details };
+      fake.scheduler.listEventTypes = async () => [paid, longer];
+      await check();
+      expect(await linked()).toEqual(kept);
+      // An answer that never came says nothing about the event types.
+      fake.scheduler.listEventTypes = async () => { throw new SchedulerError("unavailable", "Cal.com didn't answer."); };
+      await check();
+      expect(await alerts(tx, businessId)).toEqual([]);
+
+      // Gone: the team hears once, however often the check finds it gone.
+      fake.scheduler.listEventTypes = async () => [paid];
+      await check();
+      await check();
+      const gone = { subject: '"Long consultation" can\'t be booked in Cal.com', body: 'The event type "Long consultation" was deleted or turned off in Cal.com. Until that is fixed there, or another event type is linked in Integrations, people who ask for Consultation may have to leave a request instead of booking.' };
+      expect(await alerts(tx, businessId)).toEqual([gone]);
+      expect(await linked()).toEqual(kept);
+
+      // Back, then changed to one the host must confirm: that's news again.
+      fake.scheduler.listEventTypes = async () => [longer];
+      await check();
+      fake.scheduler.listEventTypes = async () => [{ ...longer, unsupported: "confirmation" }];
+      await check();
+      await check();
+      const heard = await alerts(tx, businessId);
+      expect(heard).toHaveLength(2);
+      expect(heard).toContainEqual({ subject: gone.subject, body: expect.stringMatching(/^LobbyStack can't book the event type "Long consultation" in Cal\.com any more: the host confirms each booking first\. /) });
+
+      // Nobody asks for a service that is turned off.
+      fake.scheduler.listEventTypes = async () => [longer];
+      await check();
+      await tx.update(services).set({ active: false }).where(eq(services.id, serviceId));
+      fake.scheduler.listEventTypes = async () => [];
+      await check();
+      expect(await alerts(tx, businessId)).toHaveLength(2);
+    });
+  });
+
+  it("takes the request when the host must still confirm the booking, and cancels it there", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link } = await seed(tx);
+      await link(await connect());
+      const startsAt = at(2, 10);
+      fake.state.open = [startsAt];
+      // "Requires confirmation" was turned on in Cal.com after the service was linked.
+      const bookThere = fake.scheduler.book;
+      fake.scheduler.book = async (input) => ({ ...await bookThere(input), status: "pending" });
+      await expect(bookForCaller(worker, { businessId, serviceName: "Consultation", startsAt, timezone, contactPhone: "+14165550100", contactName: "Ana", channel: "voice" })).resolves.toMatchObject({ ok: false, unavailableReason: "scheduler_unavailable" });
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-1" })]);
+      expect(await tx.select().from(appointments).where(eq(appointments.businessId, businessId))).toEqual([]);
     });
   });
 

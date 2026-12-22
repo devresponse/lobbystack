@@ -171,7 +171,9 @@ export class CalendlySchedulerClient implements SchedulerClient {
     let next: string | undefined = first.toString();
     for (let page = 0; page < 5 && next; page++) {
       const { payload } = await this.call(input.accessToken, next, "event type list");
-      for (const item of Array.isArray(payload.collection) ? payload.collection : []) {
+      // Without a list nothing says that a linked event type is gone.
+      if (!Array.isArray(payload.collection)) throw new SchedulerError("unavailable", "Calendly returned no list of event types.");
+      for (const item of payload.collection) {
         const type = eventTypeOf(item);
         if (type) types.push(type);
       }

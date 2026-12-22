@@ -178,8 +178,9 @@ export class CalcomSchedulerClient implements SchedulerClient {
 
   async listEventTypes(input: { accessToken: string }): Promise<SchedulerEventType[]> {
     const { payload } = await this.call(input.accessToken, "/event-types", "event type list", { version: VERSION.eventTypes });
-    const items = Array.isArray(payload.data) ? payload.data : [];
-    return items.map(eventTypeOf).filter((item): item is SchedulerEventType => item !== null);
+    // Without a list nothing says that a linked event type is gone.
+    if (!Array.isArray(payload.data)) throw new SchedulerError("unavailable", "Cal.com returned no list of event types.");
+    return payload.data.map(eventTypeOf).filter((item): item is SchedulerEventType => item !== null);
   }
 
   async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<string[]> {

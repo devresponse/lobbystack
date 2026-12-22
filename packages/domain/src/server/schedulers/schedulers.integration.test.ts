@@ -14,6 +14,7 @@ import { assignStaffToService, replaceServiceStaffInTransaction } from "../catal
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
 import { createAppointmentForApi, getAvailabilityForApi, rescheduleAppointmentForApi } from "../publicApi/operations";
+import { cachedNextOpening, clearNextOpeningCache } from "../publicProfiles";
 import { bookForCaller, findOpenings, rescheduleForCaller } from "../receptionistActions";
 import { acceptInvitation } from "../tenancy";
 import { clearSchedulerOpenTimesCache } from "./booking";
@@ -31,7 +32,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
-afterEach(() => { vi.restoreAllMocks(); clearSchedulerOpenTimesCache(); forgetCachedDeploymentAppName(); });
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); clearSchedulerOpenTimesCache(); clearNextOpeningCache(); forgetCachedDeploymentAppName(); });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -747,6 +748,24 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await book(nine);
       expect(await checkAvailability(worker, { businessId, serviceId, startsAt: nine, timezone })).toEqual({ slots: [], reason: "taken" });
       expect((await checkAvailability(worker, { businessId, serviceId, startsAt: ten, timezone })).slots).toHaveLength(1);
+    });
+  });
+
+  it("asks a scheduler that doesn't answer for the public page's next opening once a minute, not on every view", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      await link(await connect());
+      const view = async () => await cachedNextOpening(worker, { businessId, serviceId, durationMinutes: 30, timezone, hours: [] });
+      const { listOpenTimes } = fake.scheduler;
+      let asked = 0;
+      fake.scheduler.listOpenTimes = async () => { asked += 1; throw new SchedulerError("unavailable", "Cal.com didn't answer."); };
+      expect([await view(), await view(), await view()]).toEqual([null, null, null]);
+      expect(asked).toBe(1);
+      fake.scheduler.listOpenTimes = listOpenTimes;
+      fake.state.open = [at(1, 9)];
+      expect(await view()).toBeNull();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+      expect(await view()).toBe(fake.state.open[0]);
     });
   });
 

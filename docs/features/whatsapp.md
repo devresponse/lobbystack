@@ -38,7 +38,7 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
    pnpm whatsapp-sender link --business <business ID> --number +16045550100 --display-name "Maple Dental"
    ```
 
-   The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <ID>` says what a business has, and `unlink` takes its number away. A business has one WhatsApp number, and a number belongs to one business. Only the operator can link one: a number tied to the wrong business would hand it someone else's customers.
+   The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <ID>` says what a business has, and `unlink` takes its number away; messages to a number that is also the business's phone number still arrive, for the team to answer by phone or text, until its sender is deleted at Twilio. A business has one WhatsApp number, and a number belongs to one business. Only the operator can link one: a number tied to the wrong business would hand it someone else's customers.
 5. **Point its messages at the admin.** With **Edit Sender**, set the webhook for incoming messages to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST` *(the field's name not confirmed)*. The address must have the same origin as `TWILIO_SMS_WEBHOOK_URL`, which the admin checks Twilio's signature against. Delivery statuses need nothing: each message names `TWILIO_STATUS_CALLBACK_URL` itself.
 6. **Switch it on.** Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin turns on **Answer WhatsApp** in **AI settings**.
 

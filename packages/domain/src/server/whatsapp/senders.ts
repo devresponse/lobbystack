@@ -1,4 +1,5 @@
 import { and, eq, sql } from "drizzle-orm";
+import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 
 import { auditLogs, whatsappSenders, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { parseWhatsAppAddress, whatsappAddress } from "@lobbystack/shared";
@@ -33,14 +34,15 @@ const takenNumber = () => new Error("Another business has that number.");
  * Links a WhatsApp number to a business, in place of the one it had, so
  * messages to it land in the business's Messages and its replies go out from
  * it. Naming the same number again changes only what is given. Refuses a
- * number that is another business's, on WhatsApp or as its phone number.
+ * number that can't exist, such as one a digit short, and one that is another
+ * business's, on WhatsApp or as its phone number.
  */
 export async function linkWhatsAppSender(
   context: DomainContext,
   input: { businessId: string; number: string; providerSenderId?: string | undefined; displayName?: string | undefined; status?: WhatsAppSenderStatus | undefined },
 ): Promise<WhatsAppSender> {
   const party = parseWhatsAppAddress(whatsappAddress(input.number));
-  if (!party || !("phone" in party)) throw new Error(`Give the number with its country code and no spaces, such as +16045550100, not "${input.number}".`);
+  if (!party || !("phone" in party) || !parsePhoneNumberFromString(party.phone)?.isValid()) throw new Error(`Give the whole number, with its country code and no spaces, such as +16045550100, not "${input.number}".`);
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const owner = (await tx.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${party.phone}) as business_id`)).rows[0]?.business_id;
     if (owner && owner !== input.businessId) throw takenNumber();
@@ -54,7 +56,7 @@ export async function linkWhatsAppSender(
       .catch((error: unknown) => { throw isUniqueViolation(error, "whatsapp_senders_e164_unique") ? takenNumber() : error; });
     if (!linked) throw new Error("The WhatsApp number could not be linked.");
     const { id, ...sender } = linked;
-    await tx.insert(auditLogs).values({ businessId: input.businessId, eventType: "whatsapp_sender.linked", entityType: "whatsapp_sender", entityId: id, payload: { number: sender.number, status: sender.status } });
+    await tx.insert(auditLogs).values({ businessId: input.businessId, eventType: "whatsapp_sender.linked", entityType: "whatsapp_sender", entityId: id, payload: { number: sender.number, status: sender.status, ...(current && !kept ? { replaced: current.number } : {}) } });
     return sender;
   });
 }

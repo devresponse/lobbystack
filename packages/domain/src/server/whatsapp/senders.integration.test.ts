@@ -98,6 +98,7 @@ describe.skipIf(!client)("a business's WhatsApp number", () => {
       const audit = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.entityType, "whatsapp_sender")));
       expect(audit.map((row) => row.eventType).sort()).toEqual(["whatsapp_sender.linked", "whatsapp_sender.linked", "whatsapp_sender.linked", "whatsapp_sender.unlinked"]);
       expect(audit).toContainEqual({ eventType: "whatsapp_sender.linked", payload: { number: spare, status: "offline" } });
+      expect(audit).toContainEqual({ eventType: "whatsapp_sender.linked", payload: { number: shop.number, status: "online", replaced: spare } });
 
       // Nobody on the team can point a number at their business.
       expect(await failure(tx, async (inner) => { await asApp(inner); await inner.execute(sql`select set_config('app.business_id', ${shop.businessId}, true), set_config('app.actor_type', 'operator', true), set_config('app.user_id', ${shop.owner}, true)`); await inner.insert(whatsappSenders).values({ businessId: shop.businessId, e164: localNumber() }); })).toMatch(/permission denied/);
@@ -130,7 +131,8 @@ describe.skipIf(!client)("a business's WhatsApp number", () => {
       await other.link({ number: spare });
       await expect(shop.link({ number: other.number })).rejects.toThrow("Another business has that number.");
       expect(await failure(tx, async (inner) => { await asWorker(inner); await linkWhatsAppSender({ db: inner as unknown as Database }, { businessId: shop.businessId, number: spare }); })).toMatch(/Another business has that number/);
-      await expect(shop.link({ number: "604 555 0100" })).rejects.toThrow("+16045550100");
+      // The last is a digit short: messages to the real number would go nowhere.
+      for (const number of ["604 555 0100", "+604", "+1604555010"]) await expect(shop.link({ number })).rejects.toThrow("Give the whole number, with its country code and no spaces, such as +16045550100");
       expect(await reached(tx, other.number)).toBe(other.businessId);
       expect(await reached(tx, spare)).toBe(other.businessId);
 

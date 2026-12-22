@@ -2,7 +2,7 @@ import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 
 import { businesses, createDatabaseClient, withBusinessTransaction, type Database } from "@lobbystack/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 
 import { linkWhatsAppSender, unlinkWhatsAppSender, whatsappSenderInTransaction, type WhatsAppSender, type WhatsAppSenderStatus } from "../packages/domain/src/server/whatsapp/senders";
@@ -69,21 +69,25 @@ const details = (sender: WhatsAppSender) =>
 /** Runs one command, and says what the business has now. */
 export async function runWhatsAppSender(db: Database, options: WhatsAppSenderOptions): Promise<string> {
   const { businessId } = options;
-  const { name, sender } = await withBusinessTransaction(db, { businessId, actorType: "worker" }, async (tx) => {
-    const [business] = await tx.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
+  const { name, status, sender } = await withBusinessTransaction(db, { businessId, actorType: "worker" }, async (tx) => {
+    const [business] = await tx.select({ name: businesses.name, status: businesses.status }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
     if (!business) throw new Error("No business has that ID.");
-    return { name: business.name, sender: await whatsappSenderInTransaction(tx, { businessId }) };
+    return { ...business, sender: await whatsappSenderInTransaction(tx, { businessId }) };
   });
   if (options.command === "link") {
+    if (status !== "active") throw new Error(`${name} isn't active, so messages to its number would reach nobody.`);
     const { command: _command, ...input } = options;
     const linked = await linkWhatsAppSender({ db }, input);
     const replies = linked.status === "online" ? ", and its replies go out from it." : ". Nothing goes out from it until it is linked again with --status online.";
-    return `WhatsApp messages to ${linked.number} now reach ${name}${replies}\n${details(linked)}`;
+    const replaced = sender && sender.number !== linked.number ? ` It takes the place of ${sender.number}.` : "";
+    return `WhatsApp messages to ${linked.number} now reach ${name}${replies}${replaced}\n${details(linked)}`;
   }
   if (!sender) return `${name} has no WhatsApp number.`;
   if (options.command === "show") return `${name}'s WhatsApp number is ${sender.number}.\n${details(sender)}`;
   await unlinkWhatsAppSender({ db }, { businessId });
-  return `WhatsApp messages to ${sender.number} no longer reach ${name}.`;
+  const reached = await db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${sender.number}) as business_id`);
+  if (reached.rows[0]?.business_id !== businessId) return `WhatsApp messages to ${sender.number} no longer reach ${name}.`;
+  return `${name} no longer answers WhatsApp from ${sender.number}. Messages to it still arrive, as it's the business's phone number too: to stop them, delete its WhatsApp sender in Twilio's console.`;
 }
 
 async function main(argv: string[]): Promise<void> {

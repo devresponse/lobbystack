@@ -48,7 +48,7 @@ export const apiReceptionistCreateSchema = z.strictObject({
   knowledge_scope: z.enum(receptionistKnowledgeScopes).optional().describe("Defaults to audience."),
   listed: z.boolean().optional().describe("Defaults to true."),
   copy_from_id: id.optional().describe("The receptionist whose greeting, instructions and booking it starts with. Defaults to the default receptionist."),
-  location: apiReceptionistLocationUpdateSchema.optional().describe("Its own address and About this location, saved with it in the same change: the fields of PATCH /receptionists/{receptionist_id}/location, and a location without country_code takes the business page's country. A location that can't be saved is a 400 naming the field in details, such as location.postal_code, and adds nothing. Left out, it gives the business page's address while the page is published. Where receptionists are listings, a listing needs its street, city or postal code, so a body without one is that 400."),
+  location: apiReceptionistLocationUpdateSchema.optional().describe("Its own address and About this location, saved with it in the same change: the fields of PATCH /receptionists/{receptionist_id}/location, and a location without country_code takes the business page's country. A location that can't be saved is a 400 naming the field in details, such as location.postal_code, and adds nothing. Left out, it gives the business page's address while the page is published, or none where receptionists are listings. There a location needs a street, a city or a postal code, so one without is that 400."),
 });
 
 export const apiReceptionistProfileUpdateSchema = z.strictObject({

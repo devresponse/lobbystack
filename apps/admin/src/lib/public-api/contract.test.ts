@@ -69,6 +69,16 @@ describe("v1 contract", () => {
     expect(document.components.schemas.PlanDisplayText).toMatchObject({ type: "object", required: ["en", "fr", "es", "sr"] });
   });
 
+  // v1's answers gain fields. A client made from a closed schema, or an assistant that keeps a tool's, refuses the answer that has a new one.
+  it("leaves every answer open to new fields, and every request closed to unknown ones", () => {
+    const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { components: { schemas: Record<string, unknown> } };
+    const requests = (Object.values(apiOperations) as ApiOperation[]).flatMap((operation) => "request" in operation && operation.request ? [operation.request as string] : []);
+    const closed = Object.entries(document.components.schemas).filter(([, schema]) => JSON.stringify(schema).includes("\"additionalProperties\":false")).map(([name]) => name);
+    // PlanDisplayText is a part of the catalog's apply request.
+    expect(closed.filter((name) => !requests.includes(name) && name !== "PlanDisplayText")).toEqual([]);
+    expect(closed).toEqual(expect.arrayContaining(["BusinessUpdate", "ContactCreate"]));
+  });
+
   it("documents the LobbyStack-Business header on every operation that acts on a business", () => {
     const document = buildOpenApiDocument({ serverUrl: "https://app.lobbystack.com/api/v1" }) as { paths: Record<string, Record<string, { parameters?: Array<{ name: string; in: string; required?: boolean; description: string }> }>> };
     for (const operation of Object.values(apiOperations) as ApiOperation[]) {

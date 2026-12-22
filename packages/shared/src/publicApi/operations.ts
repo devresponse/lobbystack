@@ -595,9 +595,18 @@ function ref(name: string) {
   return { $ref: `#/components/schemas/${name}` };
 }
 
-/** JSON Schema (draft 2020-12) for a v1 contract schema, as the OpenAPI document and the MCP tools publish it. */
+/**
+ * JSON Schema (draft 2020-12) for a v1 contract schema, as the OpenAPI document and the MCP tools publish it.
+ * v1's answers gain fields, and zod closes every object it outputs, so an answer's are opened again: a client
+ * made from a closed one, or an assistant that keeps the tool's, refuses the answer that has a new field.
+ */
 export function apiJsonSchemaFor(schema: z.ZodType, io: "input" | "output"): Record<string, unknown> {
-  const generated = z.toJSONSchema(schema, { target: "draft-2020-12", io, unrepresentable: "any" }) as Record<string, unknown>;
+  const generated = z.toJSONSchema(schema, {
+    target: "draft-2020-12",
+    io,
+    unrepresentable: "any",
+    override: ({ jsonSchema }) => { if (io === "output" && jsonSchema.additionalProperties === false) jsonSchema.additionalProperties = true; },
+  }) as Record<string, unknown>;
   delete generated.$schema;
   return stripFormatPatterns(generated) as Record<string, unknown>;
 }

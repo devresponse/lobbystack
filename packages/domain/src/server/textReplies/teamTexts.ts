@@ -1,10 +1,11 @@
-import { and, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, ne } from "drizzle-orm";
 
 import { conversations, messages, type DatabaseTransaction } from "@lobbystack/db";
+import { TEXT_CHANNELS } from "@lobbystack/shared";
 
 /**
- * The latest text someone on the team sent a conversation's contact since a
- * time, in any of the contact's conversations: in the text conversation, or
+ * The latest text, or WhatsApp message, someone on the team sent a
+ * conversation's contact since a time, in any of the contact's conversations: in the text conversation, or
  * from a call's page in Messages, which texts the customer from the call's
  * own conversation while their reply comes to the text conversation. With
  * otherConversationsOnly, only those sent from another conversation.
@@ -19,7 +20,7 @@ export async function teamTextToContactSince(tx: DatabaseTransaction, input: { b
     .where(and(
       eq(messages.businessId, input.businessId),
       eq(conversations.contactId, conversation.contactId),
-      eq(messages.channel, "sms"),
+      inArray(messages.channel, TEXT_CHANNELS),
       eq(messages.direction, "outbound"),
       isNotNull(messages.sentByUserId),
       gt(messages.createdAt, input.since),

@@ -1,6 +1,6 @@
-import { TEXT_REPLY_CAPS, TEXT_REPLY_MAX_AGE_MS, type TextReplyMode, type TextReplyQuietReason } from "@lobbystack/shared";
+import { TEXT_REPLY_CAPS, TEXT_REPLY_MAX_AGE_MS, type TextChannel, type TextReplyMode, type TextReplyQuietReason } from "@lobbystack/shared";
 
-import { isCanadianLocalNumber } from "./numbers";
+import { isCanadianLocalNumber, isCanadianOrUsLocalNumber } from "./numbers";
 
 // Whether the receptionist answers a text (docs/roadmap/sms-ai-replies-design.md,
 // "In the job"): the reply job reads what it needs once, and this decides
@@ -24,9 +24,11 @@ export type TextReplyAlert =
 export type TextReplyDecision = { answer: true } | { answer: false; reason: TextReplyQuietReason; alert: TextReplyAlert };
 
 export type TextReplyDecisionInput = {
-  /** The deployment's AI_TEXT_REPLIES_ENABLED, as the job reads it now. */
+  /** The channel the customer wrote on: by text unless said. */
+  channel?: TextChannel | undefined;
+  /** The deployment's switch for the channel, AI_TEXT_REPLIES_ENABLED or AI_WHATSAPP_REPLIES_ENABLED, as the job reads it now. */
   enabled: boolean;
-  /** The business's Answer texts setting now. */
+  /** The business's Answer texts setting now, or its Answer WhatsApp one. */
   mode: TextReplyMode;
   /** Whether the receptionist that answers the conversation answers its texts now: someone can switch each one off (receptionists.ts). */
   receptionistAnswers: boolean;
@@ -80,8 +82,10 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (now.getTime() - input.text.createdAt.getTime() > TEXT_REPLY_MAX_AGE_MS) return quiet("stale", "today");
   if (input.automationState !== "ai_active") return quiet("team_has_it", "today");
   // Phase 1 answers from a Canadian local number of the business's own, to a Canadian phone.
-  if (!isCanadianLocalNumber(input.businessNumber)) return quiet("business_number", "today");
-  if (input.texterIsOwnNumber || !isCanadianLocalNumber(input.texterPhone)) return quiet("texter_number", "today");
+  // On WhatsApp, where no carrier's rules apply, from any number it has there, to a Canadian or US one.
+  const whatsapp = input.channel === "whatsapp";
+  if (whatsapp ? !input.businessNumber : !isCanadianLocalNumber(input.businessNumber)) return quiet("business_number", "today");
+  if (input.texterIsOwnNumber || !(whatsapp ? isCanadianOrUsLocalNumber : isCanadianLocalNumber)(input.texterPhone)) return quiet("texter_number", "today");
   // A STOP, or a block, in the seconds since the text: no reply could go out, so the model doesn't run.
   if (!input.reachable) return quiet("unreachable", "today");
   // A text of only a picture or a file: the team's, unless the receptionist

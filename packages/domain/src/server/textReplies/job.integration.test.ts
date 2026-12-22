@@ -637,7 +637,7 @@ describe.skipIf(!client)("a reply the receptionist's model is writing", () => {
 
       // The worker restarted while the model wrote: the next try reads the text as interrupted.
       await asWorker(tx);
-      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toEqual({ interrupted: true, messageId: shop.textId, conversationId: shop.conversationId, receptionistId: expect.any(String) });
+      expect(await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false })).toEqual({ interrupted: true, messageId: shop.textId, conversationId: shop.conversationId, channel: "sms", receptionistId: expect.any(String) });
       expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "failed", reason: "interrupted" })).toBe(true);
       expect(await shop.runs()).toEqual([{ inboundMessageId: shop.textId, outcome: "failed", reason: "interrupted", segments: null, replyMessageId: null }]);
       expect(await shop.marks()).toEqual([{ inboundMessageId: shop.textId, outcome: "failed", modelUsed: true }]);

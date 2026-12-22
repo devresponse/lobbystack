@@ -2,7 +2,7 @@ import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { billingUsageEvents, businesses, contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReadableTextPicture, textMediaList, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
+import { isReadableTextPicture, TEXT_CHANNELS, textChannelOf, textMediaList, type TextChannel, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "../branding";
 import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
@@ -10,7 +10,7 @@ import type { DomainContext } from "../context";
 import { insertMessageInTransaction } from "../conversations";
 import { queueOperatorAlertInTransaction } from "../notifications";
 import { businessSmsNumber } from "../smsSender";
-import { isSmsKeyword, loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
+import { loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
 import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, withEarlierReplies, type TextConversationRow, type TextHistoryMessage } from "./history";
@@ -22,6 +22,11 @@ import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
+import { alertWords } from "../whatsapp/alerts";
+import { lockWhatsAppContactInTransaction } from "../whatsapp/contacts";
+import { isTextKeyword, whatsappStopReply } from "../whatsapp/keywords";
+import { setWhatsAppOptOutInTransaction } from "../whatsapp/optOut";
+import { onlineWhatsAppNumberInTransaction } from "../whatsapp/senders";
 
 // The reply job's reads and writes (docs/roadmap/sms-ai-replies-design.md,
 // "Follow one text through"). The worker's sms.answer job loads the text
@@ -33,7 +38,9 @@ import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
 // runs, the job marks the run writing (startTextReplyWriting, migration
 // 0192), and the outcome replaces the mark: a try that stopped while the model
 // wrote leaves the mark, and the next try records the reply as failed instead
-// of running the model, and its tools, again.
+// of running the model, and its tools, again. A WhatsApp message is answered
+// by the same steps (docs/features/whatsapp.md): its channel picks the
+// setting, the numbers, the keywords and the alerts' words.
 
 /** How many of the conversation's latest texts the job reads: enough for 20 after keywords and automatic replies are left out. */
 const ROWS_READ = 60;
@@ -53,12 +60,16 @@ const WRITING = "writing";
  * as when the worker restarted: the model ran, and its tools may have acted,
  * so the job records the reply as failed and the team takes over.
  */
-export type TextReplyInterrupted = { interrupted: true; messageId: string; conversationId: string; receptionistId: string | null };
+export type TextReplyInterrupted = { interrupted: true; messageId: string; conversationId: string; channel: TextChannel; receptionistId: string | null };
 
 /** What the reply job needs to know about a text, read in one transaction. */
 export type TextReplyWork = {
   messageId: string;
   conversationId: string;
+  /** The channel the customer wrote on, which the reply goes back on. */
+  channel: TextChannel;
+  /** Twilio's SID for the customer's message. */
+  providerMessageId: string | null;
   /** The conversation's receptionist, which answers it (decision 15). */
   receptionistId: string | null;
   texterPhone: string | null;
@@ -99,11 +110,12 @@ export type TextReplyWork = {
 export async function loadTextReplyWork(context: DomainContext, input: { businessId: string; messageId: string; hasMedia: boolean; now?: Date }): Promise<TextReplyWork | TextReplyInterrupted | null> {
   const now = input.now ?? new Date();
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [text] = await tx.select({ id: messages.id, conversationId: messages.conversationId, body: messages.body, media: messages.media, createdAt: messages.createdAt })
+    const [text] = await tx.select({ id: messages.id, conversationId: messages.conversationId, channel: messages.channel, body: messages.body, media: messages.media, providerMessageId: messages.providerMessageId, createdAt: messages.createdAt })
       .from(messages)
-      .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "inbound"), eq(messages.channel, "sms")))
+      .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "inbound"), inArray(messages.channel, TEXT_CHANNELS)))
       .limit(1);
     if (!text) return null;
+    const channel = textChannelOf(text.channel);
     // A text already decided has nothing left to do: a job run again once its run is saved neither holds a segment nor answers.
     const [decided] = await tx.select({ outcome: textReplyRuns.outcome }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, text.id))).limit(1);
     if (decided && decided.outcome !== WRITING) return null;
@@ -113,8 +125,8 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       .where(and(eq(conversations.id, text.conversationId), eq(conversations.businessId, input.businessId)))
       .limit(1);
     if (!conversation) return null;
-    if (decided) return { interrupted: true, messageId: text.id, conversationId: text.conversationId, receptionistId: conversation.receptionistId };
-    const rows = await conversationRows(tx, { businessId: input.businessId, conversationId: text.conversationId });
+    if (decided) return { interrupted: true, messageId: text.id, conversationId: text.conversationId, channel, receptionistId: conversation.receptionistId };
+    const rows = await conversationRows(tx, { businessId: input.businessId, conversationId: text.conversationId, channel });
     const texterPhone = conversation.phone ?? null;
     const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
     const upToText = rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime());
@@ -124,23 +136,26 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     return {
       messageId: text.id,
       conversationId: text.conversationId,
+      channel,
+      providerMessageId: text.providerMessageId,
       receptionistId: conversation.receptionistId,
       texterPhone,
       decision: {
-        mode: await loadTextReplyModeInTransaction(tx, input),
+        channel,
+        mode: await loadTextReplyModeInTransaction(tx, { businessId: input.businessId, channel }),
         receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length, wordsSinceReply: unansweredTexts(reading).some((body) => body.trim() !== "") },
-        newerText: later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body)),
+        newerText: later.some((row) => row.direction === "inbound" && !isTextKeyword(row)),
         automationState: conversation.automationState,
         texterPhone,
         texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
-        businessNumber: await businessSmsNumber(tx, input.businessId),
+        businessNumber: channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await businessSmsNumber(tx, input.businessId),
         reachable: (await loadSmsReachInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId })).ok,
         answered: await answeredCounts(tx, { businessId: input.businessId, conversationId: text.conversationId, now }),
         // Keywords and the team's texts are neither a bot's echo nor the
         // receptionist's replies, and what came before the guard last stopped
         // the replies counts no more: the team has read it since.
-        loop: textLoopSigns((await sinceLoopStop(tx, { businessId: input.businessId, conversationId: text.conversationId, rows })).filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated)),
+        loop: textLoopSigns((await sinceLoopStop(tx, { businessId: input.businessId, conversationId: text.conversationId, rows })).filter((row) => row.direction === "inbound" ? !isTextKeyword(row) : row.aiGenerated)),
       },
       history: textReplyHistory(reading, now),
       firstReply: isFirstTextReply(rows, now),
@@ -179,7 +194,7 @@ async function earlierRepliesInTransaction(tx: DatabaseTransaction, input: { bus
 async function olderReplyInFlightInTransaction(tx: DatabaseTransaction, input: { businessId: string; textId: string; upToText: ReadonlyArray<TextConversationRow>; now: Date }): Promise<boolean> {
   const since = new Date(input.now.getTime() - REPLY_IN_FLIGHT_MS);
   // However old the text, as a busy worker may only now be answering it.
-  const older = input.upToText.filter((row) => row.direction === "inbound" && row.id !== input.textId && !isSmsKeyword(row.body));
+  const older = input.upToText.filter((row) => row.direction === "inbound" && row.id !== input.textId && !isTextKeyword(row));
   if (older.length === 0) return false;
   const held = await tx.select({ sourceKey: billingUsageEvents.sourceKey }).from(billingUsageEvents)
     .where(and(eq(billingUsageEvents.businessId, input.businessId), inArray(billingUsageEvents.sourceKey, older.map((row) => textReplyUsageKey(row.id))), gt(billingUsageEvents.quantity, 0), gt(billingUsageEvents.createdAt, since)));
@@ -191,10 +206,10 @@ async function olderReplyInFlightInTransaction(tx: DatabaseTransaction, input: {
 }
 
 /** The conversation's latest texts, oldest first. */
-async function conversationRows(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<TextConversationRow[]> {
+async function conversationRows(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel?: TextChannel | undefined }): Promise<TextConversationRow[]> {
   const rows = await tx.select({ id: messages.id, direction: messages.direction, channel: messages.channel, body: messages.body, aiGenerated: messages.aiGenerated, sentByUserId: messages.sentByUserId, media: messages.media, providerMessageId: messages.providerMessageId, createdAt: messages.createdAt })
     .from(messages)
-    .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.channel, "sms")))
+    .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.channel, input.channel ?? "sms")))
     .orderBy(desc(messages.createdAt), desc(messages.id))
     .limit(ROWS_READ);
   return rows.reverse().map((row) => ({ ...row, direction: row.direction === "inbound" ? "inbound" : "outbound" }));
@@ -234,7 +249,8 @@ async function answeredCounts(tx: DatabaseTransaction, input: { businessId: stri
   return { conversationHour: counts?.conversationHour ?? 0, conversationDay: counts?.conversationDay ?? 0, businessDay: counts?.businessDay ?? 0, deploymentDay: Number(deployment.rows[0]?.answered ?? 0) };
 }
 
-type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
+/** What names a text's run, with the channel it came on: by text unless said. */
+type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null; channel?: TextChannel | undefined };
 
 /**
  * Why a reply failed: the model's request failed or ran out of time, it wrote
@@ -344,18 +360,19 @@ function allowanceAlertBody(plan: string | undefined): string {
  * for the business that says replies are paused.
  */
 async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date; plan?: string | undefined }): Promise<void> {
+  const say = (words: string) => alertWords(input.channel, words);
   if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
   if (input.alert === "allowance") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: "Text replies paused for the business", body: allowanceAlertBody(input.plan) });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for the business"), body: say(allowanceAlertBody(input.plan)) });
   }
   if (input.alert === "deployment") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: "Text replies paused for now", body: "The receptionist can't answer texts right now, so new texts wait for the team until it can again. Open the inbox to reply." });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for now"), body: say("The receptionist can't answer texts right now, so new texts wait for the team until it can again. Open the inbox to reply.") });
   }
   if (input.alert === "cap") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: "Text replies paused in a conversation", body: CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply." });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused in a conversation"), body: say(CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply.") });
   }
   if (input.alert === "loop") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:loop:${input.conversationId}:${input.now.getTime()}`, subject: "Text replies stopped in a conversation", body: "The texts in one conversation look like another automated system answering, so the receptionist stopped replying and the team has the conversation. Open the inbox to read it, and reply if it's a person." });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:loop:${input.conversationId}:${input.now.getTime()}`, subject: say("Text replies stopped in a conversation"), body: say("The texts in one conversation look like another automated system answering, so the receptionist stopped replying and the team has the conversation. Open the inbox to read it, and reply if it's a person.") });
   }
 }
 
@@ -379,7 +396,7 @@ export async function recordQuietTextReply(context: DomainContext, input: RunKey
       const handed = (input.acted === true || interrupted) && await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false, whileReceptionistHasIt: true });
       const body = interrupted ? INTERRUPTED_BODY : handed ? failedAfterActingBody(describeTextReplyActions(input.tools)) : "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. Open the inbox to reply.";
       await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
-      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist couldn't answer a text", body });
+      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: alertWords(input.channel, "The receptionist couldn't answer a text"), body: alertWords(input.channel, body) });
       return true;
     }
     if (input.alert === "loop") await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false });
@@ -417,7 +434,8 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
   const now = input.now ?? new Date();
   if (!input.body && !input.passToTeam) throw new Error("A text reply needs words to send.");
   // The run's keys alone: a quiet run records no segments.
-  const keys: RunKeys = { businessId: input.businessId, conversationId: input.conversationId, messageId: input.messageId, receptionistId: input.receptionistId };
+  const keys: RunKeys = { businessId: input.businessId, conversationId: input.conversationId, messageId: input.messageId, receptionistId: input.receptionistId, channel: input.channel };
+  const say = (words: string) => alertWords(input.channel, words);
   try {
     return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx): Promise<TextReplySave> => {
       const [conversation] = await tx.select({ automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
@@ -427,7 +445,7 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
         if (!await recordRunInTransaction(tx, { ...keys, outcome: "quiet", reason })) return { saved: false, reason: "duplicate" };
         await queueQuietAlertInTransaction(tx, { ...keys, alert, reason, now });
         if (input.acted && (reason === "team_has_it" || reason === "unreachable")) {
-          await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist acted, but its reply wasn't sent", body: actedNotSentBody(describeTextReplyActions(input.tools), reason) });
+          await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: "The receptionist acted, but its reply wasn't sent", body: say(actedNotSentBody(describeTextReplyActions(input.tools), reason)) });
         }
         return { saved: false, reason };
       };
@@ -435,11 +453,11 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
       const [text] = await tx.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1);
       const later = text ? (await conversationRows(tx, input)).filter((row) => row.createdAt.getTime() > text.createdAt.getTime()) : [];
       const seen = new Set(input.seen ?? []);
-      if (!input.acted && later.some((row) => row.direction === "inbound" && !isSmsKeyword(row.body))) return await quiet("newer_text", "none");
+      if (!input.acted && later.some((row) => row.direction === "inbound" && !isTextKeyword(row))) return await quiet("newer_text", "none");
       if (!input.acted && later.some((row) => row.direction === "outbound" && (row.aiGenerated || row.sentByUserId !== null) && !seen.has(row.id))) return await quiet("replied_since", "none");
       if (!input.acted && text && await teamTextToContactSince(tx, { businessId: input.businessId, conversationId: input.conversationId, since: text.createdAt, otherConversationsOnly: true })) return await quiet("replied_since", "none");
       if (!(await loadSmsReachInTransaction(tx, input)).ok) return await quiet("unreachable", "today");
-      const replyMessageId = input.body ? await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: input.body, direction: "outbound", channel: "sms", aiGenerated: true }) : null;
+      const replyMessageId = input.body ? await insertMessageInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, body: input.body, direction: "outbound", channel: input.channel ?? "sms", aiGenerated: true }) : null;
       if (input.body && !replyMessageId) throw new Error("The text reply could not be saved.");
       if (replyMessageId && input.textPreference) await saveTextPreferenceInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, answer: input.textPreference });
       // Another try of the job recorded the text since the check above: the reply saved here rolls back.
@@ -454,10 +472,10 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
           eventKind: "pausedSms",
           eventKey: `pausedSms:person:${input.conversationId}:${now.getTime()}`,
           subject: "A customer is asking for a person",
-          body: [`Someone texting the business asked to talk with a person. ${told} Reply from Messages: the receptionist won't answer this conversation until someone does.`, reason ? `What they need: ${reason}` : ""].filter(Boolean).join("\n\n"),
+          body: [say(`Someone texting the business asked to talk with a person. ${told} Reply from Messages: the receptionist won't answer this conversation until someone does.`), reason ? `What they need: ${reason}` : ""].filter(Boolean).join("\n\n"),
         });
       } else {
-        await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:ai:${input.conversationId}:${await alertDay(tx, input.businessId, now)}`, subject: "New text conversation", body: "Your receptionist is answering a customer's texts. Open the inbox to read the conversation or take it over." });
+        await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:ai:${input.conversationId}:${await alertDay(tx, input.businessId, now)}`, subject: say("New text conversation"), body: say("Your receptionist is answering a customer's texts. Open the inbox to read the conversation or take it over.") });
       }
       return { saved: true, replyMessageId };
     });
@@ -485,13 +503,20 @@ export function assistantOptOutReply(appName: string, language: "en" | "fr"): st
  * them: they are opted out of the business's texts as a STOP would, with a
  * consent event, and get one confirmation, which only a compliance reply may
  * still send. One who was already opted out gets none. Nothing else is said
- * and nobody is alerted, as for a STOP. False when another run of the job
+ * and nobody is alerted, as for a STOP. On WhatsApp they are opted out of its
+ * messages alone (whatsapp/optOut.ts). False when another run of the job
  * already recorded the text.
  */
 export async function recordAssistantOptOut(context: DomainContext, input: RunKeys & { language: "en" | "fr" }): Promise<boolean> {
   const appName = await deploymentAppName(context.db);
+  const source = "assistant:opt_out_request";
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const onWhatsApp = input.channel === "whatsapp" ? await lockWhatsAppContactInTransaction(tx, input) : undefined;
     if (!await recordRunInTransaction(tx, { ...input, outcome: "quiet", reason: "opted_out" })) return false;
+    if (input.channel === "whatsapp") {
+      if (onWhatsApp) await setWhatsAppOptOutInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, contact: onWhatsApp, optedOut: true, source, confirmation: whatsappStopReply(input.language) });
+      return true;
+    }
     const [contact] = await tx.select({ id: contacts.id, phone: contacts.phone, consent: contacts.smsConsentStatus, blockedAt: contacts.operatorBlockedAt })
       .from(conversations)
       .innerJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
@@ -499,7 +524,6 @@ export async function recordAssistantOptOut(context: DomainContext, input: RunKe
       .limit(1).for("update");
     if (!contact?.phone || contact.consent === "opted_out") return true;
     const now = new Date();
-    const source = "assistant:opt_out_request";
     await tx.update(contacts).set({ smsConsentStatus: "opted_out", smsConsentSource: source, smsConsentUpdatedAt: now, updatedAt: now }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId)));
     await tx.insert(smsConsentEvents).values({ businessId: input.businessId, contactId: contact.id, phone: contact.phone, recipientType: "contact", action: "opted_out", source });
     if (contact.blockedAt) return true;

@@ -14,7 +14,21 @@ const TOLL_FREE_AREA_CODES = new Set(["800", "833", "844", "855", "866", "877", 
  * bot never gets an answer.
  */
 export function isCanadianLocalNumber(value: string | null | undefined): boolean {
-  if (!value || !/^\+1\d{10}$/.test(value)) return false;
-  if (TOLL_FREE_AREA_CODES.has(value.slice(2, 5))) return false;
-  return parsePhoneNumberFromString(value)?.country === "CA";
+  return localCountry(value) === "CA";
+}
+
+/**
+ * Whether the receptionist answers a customer's number on WhatsApp, where no
+ * carrier's rules apply: a Canadian or US local number first
+ * (docs/features/whatsapp.md#who-gets-an-answer).
+ */
+export function isCanadianOrUsLocalNumber(value: string | null | undefined): boolean {
+  return ["CA", "US"].includes(localCountry(value) ?? "");
+}
+
+/** The country of a whole +1 number that isn't toll-free. */
+function localCountry(value: string | null | undefined): string | undefined {
+  if (!value || !/^\+1\d{10}$/.test(value)) return undefined;
+  if (TOLL_FREE_AREA_CODES.has(value.slice(2, 5))) return undefined;
+  return parsePhoneNumberFromString(value)?.country;
 }

@@ -1,4 +1,4 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 
 import { contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
 import type { WhatsAppParty } from "@lobbystack/shared";
@@ -12,6 +12,13 @@ import type { WhatsAppParty } from "@lobbystack/shared";
 export type WhatsAppContact = { id: string; blockedAt: Date | null; optedOutAt: Date | null };
 
 const contactColumns = { id: contacts.id, operatorBlockedAt: contacts.operatorBlockedAt, whatsappOptedOutAt: contacts.whatsappOptedOutAt, name: contacts.name, phone: contacts.phone, whatsappUserId: contacts.whatsappUserId, whatsappProfileName: contacts.whatsappProfileName };
+
+/** A WhatsApp conversation's contact, locked until the caller's transaction ends. Take it before the conversation, as a message that comes in does. */
+export async function lockWhatsAppContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<WhatsAppContact | undefined> {
+  const ofConversation = tx.select({ id: conversations.contactId }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)));
+  const [contact] = await tx.select({ id: contacts.id, blockedAt: contacts.operatorBlockedAt, optedOutAt: contacts.whatsappOptedOutAt }).from(contacts).where(and(eq(contacts.businessId, input.businessId), inArray(contacts.id, ofConversation))).for("update");
+  return contact;
+}
 
 const PROFILE_NAME_MAX_CHARACTERS = 120;
 

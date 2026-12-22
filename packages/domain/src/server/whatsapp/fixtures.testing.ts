@@ -1,9 +1,11 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { and, asc, eq, sql } from "drizzle-orm";
-import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, textReplySettings, users, whatsappSenders, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, textReplySettings, users, whatsappSenders, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { parseWhatsAppAddress, whatsappAddress, type TextMedia } from "@lobbystack/shared";
 
+import { appendMessage } from "../conversations";
+import { claimSmsDelivery, loadSmsDeliveryTarget } from "../sms";
 import { receiveInboundWhatsApp } from "./receive";
 
 // What the WhatsApp integration tests share: a client on a dedicated local
@@ -71,9 +73,43 @@ export async function seedWhatsAppShop(tx: DatabaseTransaction, options: { whats
   const db = tx as unknown as Database;
   return {
     db, businessId, owner, number,
+    /** Runs as the owner signed in to the dashboard, as its routes do. */
+    async asOperator<T>(run: (tx: DatabaseTransaction) => Promise<T>) {
+      await asApp(tx);
+      return await withBusinessTransaction(db, { businessId, userId: owner, actorType: "operator" }, run);
+    },
     async receive(message: TestWhatsAppMessage) {
       await asWorker(tx);
       return await receiveInboundWhatsApp({ db }, inboundWhatsApp(businessId, number, message));
+    },
+    /** A customer's open WhatsApp chat that holds one message, sent when said (a minute ago), with a contact known by their number or, when hidden, their ID. */
+    async chat(options: { from?: string; at?: Date; body?: string } = {}) {
+      await asOwner(tx);
+      const from = options.from ?? vancouverNumber();
+      const contactId = randomUUID();
+      const conversationId = randomUUID();
+      await tx.insert(contacts).values({ id: contactId, businessId, ...(from.startsWith("+") ? { phone: from } : { whatsappUserId: from }) });
+      await tx.insert(conversations).values({ id: conversationId, businessId, contactId, channel: "whatsapp" });
+      const messageId = await this.insert(conversationId, { body: options.body ?? "Are you open Saturday?", direction: "inbound", at: options.at ?? minutesAgo(1) });
+      return { contactId, conversationId, messageId, from, keys: { businessId, conversationId, messageId, receptionistId: null, channel: "whatsapp" as const } };
+    },
+    /** A message of a conversation, at a time of its own: everything a test's transaction saves is otherwise from the same moment. */
+    async insert(conversationId: string, values: { body: string; direction: "inbound" | "outbound"; at: Date; channel?: "sms" | "whatsapp"; aiGenerated?: boolean; sentByUserId?: string; status?: string; providerStatus?: string; providerMessageId?: string; media?: TextMedia[] }) {
+      await asOwner(tx);
+      const { at, ...row } = values;
+      const [saved] = await tx.insert(messages).values({ businessId, conversationId, channel: "whatsapp", status: values.direction === "inbound" ? "received" : "sent", ...row, createdAt: at }).returning({ id: messages.id });
+      return saved!.id;
+    },
+    /** A team member's reply from Messages, which posts every text channel's as "sms". */
+    async write(conversationId: string, body = "Yes, from 9 to 1.") {
+      await asApp(tx);
+      return await appendMessage({ db }, { businessId, conversationId, body, direction: "outbound", channel: "sms", userId: owner });
+    },
+    /** What the worker sends for a saved message, or why it holds it. */
+    async send(messageId: string) {
+      await asWorker(tx);
+      if (!await claimSmsDelivery({ db }, { businessId, messageId })) throw new Error("The message could not be claimed.");
+      return await loadSmsDeliveryTarget(db, { businessId, messageId });
     },
     async contacts() {
       await asOwner(tx);

@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, messages, receptionistProfiles, searchPattern, transcripts, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextChannel, isUuid, PROSPECT_DEMO_WIDGET_ID, type RuntimeLocale, type TextChannel, type TextMedia } from "@lobbystack/shared";
+import { isTextChannel, isUuid, PROSPECT_DEMO_WIDGET_ID, textChannelOf, type RuntimeLocale, type TextChannel, type TextMedia } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
@@ -253,16 +253,18 @@ async function refuseClosedChat(tx: DatabaseTransaction, input: { businessId: st
  * a website chat must be open, and a text must be one the worker would send
  * (see loadSmsReachInTransaction), so a reply the customer would never get is
  * refused with the reason instead of waiting forever. Locks the conversation,
- * so a website chat can't close while the reply is saved.
+ * so a website chat can't close while the reply is saved. Returns the channel
+ * the reply goes out on: a text in a WhatsApp chat goes on WhatsApp.
  */
-async function requireReachableConversation(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel: MessageInput["channel"] }): Promise<void> {
+async function requireReachableConversation(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel: MessageInput["channel"] }): Promise<MessageInput["channel"]> {
   const [conversation] = await tx.select({ channel: conversations.channel, status: conversations.status }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
   if (!conversation) throw Object.assign(new Error("Conversation not found."), { status: 404, code: "not_found" });
   if (conversation.channel === "web_chat" && conversation.status !== "open") await refuseClosedChat(tx, input);
-  if (input.channel === "sms") {
-    const reach = await loadSmsReachInTransaction(tx, input);
-    if (!reach.ok) throw smsHoldError(reach.reason);
-  }
+  if (!isTextChannel(input.channel)) return input.channel;
+  const channel = textChannelOf(conversation.channel);
+  const reach = await loadSmsReachInTransaction(tx, input);
+  if (!reach.ok) throw smsHoldError(reach.reason, channel);
+  return channel;
 }
 
 export async function appendMessage(
@@ -270,12 +272,13 @@ export async function appendMessage(
   input: MessageInput & { operatorAlert?: { eventKind: OperatorAlertEventKey; subject: string; body: string } },
 ): Promise<string> {
   const fromTeam = input.userId !== undefined && input.direction === "outbound";
+  let channel = input.channel;
   const { messageId, takeOver } = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId, minimumRole: "scheduler" });
     }
-    if (fromTeam) await requireReachableConversation(tx, input);
-    const id = await insertMessageInTransaction(tx, input);
+    if (fromTeam) channel = await requireReachableConversation(tx, input);
+    const id = await insertMessageInTransaction(tx, { ...input, channel });
     if (!id) {
       if (input.providerMessageId) {
         const existing = (await tx.select({ id: messages.id }).from(messages).where(and(eq(messages.businessId, input.businessId), eq(messages.providerMessageId, input.providerMessageId))).limit(1))[0];
@@ -289,12 +292,12 @@ export async function appendMessage(
     // alongside them. In any text conversation, they answer a customer
     // waiting for a person, replies off too, so the conversation can come
     // back to the receptionist once they're quiet (teamHandBack.ts).
-    const takesOver = fromTeam && (input.channel === "web_chat" || input.channel === "sms");
-    const pauseAi = input.channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
+    const takesOver = fromTeam && (channel === "web_chat" || isTextChannel(channel));
+    const pauseAi = channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
     const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId!, pauseAi }) : null;
     return { messageId: id, takeOver };
   });
-  if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel: input.channel, ...takeOver });
+  if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel, ...takeOver });
   return messageId;
 }
 

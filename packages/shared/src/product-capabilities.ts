@@ -4,6 +4,7 @@ import {
   type CloudBillingPlanSlug,
 } from "./billing";
 import { envFlag } from "./env";
+import type { TextChannel } from "./textChannels";
 
 export { FREE_CONTENT_RETENTION_MAX_DAYS, MIN_BILLABLE_VOICE_DURATION_SECONDS, contentRetentionDaysForPlan } from "./billing";
 
@@ -133,4 +134,12 @@ export function isWhatsAppRepliesEnabled(
   source: Record<string, string | undefined> = {},
 ): boolean {
   return envFlag(source, "AI_WHATSAPP_REPLIES_ENABLED");
+}
+
+/** Whether this deployment lets businesses turn on the receptionist's replies on a channel: isTextRepliesEnabled for texts, isWhatsAppRepliesEnabled for WhatsApp. */
+export function isChannelRepliesEnabled(
+  channel: TextChannel,
+  source: Record<string, string | undefined> = {},
+): boolean {
+  return channel === "whatsapp" ? isWhatsAppRepliesEnabled(source) : isTextRepliesEnabled(source);
 }

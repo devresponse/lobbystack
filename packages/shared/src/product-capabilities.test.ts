@@ -6,6 +6,7 @@ import {
   getCloudPlanFactSheet,
   isProductCapabilityRestricted,
   isTextRepliesEnabled,
+  isChannelRepliesEnabled,
   isWhatsAppRepliesEnabled,
   isWidgetKeyIssuanceEnabled,
   productCapabilityIds,
@@ -104,5 +105,12 @@ describe("the switch for answering WhatsApp messages", () => {
   it("opens only with an explicit operator opt-in", () => {
     expect(isWhatsAppRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "true" })).toBe(true);
     expect(() => isWhatsAppRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "maybe" })).toThrow(/AI_WHATSAPP_REPLIES_ENABLED/);
+  });
+
+  it("is the one a WhatsApp chat goes by, and the texts' the one a text goes by", () => {
+    const [texts, whatsapp] = [{ AI_TEXT_REPLIES_ENABLED: "true" }, { AI_WHATSAPP_REPLIES_ENABLED: "true" }];
+    expect([isChannelRepliesEnabled("sms", texts), isChannelRepliesEnabled("whatsapp", texts)]).toEqual([true, false]);
+    expect([isChannelRepliesEnabled("sms", whatsapp), isChannelRepliesEnabled("whatsapp", whatsapp)]).toEqual([false, true]);
+    expect(isChannelRepliesEnabled("whatsapp")).toBe(false);
   });
 });

@@ -10,3 +10,8 @@ export type TextChannel = (typeof TEXT_CHANNELS)[number];
 export function isTextChannel(channel: string | null | undefined): channel is TextChannel {
   return channel === "sms" || channel === "whatsapp";
 }
+
+/** The channel a conversation's customer is written to on: WhatsApp in a WhatsApp chat, and by text from any other, as from a call's page. */
+export function textChannelOf(channel: string | null | undefined): TextChannel {
+  return channel === "whatsapp" ? "whatsapp" : "sms";
+}

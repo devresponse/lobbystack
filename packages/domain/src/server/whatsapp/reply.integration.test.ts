@@ -1,0 +1,267 @@
+import { randomInt } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { billingAccounts, billingUsageEvents, contacts, conversations, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+
+import { listHandoffConversations } from "../operatorActivity";
+import { recordSmsProviderPricing } from "../sms";
+import { decideTextReply } from "../textReplies/decide";
+import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, type TextReplyWork } from "../textReplies/job";
+import { prepareTextReplyInTransaction } from "../textReplies/prepare";
+import { saveTextReplyReceptionistInTransaction } from "../textReplies/receptionists";
+import { loadTextReplyModeInTransaction, saveTextReplyModeInTransaction } from "../textReplies/settings";
+import { holdTextReplyUsage, textReplyUsageKey } from "../textReplies/usage";
+import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId, type WhatsAppShop } from "./fixtures.testing";
+import { whatsappStopReply } from "./keywords";
+
+// The texts' reply job in a WhatsApp chat (docs/features/whatsapp.md): the
+// same steps, by WhatsApp's own setting, numbers, keywords and opt-out.
+
+const client = whatsappTestClient();
+afterAll(async () => { await client?.pool.end(); });
+afterEach(() => { vi.unstubAllEnvs(); });
+
+const run = (test: (tx: DatabaseTransaction) => Promise<void>) => rollbackTest(client!, test);
+
+async function loadWork(tx: DatabaseTransaction, shop: WhatsAppShop, messageId: string): Promise<TextReplyWork> {
+  await asWorker(tx);
+  const work = await loadTextReplyWork({ db: shop.db }, { businessId: shop.businessId, messageId, hasMedia: false });
+  if (!work || "interrupted" in work) throw new Error("The message has no work to do.");
+  return work;
+}
+/** What the job decides for a message, with the deployment's switch on and a model to answer. */
+const decide = (work: TextReplyWork) => decideTextReply({ ...work.decision, enabled: true, deploymentDayCap: 2_000, modelConfigured: true, picturesEnabled: false }, new Date());
+
+describe.skipIf(!client)("reading a WhatsApp message to answer", () => {
+  it("goes by Answer WhatsApp and the WhatsApp number, with Answer texts off, and reads the chat alone", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "How much is a cleaning?" });
+      await shop.insert(chat.conversationId, { body: "Hello!", direction: "inbound", at: minutesAgo(9) });
+      await shop.insert(chat.conversationId, { body: "Hi! How can I help?", direction: "outbound", at: minutesAgo(8), aiGenerated: true });
+      const work = await loadWork(tx, shop, chat.messageId);
+      expect(work).toMatchObject({ channel: "whatsapp", conversationId: chat.conversationId, texterPhone: chat.from, firstReply: false, inFlight: false });
+      expect(work.decision).toMatchObject({ channel: "whatsapp", mode: "always", receptionistAnswers: true, businessNumber: shop.number, reachable: true, newerText: false });
+      expect(work.history).toEqual([
+        { role: "user", content: "Hello!" },
+        { role: "assistant", content: "Hi! How can I help?" },
+        { role: "user", content: "How much is a cleaning?" },
+      ]);
+      expect(decide(work)).toEqual({ answer: true });
+      // Answer texts alone answers no WhatsApp message.
+      await asOwner(tx);
+      await tx.update(textReplySettings).set({ mode: "always", whatsappMode: "off" }).where(eq(textReplySettings.businessId, shop.businessId));
+      expect(decide(await loadWork(tx, shop, chat.messageId))).toEqual({ answer: false, reason: "mode_off", alert: "today" });
+    });
+  });
+
+  it("answers a customer in the US, and leaves to the team one abroad, a toll-free number, one who hides their number and the business's own", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const decided = async (from: string) => decide(await loadWork(tx, shop, (await shop.chat({ from })).messageId));
+      expect(await decided(`+1212${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`)).toEqual({ answer: true });
+      for (const from of ["+447911123456", "+18445550123", whatsappUserId(), shop.number]) {
+        expect(await decided(from), from).toEqual({ answer: false, reason: "texter_number", alert: "today" });
+      }
+    });
+  });
+
+  it("answers nobody without a WhatsApp number that's online, though the business can text", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { sender: "offline" });
+      expect(decide(await loadWork(tx, shop, (await shop.chat()).messageId))).toEqual({ answer: false, reason: "business_number", alert: "today" });
+    });
+  });
+
+  it("answers the words that are only a text's keywords, and reads a STOP as no message", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "Hi there", at: minutesAgo(3) });
+      await shop.insert(chat.conversationId, { body: "STOP", direction: "inbound", at: minutesAgo(2) });
+      expect((await loadWork(tx, shop, chat.messageId)).decision.newerText).toBe(false);
+      const cancel = await shop.insert(chat.conversationId, { body: "Cancel", direction: "inbound", at: minutesAgo(1) });
+      expect((await loadWork(tx, shop, chat.messageId)).decision.newerText).toBe(true);
+      expect((await loadWork(tx, shop, cancel)).history).toEqual([{ role: "user", content: "Hi there" }, { role: "user", content: "Cancel" }]);
+    });
+  });
+});
+
+describe.skipIf(!client)("saving a reply on WhatsApp", () => {
+  it("sends it on WhatsApp, takes one unit of the replies' allowance and keeps it there whatever Twilio counts", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat();
+      await tx.insert(billingAccounts).values({ businessId: shop.businessId, billingKey: `business:${shop.businessId}`, plan: "starter", billingInterval: "monthly", subscriptionState: "active" });
+      const held = async () => {
+        await asOwner(tx);
+        return (await tx.select({ quantity: billingUsageEvents.quantity }).from(billingUsageEvents).where(eq(billingUsageEvents.sourceKey, textReplyUsageKey(chat.messageId))))[0]?.quantity;
+      };
+      await asWorker(tx);
+      expect(await holdTextReplyUsage({ db: shop.db }, { businessId: shop.businessId, messageId: chat.messageId })).toMatchObject({ allowed: true });
+      expect(await startTextReplyWriting({ db: shop.db }, chat.keys)).toBe(true);
+      const saved = await saveTextReply({ db: shop.db }, { ...chat.keys, body: "A cleaning is $120.", segments: 1 });
+      expect(saved).toEqual({ saved: true, replyMessageId: expect.any(String) });
+      const replyMessageId = (saved as { replyMessageId: string }).replyMessageId;
+      expect((await shop.thread()).at(-1)).toMatchObject({ id: replyMessageId, channel: "whatsapp", aiGenerated: true, status: "queued" });
+      expect((await shop.outbox("sms.send")).map((job) => job.payload)).toEqual([{ messageId: replyMessageId }]);
+      expect(await shop.alerts()).toEqual(["New WhatsApp conversation"]);
+      expect(await held()).toBe(1);
+
+      expect(await shop.send(replyMessageId)).toMatchObject({ ok: true, to: `whatsapp:${chat.from}`, from: `whatsapp:${shop.number}` });
+      await asOwner(tx);
+      await tx.execute(`update public.messages set provider_message_id = 'SMpriced' where id = '${replyMessageId}'`);
+      await asWorker(tx);
+      expect(await recordSmsProviderPricing({ db: shop.db }, { businessId: shop.businessId, providerMessageId: "SMpriced", providerPrice: -0.005, providerPriceUnit: "USD", providerCostUsd: 0.005, providerNumSegments: 1 })).toBe(true);
+      expect(await held()).toBe(1);
+    });
+  });
+
+  it("goes quiet when the customer wrote again, or opted out of WhatsApp, meanwhile", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const again = await shop.chat({ at: minutesAgo(2) });
+      await shop.insert(again.conversationId, { body: "Cancel", direction: "inbound", at: minutesAgo(1) });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...again.keys, body: "Yes, we are.", segments: 1 })).toEqual({ saved: false, reason: "newer_text" });
+      const left = await shop.chat({ at: minutesAgo(2) });
+      await tx.update(contacts).set({ whatsappOptedOutAt: minutesAgo(1) }).where(eq(contacts.id, left.contactId));
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...left.keys, body: "Yes, we are.", segments: 1 })).toEqual({ saved: false, reason: "unreachable" });
+    });
+  });
+
+  it("hands the chat to the team when the customer asks for a person, and says it was on WhatsApp", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "Can I talk to someone?" });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...chat.keys, body: "Someone from the team will write back here.", segments: 1, passToTeam: { reason: "A crown" } })).toMatchObject({ saved: true });
+      expect((await shop.conversations())[0]).toMatchObject({ state: "human_handoff", teamRequestedAt: expect.any(Date) });
+      const [alert] = await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
+      expect(alert).toMatchObject({ subject: "A customer is asking for a person", body: expect.stringContaining("Someone writing to the business on WhatsApp") });
+      expect(alert?.body).toContain("What they need: A crown");
+      expect(alert?.body).not.toMatch(/\btext/i);
+    });
+  });
+
+  it("counts a business's replies on both channels toward its cap", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const [first, second] = [await shop.chat(), await shop.chat()];
+      const [texts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: first.contactId, channel: "sms" }).returning({ id: conversations.id });
+      const text = await shop.insert(texts!.id, { body: "Are you open?", direction: "inbound", at: minutesAgo(3), channel: "sms" });
+      await tx.insert(textReplyRuns).values({ businessId: shop.businessId, conversationId: texts!.id, inboundMessageId: text, outcome: "answered", segments: 1 });
+      await asWorker(tx);
+      await saveTextReply({ db: shop.db }, { ...first.keys, body: "Yes, we are.", segments: 1 });
+      expect((await loadWork(tx, shop, second.messageId)).decision.answered).toMatchObject({ conversationDay: 0, businessDay: 2 });
+    });
+  });
+
+  it("tells the team about a reply that failed in WhatsApp's words", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat();
+      await asWorker(tx);
+      expect(await recordQuietTextReply({ db: shop.db }, { ...chat.keys, outcome: "failed", reason: "generation_timeout", acted: true, tools: ["bookAppointment"] })).toBe(true);
+      const rows = await tx.select({ kind: operatorNotificationDeliveries.eventKind, subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
+      expect(rows.find((row) => row.kind === "aiReplyFailed")).toMatchObject({ subject: "The receptionist couldn't answer a WhatsApp message", body: expect.stringContaining("a customer's WhatsApp message, after it had already booked an appointment") });
+    });
+  });
+});
+
+describe.skipIf(!client)("opting out of WhatsApp in the customer's own words", () => {
+  it("stops WhatsApp messages with one confirmation, and leaves the consent to texts as it was", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "Please stop messaging me" });
+      await tx.update(contacts).set({ smsConsentStatus: "subscribed" }).where(eq(contacts.id, chat.contactId));
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: shop.db }, { ...chat.keys, language: "fr" })).toBe(true);
+      expect(await shop.contacts()).toEqual([expect.objectContaining({ optedOutAt: expect.any(Date), smsConsent: "subscribed" })]);
+      expect(await tx.select().from(smsConsentEvents).where(eq(smsConsentEvents.businessId, shop.businessId))).toEqual([]);
+      const confirmation = (await shop.thread()).at(-1)!;
+      expect(confirmation).toMatchObject({ channel: "whatsapp", direction: "outbound", body: whatsappStopReply("fr"), providerStatus: "compliance_reply", aiGenerated: false });
+      expect(await shop.send(confirmation.id)).toMatchObject({ ok: true });
+      expect(await shop.audit()).toEqual([expect.objectContaining({ eventType: "contact.whatsapp_opted_out", payload: { source: "assistant:opt_out_request" } })]);
+      expect(await shop.alerts()).toEqual([]);
+      // Another try of the job says nothing more.
+      await asWorker(tx);
+      expect(await recordAssistantOptOut({ db: shop.db }, { ...chat.keys, language: "fr" })).toBe(false);
+      expect((await shop.thread()).filter((row) => row.direction === "outbound")).toHaveLength(1);
+    });
+  });
+});
+
+describe.skipIf(!client)("Answer WhatsApp and the team", () => {
+  it("is saved apart from Answer texts, and leaves the chats the team wrote in today with the team", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { whatsappMode: "off", mode: "always" });
+      const [theirs, free] = [await shop.chat({ at: minutesAgo(60) }), await shop.chat({ at: minutesAgo(60) })];
+      await shop.insert(theirs.conversationId, { body: "We'll call you.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner });
+      const [texts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: free.contactId, channel: "sms" }).returning({ id: conversations.id });
+      await shop.insert(texts!.id, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner, channel: "sms" });
+
+      const save = async (mode: "off" | "always") => await shop.asOperator(async (app) => await saveTextReplyModeInTransaction(app, { businessId: shop.businessId, mode, channel: "whatsapp", audit: { actorUserId: shop.owner } }));
+      const mode = async (channel: "sms" | "whatsapp") => await shop.asOperator(async (app) => await loadTextReplyModeInTransaction(app, { businessId: shop.businessId, channel }));
+      expect(await save("always")).toEqual({ mode: "always", keptWithTeam: 1 });
+      expect(await mode("whatsapp")).toBe("always");
+      const states = Object.fromEntries((await shop.conversations()).map((row) => [row.id, row.state]));
+      expect(states).toEqual({ [theirs.conversationId]: "human_handoff", [free.conversationId]: "ai_active", [texts!.id]: "ai_active" });
+      expect(await shop.audit()).toEqual([expect.objectContaining({ eventType: "text_reply_settings.updated", payload: { channel: "whatsapp", mode: "always", previous: "off", keptWithTeam: 1 } })]);
+
+      // Turning it off leaves Answer texts on.
+      await save("off");
+      expect([await mode("whatsapp"), await mode("sms")]).toEqual(["off", "always"]);
+    });
+  });
+
+  it("follows each receptionist's own switch, whose return keeps the team's chats too", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ at: minutesAgo(60) });
+      await shop.insert(chat.conversationId, { body: "We'll call you.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner });
+      const [receptionist] = await tx.select({ id: receptionistProfiles.id }).from(receptionistProfiles).where(eq(receptionistProfiles.businessId, shop.businessId));
+      const answers = async (value: boolean) => await shop.asOperator(async (app) => await saveTextReplyReceptionistInTransaction(app, { businessId: shop.businessId, receptionistId: receptionist!.id, answers: value, audit: { actorUserId: shop.owner } }));
+      await answers(false);
+      expect(decide(await loadWork(tx, shop, chat.messageId))).toMatchObject({ answer: false, reason: "receptionist_off" });
+      expect(await answers(true)).toEqual({ ok: true, answers: true, keptWithTeam: 1 });
+      expect((await shop.conversations())[0]?.state).toBe("human_handoff");
+    });
+  });
+
+  it("leaves a customer the team is texting, or writing to on WhatsApp, to the team on the other channel", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { mode: "always" });
+      const chat = await shop.chat();
+      const [texts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: chat.contactId, channel: "sms" }).returning({ id: conversations.id });
+      const prepare = async (conversationId: string, channel: "sms" | "whatsapp") => {
+        const messageId = await shop.insert(conversationId, { body: "Hi", direction: "inbound", at: new Date(), channel });
+        await asWorker(tx);
+        return await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (worker) => await prepareTextReplyInTransaction(worker, { businessId: shop.businessId, conversationId, messageId, to: shop.number, hasMedia: false, channel }));
+      };
+      expect(await prepare(chat.conversationId, "whatsapp")).toBe(true);
+      await shop.insert(texts!.id, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner, channel: "sms" });
+      expect(await prepare(chat.conversationId, "whatsapp")).toBe(false);
+
+      const other = await shop.chat({ from: vancouverNumber() });
+      const [otherTexts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: other.contactId, channel: "sms" }).returning({ id: conversations.id });
+      await shop.insert(other.conversationId, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner });
+      expect(await prepare(otherTexts!.id, "sms")).toBe(false);
+    });
+  });
+
+  it("lists the chats the team has on Home only while the receptionist answers WhatsApp, or the customer waits", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const [taken, waiting] = [await shop.chat(), await shop.chat()];
+      await tx.update(conversations).set({ automationState: "human_handoff" }).where(eq(conversations.businessId, shop.businessId));
+      await tx.update(conversations).set({ teamRequestedAt: new Date() }).where(eq(conversations.id, waiting.conversationId));
+      const listed = async () => (await shop.asOperator(async (app) => await listHandoffConversations(app, shop.businessId))).map((row) => row.id).sort();
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      expect(await listed()).toEqual([waiting.conversationId]);
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      expect(await listed()).toEqual([taken.conversationId, waiting.conversationId].sort());
+    });
+  });
+});

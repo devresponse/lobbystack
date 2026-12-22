@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { contacts, conversationSessions, conversations, enqueueOutbox, messages, providerEvents, smsConsentEvents, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
-import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, type SmsFailure, type SmsHoldReason, type TextMedia } from "@lobbystack/shared";
+import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, TEXT_CHANNELS, type SmsFailure, type SmsHoldReason, type TextChannel, type TextMedia } from "@lobbystack/shared";
 
 import { deploymentAppName } from "./branding";
 import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
@@ -16,6 +16,7 @@ import { textReplyFilteredInTransaction } from "./textReplies/filtered";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
 import { settleTextReplyMessageInTransaction } from "./textReplies/usage";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
+import { whatsappReachInTransaction } from "./whatsapp/reach";
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 
 // The FCC's seven opt-out words (STOP, QUIT, END, REVOKE, OPT OUT, CANCEL,
@@ -315,7 +316,7 @@ export async function claimSmsDelivery(context: DomainContext, input: { business
         eq(messages.id, input.messageId),
         eq(messages.businessId, input.businessId),
         eq(messages.direction, "outbound"),
-        eq(messages.channel, "sms"),
+        inArray(messages.channel, TEXT_CHANNELS),
         or(eq(messages.status, "queued"), and(eq(messages.status, "sending"), lt(messages.updatedAt, staleBefore))),
       ))
       .returning({ id: messages.id });
@@ -326,7 +327,7 @@ export async function claimSmsDelivery(context: DomainContext, input: { business
 /** When a send holds this message, the time its lease ends and another run may claim it. */
 export async function smsDeliveryLeaseEndsAt(context: DomainContext, input: { businessId: string; messageId: string }): Promise<Date | null> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const row = (await tx.select({ updatedAt: messages.updatedAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "outbound"), eq(messages.channel, "sms"), eq(messages.status, "sending"))).limit(1))[0];
+    const row = (await tx.select({ updatedAt: messages.updatedAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "outbound"), inArray(messages.channel, TEXT_CHANNELS), eq(messages.status, "sending"))).limit(1))[0];
     return row ? new Date(row.updatedAt.getTime() + smsDeliveryLeaseMs) : null;
   });
 }
@@ -340,14 +341,16 @@ export type SmsReach = { ok: true; to: string; from: string } | { ok: false; rea
  * worker is about to send it. A text the business starts needs the contact's
  * yes. HELP and START answers don't, and neither does a reply in a
  * conversation the contact texted: declining was about appointment texts, so
- * only an opt-out stops it. A blocked contact gets nothing.
+ * only an opt-out stops it. A blocked contact gets nothing. A WhatsApp chat
+ * has rules of its own (whatsapp/reach.ts).
  */
 export async function loadSmsReachInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; complianceReply?: boolean }): Promise<SmsReach> {
-  const [contact] = await tx.select({ phone: contacts.phone, blockedAt: contacts.operatorBlockedAt, consent: contacts.smsConsentStatus })
+  const [contact] = await tx.select({ channel: conversations.channel, phone: contacts.phone, blockedAt: contacts.operatorBlockedAt, consent: contacts.smsConsentStatus })
     .from(conversations)
     .innerJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
     .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)))
     .limit(1);
+  if (contact?.channel === "whatsapp") return await whatsappReachInTransaction(tx, input);
   if (!contact?.phone) return { ok: false, reason: "no_phone" };
   if (contact.blockedAt) return { ok: false, reason: "blocked" };
   if (!input.complianceReply && contact.consent !== "subscribed") {
@@ -370,9 +373,17 @@ const smsHoldMessages: Record<SmsHoldReason, string> = {
   window_closed: "This contact last wrote more than 24 hours ago, so WhatsApp doesn't let you write to them until they write again.",
 };
 
-/** The refusal of a team member's text that can't reach the contact, with the reason in its code: "sms_opted_out". */
-export function smsHoldError(reason: SmsHoldReason): Error & { status: number; code: string } {
-  return Object.assign(new Error(smsHoldMessages[reason]), { status: 409, code: `sms_${reason}` });
+/** Where WhatsApp's own rule, or its own number, holds a message a text's words would misname. */
+const whatsappHoldMessages: Partial<Record<SmsHoldReason, string>> = {
+  no_phone: "This chat has no contact to write to on WhatsApp.",
+  blocked: "This contact is blocked, so they don't get messages.",
+  opted_out: "This contact asked for no more WhatsApp messages, so you can't write to them there until they write again.",
+  no_sender: "This business's WhatsApp number isn't connected, so it can't send messages there.",
+};
+
+/** The refusal of a team member's text, or WhatsApp message, that can't reach the contact, with the reason in its code: "sms_opted_out". */
+export function smsHoldError(reason: SmsHoldReason, channel: TextChannel = "sms"): Error & { status: number; code: string } {
+  return Object.assign(new Error((channel === "whatsapp" ? whatsappHoldMessages[reason] : undefined) ?? smsHoldMessages[reason]), { status: 409, code: `sms_${reason}` });
 }
 
 /** What the worker does with a claimed text: send it, fail it with the reason it's held, or nothing (null) when it's gone. */
@@ -385,7 +396,7 @@ export type SmsDeliveryTarget = { ok: true; to: string; from: string; body: stri
  */
 export async function loadSmsDeliveryTarget(db: Database, input: { businessId: string; messageId: string }): Promise<SmsDeliveryTarget | null> {
   return await withBusinessTransaction(db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [message] = await tx.select({ conversationId: messages.conversationId, body: messages.body, providerStatus: messages.providerStatus }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "outbound"), eq(messages.channel, "sms"), inArray(messages.status, ["queued", "sending"]))).limit(1);
+    const [message] = await tx.select({ conversationId: messages.conversationId, body: messages.body, providerStatus: messages.providerStatus }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.direction, "outbound"), inArray(messages.channel, TEXT_CHANNELS), inArray(messages.status, ["queued", "sending"]))).limit(1);
     if (!message) return null;
     const reach = await loadSmsReachInTransaction(tx, { businessId: input.businessId, conversationId: message.conversationId, complianceReply: message.providerStatus === "compliance_reply" });
     return reach.ok ? { ...reach, body: message.body } : reach;
@@ -407,9 +418,9 @@ export async function setContactSmsManualBlock(
   });
 }
 
-/** Whether a text to a customer went out with this change: Twilio took it, sent or delivered it, for the first time. */
+/** Whether a text to a customer went out with this change: Twilio took it, sent or delivered it, or they read it on WhatsApp, for the first time. */
 function textWentOut(from: string, to: string): boolean {
-  return (from === "queued" || from === "sending") && (to === "sent" || to === "delivered" || to === "undelivered");
+  return (from === "queued" || from === "sending") && (to === "sent" || to === "delivered" || to === "read" || to === "undelivered");
 }
 
 /** Records that Twilio took a text, which sends text.sent to the webhooks that want it. */
@@ -435,8 +446,8 @@ export async function releaseSmsDelivery(context: DomainContext, input: { busine
   });
 }
 
-async function queueSmsFailedAlertInTransaction(tx: DatabaseTransaction, input: { businessId: string; messageId: string }): Promise<void> {
-  await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "smsFailed", eventKey: `smsFailed:${input.messageId}`, subject: "SMS delivery failed", body: "A message could not be delivered. Open the inbox to review it." });
+async function queueSmsFailedAlertInTransaction(tx: DatabaseTransaction, input: { businessId: string; messageId: string; channel: string }): Promise<void> {
+  await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "smsFailed", eventKey: `smsFailed:${input.messageId}`, subject: `${input.channel === "whatsapp" ? "WhatsApp" : "SMS"} delivery failed`, body: "A message could not be delivered. Open the inbox to review it." });
 }
 
 /**
@@ -451,11 +462,11 @@ export async function markSmsFailed(context: DomainContext, input: { businessId:
     const [failed] = await tx.update(messages)
       .set({ status: "failed", providerStatus: failedSmsProviderStatus(input.failure), revision: sql`${messages.revision} + 1`, updatedAt: new Date() })
       .where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId), eq(messages.status, "sending")))
-      .returning({ id: messages.id, aiGenerated: messages.aiGenerated });
+      .returning({ id: messages.id, aiGenerated: messages.aiGenerated, channel: messages.channel });
     if (!failed) return;
     if (failed.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: failed.id, segments: 0 });
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "message", aggregateId: failed.id, dedupeKey: `message:${failed.id}:delivery:failed`, payload: { type: "message.deliveryUpdated", entityId: failed.id } });
-    await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: failed.id });
+    await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: failed.id, channel: failed.channel });
   });
 }
 
@@ -471,7 +482,7 @@ export async function updateSmsDeliveryStatus(
   input: { businessId: string; providerMessageId: string; providerStatus: string; providerErrorCode?: string; messageId?: string },
 ): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const current = (await tx.select({ id: messages.id, status: messages.status, direction: messages.direction, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
+    const current = (await tx.select({ id: messages.id, status: messages.status, direction: messages.direction, channel: messages.channel, conversationId: messages.conversationId, aiGenerated: messages.aiGenerated })
       .from(messages)
       .where(and(eq(messages.businessId, input.businessId), input.messageId ? eq(messages.id, input.messageId) : eq(messages.providerMessageId, input.providerMessageId)))
       .limit(1)
@@ -514,7 +525,7 @@ export async function updateSmsDeliveryStatus(
     }
     // Twilio's callback can come before the sending job records that it took the text.
     if (current.direction === "outbound" && textWentOut(current.status, nextStatus)) await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.sent", resourceId: current.id });
-    if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id });
+    if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id, channel: current.channel });
     if (current.aiGenerated && smsFailureReason(providerStatus) === "filtered") await textReplyFilteredInTransaction(tx, { businessId: input.businessId, conversationId: current.conversationId, replyMessageId: current.id });
     // Twilio sends no failed text, so a reply of the receptionist's it failed gives back its segments.
     if (nextStatus === "failed" && current.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: current.id, segments: 0 });

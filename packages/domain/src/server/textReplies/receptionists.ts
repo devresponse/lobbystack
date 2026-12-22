@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
-import { auditLogs, receptionistProfiles, textReplyReceptionists, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextRepliesEnabled } from "@lobbystack/shared";
+import { auditLogs, conversations, receptionistProfiles, textReplyReceptionists, type DatabaseTransaction } from "@lobbystack/db";
+import { isChannelRepliesEnabled, TEXT_CHANNELS, textChannelOf } from "@lobbystack/shared";
 
 import { keepTeamTextsInTransaction, loadTextReplyModeInTransaction } from "./settings";
 import { textReplyNumbersAllowInTransaction } from "./texterNumbers";
@@ -54,13 +54,15 @@ export async function answeringReceptionistAnswersInTransaction(tx: DatabaseTran
  * (a Canadian local number of the business's own, to a Canadian local phone).
  * Then a team member's text takes the conversation over, and Messages offers
  * Take over and Resume AI; otherwise the reply job would stay quiet, so
- * neither does.
+ * neither does. A WhatsApp chat goes by WhatsApp's switches and numbers.
  */
 export async function textRepliesOnInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<boolean> {
-  return isTextRepliesEnabled(process.env)
-    && await loadTextReplyModeInTransaction(tx, input) !== "off"
+  const [conversation] = await tx.select({ channel: conversations.channel }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1);
+  const channel = textChannelOf(conversation?.channel);
+  return isChannelRepliesEnabled(channel, process.env)
+    && await loadTextReplyModeInTransaction(tx, { ...input, channel }) !== "off"
     && await answeringReceptionistAnswersInTransaction(tx, input)
-    && await textReplyNumbersAllowInTransaction(tx, input);
+    && await textReplyNumbersAllowInTransaction(tx, { ...input, channel });
 }
 
 export type SaveTextReplyReceptionistResult =
@@ -88,9 +90,10 @@ export async function saveTextReplyReceptionistInTransaction(tx: DatabaseTransac
   const now = new Date();
   await tx.insert(textReplyReceptionists).values({ businessId: input.businessId, receptionistId: input.receptionistId, answers: input.answers, updatedByUserId: actorUserId, updatedAt: now })
     .onConflictDoUpdate({ target: [textReplyReceptionists.businessId, textReplyReceptionists.receptionistId], set: { answers: input.answers, updatedByUserId: actorUserId, updatedAt: now } });
-  const keptWithTeam = input.answers && await loadTextReplyModeInTransaction(tx, input) !== "off"
-    ? await keepTeamTextsInTransaction(tx, { businessId: input.businessId, now, receptionistId: input.receptionistId })
-    : [];
+  const keptWithTeam: string[] = [];
+  for (const channel of input.answers ? TEXT_CHANNELS : []) {
+    if (await loadTextReplyModeInTransaction(tx, { ...input, channel }) !== "off") keptWithTeam.push(...await keepTeamTextsInTransaction(tx, { businessId: input.businessId, now, receptionistId: input.receptionistId, channel }));
+  }
   await tx.insert(auditLogs).values({ businessId: input.businessId, ...(actorUserId ? { actorUserId } : {}), eventType: "text_reply_settings.receptionist_updated", entityType: "receptionist", entityId: input.receptionistId, payload: { answers: input.answers, previous: before, ...(keptWithTeam.length ? { keptWithTeam: keptWithTeam.length } : {}), ...input.audit.payload } });
   return { ok: true, answers: input.answers, keptWithTeam: keptWithTeam.length };
 }

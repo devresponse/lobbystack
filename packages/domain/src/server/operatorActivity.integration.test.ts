@@ -128,7 +128,7 @@ describe.skipIf(!client)("operator contact and channel data under operator RLS",
       const from = new Date(to.getTime() - 86_400_000);
       const result = await getAnalytics({ db }, { userId, businessId, from, to, previousFrom: new Date(from.getTime() - 86_400_000), granularity: "day" });
       // The staff reply in the website chat counts as website chat, not Other.
-      expect(result.channels).toEqual({ phone_call: 2, web_call: 1, sms: 2, web_chat: 4, other: 0 });
+      expect(result.channels).toEqual({ phone_call: 2, web_call: 1, sms: 2, whatsapp: 0, web_chat: 4, other: 0 });
       expect(Object.values(result.channels).reduce((sum, count) => sum + count, 0)).toBe(result.calls.current + result.messages.current);
     });
   });

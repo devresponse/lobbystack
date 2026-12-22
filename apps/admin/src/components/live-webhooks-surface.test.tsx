@@ -18,7 +18,7 @@ afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); client
 const endpoint = { id: "e1", url: "https://hooks.example.com/in", description: null, events: ["appointment.booked"], status: "disabled", disabled_reason: "failing", consecutive_failures: 9, last_success_at: null, last_failure_at: "2026-09-27T12:00:00.000Z", created_at: "2026-09-20T12:00:00.000Z" };
 const delivery = { id: "d1", eventId: "ev1", eventType: "appointment.booked", status: "failed", attemptCount: 9, lastResponseStatus: 503, lastError: "HTTP 503", nextAttemptAt: null, lastAttemptAt: "2026-09-27T12:00:00.000Z", createdAt: "2026-09-26T12:00:00.000Z" };
 
-function setup() {
+function setup({ packages = true } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "b1", name: "Salon", active: true, role: "business_admin" }] });
@@ -30,7 +30,7 @@ function setup() {
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveWebhooksSurface /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveWebhooksSurface packages={packages} /></QueryClientProvider>);
   return fetchMock;
 }
 
@@ -69,6 +69,19 @@ describe("webhooks integration page", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/webhook-endpoints?businessId=b1", expect.objectContaining({ method: "POST" })));
     const [, init] = fetchMock.mock.calls.find(([url, request]) => url === "/api/webhook-endpoints?businessId=b1" && request?.method === "POST")!;
     expect(JSON.parse(String(init!.body))).toEqual({ url: "https://hooks.example.com/surveys", description: "", events: webhookEventTypes.filter((event) => event !== "survey_response.cohort_assigned") });
+  });
+
+  it("offers no package event while packages are off", async () => {
+    const user = userEvent.setup();
+    const fetchMock = setup({ packages: false });
+    await user.click(await screen.findByRole("button", { name: /webhooks.create.action/ }));
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.queryByText("info_package.sent")).toBeNull();
+    await user.type(form.getByLabelText("webhooks.form.urlLabel"), "https://hooks.example.com/all");
+    await user.click(form.getByRole("button", { name: "webhooks.create.submit" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/webhook-endpoints?businessId=b1", expect.objectContaining({ method: "POST" })));
+    const [, init] = fetchMock.mock.calls.find(([url, request]) => url === "/api/webhook-endpoints?businessId=b1" && request?.method === "POST")!;
+    expect(JSON.parse(String(init!.body)).events).toEqual(webhookEventTypes.filter((event) => event !== "info_package.sent"));
   });
 
   it("turns an endpoint back on", async () => {

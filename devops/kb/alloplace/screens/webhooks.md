@@ -34,7 +34,7 @@ The form that opens from **Add endpoint**, or from **Edit** on an endpoint. Its 
 
 - **Endpoint URL** (Required): The address that receives the events, such as `https://example.com/webhooks`. It must start with `https://` and be reachable by anyone on the internet. Local and private network addresses, and addresses with a user name or password in them, are refused.
 - **Description** (Optional): A note to tell your endpoints apart, such as CRM sync. Up to 200 characters.
-- **Events to send** (Required): The events this endpoint receives. Tick at least one. A new endpoint starts with all eleven ticked.
+- **Events to send** (Required): The events this endpoint receives. Tick at least one. A new endpoint starts with all of them ticked.
 
 ## Events to send, on the Webhooks screen
 
@@ -51,7 +51,7 @@ Each event shows its name, as it appears in requests and in the delivery log, wi
 
 ## Events to send, on the Webhooks screen (continued)
 
-- **An info package was emailed to someone**: Sent as `info_package.sent` when an info package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent.
+- **An info package was emailed to someone**: Sent as `info_package.sent` when an info package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent. The event shows only where the app offers packages.
 - **A customer texted you or wrote to you on WhatsApp**: Sent as `text.received` for each text a customer sends, STOP and HELP included, and for each message sent to your business's WhatsApp number, when it has one: `channel` says which it was. The details carry the text with the conversation, contact and receptionist it belongs to.
 - **A text or WhatsApp message went out to a customer**: Sent as `text.sent` once for each text or WhatsApp message to a customer, when it leaves for their phone: the receptionist's replies, your team's, and the fixed answers to words such as STOP. The details say who wrote it. Whether it then reached the phone isn't sent. Appointment confirmations and reminders aren't sent either.
 

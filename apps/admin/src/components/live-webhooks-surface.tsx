@@ -55,11 +55,11 @@ type Delivery = {
 
 const eventKey = (event: string) => event.replace(".", "_");
 
-function EndpointForm({ initial, onSubmit, pending, submitLabel, onCancel }: { initial?: Endpoint; onSubmit: (value: { url: string; description: string; events: WebhookEventType[] }) => void; pending: boolean; submitLabel: string; onCancel: () => void }) {
+function EndpointForm({ initial, offered, onSubmit, pending, submitLabel, onCancel }: { initial?: Endpoint; offered: readonly WebhookEventType[]; onSubmit: (value: { url: string; description: string; events: WebhookEventType[] }) => void; pending: boolean; submitLabel: string; onCancel: () => void }) {
   const { t } = useTranslation("settings");
   const [url, setUrl] = useState(initial?.url ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
-  const [events, setEvents] = useState<WebhookEventType[]>(initial?.events ?? [...webhookEventTypes]);
+  const [events, setEvents] = useState<WebhookEventType[]>(initial?.events ?? [...offered]);
   return (
     <>
       <FieldGroup>
@@ -74,7 +74,7 @@ function EndpointForm({ initial, onSubmit, pending, submitLabel, onCancel }: { i
         </Field>
         <fieldset className="flex flex-col gap-3">
           <legend className="mb-2 text-sm font-medium">{t("webhooks.form.eventsLabel")}</legend>
-          {webhookEventTypes.map((event) => (
+          {offered.map((event) => (
             <div className="flex items-start gap-3 text-sm" key={event}>
               <Checkbox checked={events.includes(event)} id={`webhook-event-${eventKey(event)}`} onCheckedChange={(checked) => setEvents((current) => checked ? [...new Set([...current, event])] : current.filter((value) => value !== event))} />
               <label className="flex flex-col gap-0.5" htmlFor={`webhook-event-${eventKey(event)}`}>
@@ -144,8 +144,10 @@ function DeliveryLog({ businessId, endpointId }: { businessId: string; endpointI
   );
 }
 
-export function LiveWebhooksSurface() {
+/** `packages` is PACKAGES_ENABLED: no package is emailed while it is off, so its event isn't offered. */
+export function LiveWebhooksSurface({ packages = false }: { packages?: boolean }) {
   const { t } = useTranslation("settings");
+  const offered = webhookEventTypes.filter((event) => packages || event !== "info_package.sent");
   const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<{ mode: "create" } | { mode: "edit"; endpoint: Endpoint } | { mode: "secret"; secret: string; title: string } | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "delete" | "rotate"; endpoint: Endpoint } | null>(null);
@@ -242,12 +244,12 @@ export function LiveWebhooksSurface() {
           ) : dialog?.mode === "edit" ? (
             <>
               <DialogHeader><DialogTitle>{t("webhooks.edit.title")}</DialogTitle><DialogDescription>{t("webhooks.edit.description")}</DialogDescription></DialogHeader>
-              <EndpointForm initial={dialog.endpoint} onCancel={() => setDialog(null)} onSubmit={(value) => update.mutate({ id: dialog.endpoint.id, body: value })} pending={update.isPending} submitLabel={t("webhooks.edit.submit")} />
+              <EndpointForm initial={dialog.endpoint} offered={offered} onCancel={() => setDialog(null)} onSubmit={(value) => update.mutate({ id: dialog.endpoint.id, body: value })} pending={update.isPending} submitLabel={t("webhooks.edit.submit")} />
             </>
           ) : dialog?.mode === "create" ? (
             <>
               <DialogHeader><DialogTitle>{t("webhooks.create.title")}</DialogTitle><DialogDescription>{t("webhooks.create.description")}</DialogDescription></DialogHeader>
-              <EndpointForm onCancel={() => setDialog(null)} onSubmit={(value) => create.mutate(value)} pending={create.isPending} submitLabel={t("webhooks.create.submit")} />
+              <EndpointForm offered={offered} onCancel={() => setDialog(null)} onSubmit={(value) => create.mutate(value)} pending={create.isPending} submitLabel={t("webhooks.create.submit")} />
             </>
           ) : null}
         </DialogContent>

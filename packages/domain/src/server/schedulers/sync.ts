@@ -5,6 +5,7 @@ import { isSchedulerProviderName, SchedulerError, type SchedulerBooking } from "
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { cancelAppointmentInTransaction } from "../booking";
+import { deploymentAppName } from "../branding";
 import { updateAppointmentSyncStateInTransaction } from "../calendar";
 import type { DomainContext } from "../context";
 import { recordProductEventBestEffort } from "../productEvents";
@@ -116,8 +117,9 @@ async function cancelInScheduler(context: DomainContext, copy: Copy, target: { b
     if (copy.calendarSyncState !== "synced") await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "synced" }));
     return skipped(appointmentId);
   }
+  const reason = `Cancelled through ${await deploymentAppName(context.db)}.`;
   try {
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: copy.externalBookingId, reason: "Cancelled through LobbyStack." }));
+    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: copy.externalBookingId, reason }));
   } catch (error) {
     if (!(error instanceof SchedulerError) || error.kind !== "rejected") throw error;
     await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", alert: `An appointment was cancelled, and ${schedulerLabel(target.provider)} refused to cancel its booking. Cancel it there.` }));

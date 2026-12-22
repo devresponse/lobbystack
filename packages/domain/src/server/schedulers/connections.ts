@@ -6,6 +6,7 @@ import { assertCertificationRecipient } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../../authz";
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerClientFor, schedulerLabel, withSchedulerToken } from "./access";
@@ -198,15 +199,15 @@ async function eventTypesOf(context: DomainContext, connection: typeof scheduler
   return await withSchedulerToken(context, { businessId: connection.businessId, connectionId: connection.id, provider: connection.provider }, async (client, accessToken) => await client.listEventTypes({ accessToken, account }));
 }
 
-const UNSUPPORTED_TEXT: Record<SchedulerUnsupportedReason, string> = {
+const unsupportedText = (reason: SchedulerUnsupportedReason, appName: string): string => ({
   paid: "it takes a payment",
   seats: "several people share each time",
   recurring: "one booking makes a series",
   confirmation: "the host confirms each booking first",
-  questions: "it asks a required question LobbyStack can't answer",
+  questions: `it asks a required question ${appName} can't answer`,
   location: "the person must say where the meeting happens",
   poll: "it's a meeting poll",
-};
+} satisfies Record<SchedulerUnsupportedReason, string>)[reason];
 
 /**
  * Links services to the account's event types, or with a null event type
@@ -222,6 +223,7 @@ export async function saveSchedulerLinks(context: DomainContext, input: { userId
   });
   if (!connection) throw notFound();
   const eventTypes = input.links.some((link) => link.eventTypeId) ? await eventTypesOf(context, connection) : [];
+  const appName = await deploymentAppName(context.db);
   await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
     if (!await liveConnectionInTransaction(tx, input, true)) throw notFound();
@@ -237,7 +239,7 @@ export async function saveSchedulerLinks(context: DomainContext, input: { userId
       }
       const eventType = eventTypes.find((item) => item.id === link.eventTypeId);
       if (!eventType) throw invalid(`That event type isn't in the ${schedulerLabel(connection.provider)} account any more.`);
-      if (eventType.unsupported) throw invalid(`LobbyStack can't book "${eventType.name}": ${UNSUPPORTED_TEXT[eventType.unsupported]}.`);
+      if (eventType.unsupported) throw invalid(`${appName} can't book "${eventType.name}": ${unsupportedText(eventType.unsupported, appName)}.`);
       const values = { connectionId: connection.id, externalEventTypeId: eventType.id, eventTypeName: eventType.name.slice(0, 255), durationMinutes: eventType.durationMinutes, needsEmail: eventType.needsEmail, bookingUrl: eventType.bookingUrl ?? null, details: eventType.details };
       await tx.insert(schedulerServiceLinks).values({ businessId: input.businessId, serviceId: link.serviceId, createdByUserId: input.userId, ...values })
         .onConflictDoUpdate({ target: [schedulerServiceLinks.businessId, schedulerServiceLinks.serviceId], set: { ...values, updatedAt: new Date() } });

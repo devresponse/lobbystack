@@ -3,6 +3,7 @@ import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 import { appointments, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
 
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { queueOperatorAlertInTransaction } from "../notifications";
 
@@ -169,13 +170,14 @@ async function tokenInRequest(context: DomainContext, target: ConnectionTarget):
  * become requests until an owner connects again; owners hear once.
  */
 export async function markSchedulerConnectionError(context: DomainContext, target: ConnectionTarget, message: string): Promise<void> {
+  const appName = await deploymentAppName(context.db);
   await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => {
     const changed = await tx.update(schedulerConnections).set({ status: "error", lastError: message.slice(0, 500), updatedAt: new Date() })
       .where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId), eq(schedulerConnections.status, "connected")))
       .returning({ id: schedulerConnections.id });
     if (changed.length) {
       const label = schedulerLabel(target.provider);
-      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused LobbyStack's access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
+      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused ${appName}'s access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
     }
   });
 }

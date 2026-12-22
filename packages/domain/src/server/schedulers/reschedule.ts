@@ -6,6 +6,7 @@ import { SchedulerError, type SchedulerBooking } from "@lobbystack/providers/sch
 import { BookingUnavailableError } from "../../availability";
 import { changeAudit, type AppointmentChangeSource } from "../appointmentChangeAudit";
 import { consumeAppointmentChangeVerificationInTransaction } from "../appointmentChanges";
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { asSchedulerWorker, schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
 import { bookingMadeAnyway, checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
@@ -96,9 +97,10 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
   let booking: SchedulerBooking;
   // Whom Calendly was asked to book the new time for, once it was.
   let person: { name: string; email: string } | undefined;
+  const reason = `Moved through ${await deploymentAppName(context.db)}.`;
   try {
     booking = await withSchedulerToken(context, target, async (client, accessToken) => {
-      if (client.reschedule) return await client.reschedule({ accessToken, bookingId: row.bookingId, startsAt: when.startsAt, reason: "Moved through LobbyStack." });
+      if (client.reschedule) return await client.reschedule({ accessToken, bookingId: row.bookingId, startsAt: when.startsAt, reason });
       const current = await client.getBooking({ accessToken, bookingId: row.bookingId, ...(row.inviteeId ? { inviteeId: row.inviteeId } : {}) });
       const email = current?.attendee?.email;
       if (!current || current.status === "cancelled" || !email) throw new SchedulerError("unavailable", `${label} no longer has the booking to move.`);

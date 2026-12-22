@@ -3,11 +3,12 @@ import { randomUUID } from "node:crypto";
 import { and, eq, like, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, deploymentBranding, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
 import { bookAppointment, cancelAppointment, checkAvailability } from "../booking";
+import { forgetCachedDeploymentAppName } from "../branding";
 import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
@@ -30,7 +31,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
-afterEach(() => clearSchedulerOpenTimesCache());
+afterEach(() => { clearSchedulerOpenTimesCache(); forgetCachedDeploymentAppName(); });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -552,6 +553,30 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(ended).toMatchObject({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, encryptedWebhookSecret: null, webhookId: null });
       expect(await tx.select().from(schedulerServiceLinks).where(eq(schedulerServiceLinks.businessId, businessId))).toEqual([]);
       expect(await listSchedulerConnections(app, { userId, businessId })).toEqual([]);
+    });
+  });
+
+  it("names the deployment, not LobbyStack, in what the scheduler's people and the team read", async () => {
+    await rollbackTest(async (tx) => {
+      await tx.insert(deploymentBranding).values({ appName: "Front Desk" }).onConflictDoUpdate({ target: deploymentBranding.id, set: { appName: "Front Desk" } });
+      forgetCachedDeploymentAppName();
+      const asking: SchedulerEventType = { ...consultation, id: "event-asking", name: "Intake", unsupported: "questions" };
+      const { businessId, userId, fake, app, worker, connect, link, book } = await seed(tx, "calcom", [consultation, asking]);
+      const connectionId = await connect();
+      await expect(link(connectionId, asking.id)).rejects.toMatchObject({ status: 400, message: 'Front Desk can\'t book "Intake": it asks a required question Front Desk can\'t answer.' });
+      await link(connectionId);
+      fake.state.open = [at(2, 10), at(2, 14)];
+      const { appointmentId } = await book(at(2, 10));
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: at(2, 14), change: { source: "caller" } });
+      expect(fake.calls("reschedule")).toEqual([expect.objectContaining({ reason: "Moved through Front Desk." })]);
+      await cancelAppointment(app, { userId, businessId, appointmentId });
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: { appointmentId, action: "cancel" } });
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ reason: "Cancelled through Front Desk." })]);
+      const refused = async () => { throw new SchedulerError("reconnect", "Cal.com booking failed with status 401.", 401); };
+      fake.scheduler.book = refused;
+      fake.scheduler.refreshAccessToken = refused;
+      await expect(book(at(2, 10))).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      expect(await alerts(tx, businessId)).toEqual([{ subject: "Cal.com needs to be connected again", body: expect.stringMatching(/^Cal\.com refused Front Desk's access, /) }]);
     });
   });
 

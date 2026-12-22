@@ -30,14 +30,19 @@ async function channelRows() {
 
 describe("analytics channels card", () => {
   it("shows website chat and web calls with the shared channel labels and icons", async () => {
-    renderAnalytics({ phone_call: 1, web_call: 1, sms: 1, web_chat: 0, other: 0 });
+    renderAnalytics({ phone_call: 1, web_call: 1, sms: 1, whatsapp: 0, web_chat: 0, other: 0 });
     expect(await channelRows()).toEqual(["common:channels.phoneCall34%", "common:channels.webCall33%", "common:channels.sms33%", "common:channels.webChat0%"]);
     const card = screen.getByText("home.analytics.channels.title").closest("[data-slot='card']")!;
     expect(card.querySelectorAll("li svg")).toHaveLength(4);
   });
 
+  it("lists WhatsApp only when someone wrote there", async () => {
+    renderAnalytics({ phone_call: 1, web_call: 0, sms: 1, whatsapp: 2, web_chat: 0, other: 0 });
+    expect(await channelRows()).toEqual(["common:channels.phoneCall25%", "common:channels.webCall0%", "common:channels.sms25%", "common:channels.whatsapp50%", "common:channels.webChat0%"]);
+  });
+
   it("lists Other only when it has activity", async () => {
-    renderAnalytics({ phone_call: 0, web_call: 0, sms: 0, web_chat: 3, other: 1 });
+    renderAnalytics({ phone_call: 0, web_call: 0, sms: 0, whatsapp: 0, web_chat: 3, other: 1 });
     expect(await channelRows()).toEqual(["common:channels.phoneCall0%", "common:channels.webCall0%", "common:channels.sms0%", "common:channels.webChat75%", "home.analytics.channels.labels.other25%"]);
   });
 });

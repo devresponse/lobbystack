@@ -18,6 +18,7 @@ describe("channel labels", () => {
     ["pstn", "Phone call"],
     ["web_voice", "Web call"],
     ["sms", "SMS"],
+    ["whatsapp", "WhatsApp"],
     ["web_chat", "Website chat"],
     ["dashboard", "Dashboard"],
     ["operator", "Dashboard"],

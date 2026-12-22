@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, MessagesSquare, MonitorSmartphone, Phone, type LucideIcon } from "lucide-react";
+import { MessageCircle, MessageSquare, MessagesSquare, MonitorSmartphone, Phone, type LucideIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -11,6 +11,7 @@ export const CONTACT_CHANNEL_ICONS: Record<ContactChannel, LucideIcon> = {
   phone_call: Phone,
   web_call: MonitorSmartphone,
   sms: MessageSquare,
+  whatsapp: MessageCircle,
   web_chat: MessagesSquare,
 };
 

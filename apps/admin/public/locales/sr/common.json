@@ -33,6 +33,7 @@
     "phoneCall": "Telefonski poziv",
     "webCall": "Veb poziv",
     "sms": "SMS",
+    "whatsapp": "WhatsApp",
     "webChat": "Čet na sajtu",
     "dashboard": "Kontrolna tabla",
     "api": "API"
@@ -41,6 +42,7 @@
     "phoneCaller": "Pozivalac telefonom",
     "webCaller": "Pozivalac preko veba",
     "websiteVisitor": "Posetilac sajta",
+    "whatsappCustomer": "Klijent sa WhatsApp-a",
     "unknown": "Nepoznat kontakt"
   },
   "labels": {

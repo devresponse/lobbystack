@@ -158,17 +158,19 @@ describe.skipIf(!client)("counting business activity by day", () => {
       const voice = await conversation(tx, businessId, "voice");
       const texts = await conversation(tx, businessId, "sms");
       const chat = await conversation(tx, businessId, "web_chat");
+      const whatsapp = await conversation(tx, businessId, "whatsapp");
       // What a caller said is a message, but not a chat or a text.
       await message(tx, businessId, voice, "voice", clock.at(VANCOUVER, 1, "23:55:00"));
       // A team member's reply from the dashboard counts with its conversation, as in Analytics.
       await message(tx, businessId, chat, "dashboard", clock.at(VANCOUVER, 1, "12:00:00"));
       await message(tx, businessId, texts, "sms", clock.at(VANCOUVER, 0, "00:01:00"));
+      await message(tx, businessId, whatsapp, "whatsapp", clock.at(VANCOUVER, 0, "00:02:00"));
       await appointment(tx, businessId, clock.at(VANCOUVER, 1, "15:00:00"));
 
       expect(await count(tx)).toMatchObject({ caughtUp: 1, waiting: 0 });
       expect(await days(tx, businessId)).toEqual([
         { day: clock.day(VANCOUVER, 1), calls: 2, callSeconds: 425, messages: 2, chatMessages: 1, appointments: 1, lastActivityAt: clock.at(VANCOUVER, 1, "23:55:00") },
-        { day: clock.day(VANCOUVER, 0), calls: 1, callSeconds: 0, messages: 1, chatMessages: 1, appointments: 0, lastActivityAt: clock.at(VANCOUVER, 0, "00:05:00") },
+        { day: clock.day(VANCOUVER, 0), calls: 1, callSeconds: 0, messages: 2, chatMessages: 2, appointments: 0, lastActivityAt: clock.at(VANCOUVER, 0, "00:05:00") },
       ]);
       expect(await coverage(tx, businessId)).toEqual({ timezone: VANCOUVER });
     });

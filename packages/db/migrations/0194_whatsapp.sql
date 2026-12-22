@@ -19,9 +19,13 @@
 -- starts. Nothing answers there unless the deployment's
 -- AI_WHATSAPP_REPLIES_ENABLED is on as well.
 --
+-- app.refresh_business_activity counts WhatsApp messages with the chats and
+-- texts of the All businesses page.
+--
 -- Everything is new and nothing reads it until a message comes to the new
 -- webhook, so the release still serving while the deploy finishes ignores it.
--- Undoing this file drops the table, the function and the four columns.
+-- Undoing this file drops the table, the function and the four columns, and
+-- runs 0157's app.refresh_business_activity again.
 
 SET LOCAL lock_timeout = '5s';
 
@@ -91,3 +95,22 @@ ALTER TABLE public.text_reply_settings
     CONSTRAINT text_reply_settings_whatsapp_mode_check CHECK (whatsapp_mode IN ('off', 'always'));
 
 COMMENT ON COLUMN public.text_reply_settings.whatsapp_mode IS 'Answer WhatsApp: off, or always. Replies also need the deployment''s AI_WHATSAPP_REPLIES_ENABLED.';
+
+-- 0157's count names the channels of its chats and texts in one place. The
+-- function is long and otherwise as it was, so its own text gains the channel
+-- and it is made again from that, with its owner and its grants kept.
+DO $$
+DECLARE
+  v_function text := pg_get_functiondef('app.refresh_business_activity(boolean, integer)'::regprocedure);
+  v_channels constant text := 'IN (''sms'', ''web_chat'', ''widget'')';
+  v_with_whatsapp constant text := 'IN (''sms'', ''whatsapp'', ''web_chat'', ''widget'')';
+BEGIN
+  IF position(v_with_whatsapp IN v_function) > 0 THEN
+    RETURN;
+  END IF;
+  IF position(v_channels IN v_function) = 0 THEN
+    RAISE EXCEPTION 'app.refresh_business_activity no longer names its chat channels as 0157 did';
+  END IF;
+  EXECUTE replace(v_function, v_channels, v_with_whatsapp);
+END
+$$;

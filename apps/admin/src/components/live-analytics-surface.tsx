@@ -13,7 +13,7 @@ import { useTranslation } from "react-i18next";
 
 import type { AnalyticsViewModel } from "@/lib/page-view-models";
 import { requestJson } from "@/lib/request-json";
-import { ANALYTICS_CHANNELS, channelPercentages } from "@/lib/analytics-channels";
+import { channelPercentages, shownAnalyticsChannels } from "@/lib/analytics-channels";
 import { getChannelLabel } from "@/lib/contact-display";
 import { CONTACT_CHANNEL_ICONS } from "@/components/contact-channel-icons";
 import { Button } from "@/components/ui/button";
@@ -111,8 +111,7 @@ export function LiveAnalyticsSurface() {
     { key: "agentResponseSeconds" as const, title: t("home.analytics.cards.agentResponseTime"), value: formatDuration(data.agentResponseSeconds.current), description: data.agentResponseSeconds.current === data.agentResponseSeconds.previous ? t("home.analytics.metrics.flat") : t(data.agentResponseSeconds.current > data.agentResponseSeconds.previous ? "home.analytics.metrics.durationUp" : "home.analytics.metrics.durationDown", { value: formatDuration(Math.abs(data.agentResponseSeconds.current - data.agentResponseSeconds.previous)) }) },
   ] : [];
   const channelShares = channelPercentages(data?.channels);
-  // Other only holds channels the dashboard can't label, so it stays hidden while empty.
-  const channelItems = ANALYTICS_CHANNELS.filter((channel) => channel !== "other" || (data?.channels.other ?? 0) > 0).map((channel) => ({
+  const channelItems = shownAnalyticsChannels(data?.channels).map((channel) => ({
     name: channel === "other" ? t("home.analytics.channels.labels.other") : getChannelLabel(channel, t),
     icon: channel === "other" ? Ellipsis : CONTACT_CHANNEL_ICONS[channel],
     value: channelShares[channel],

@@ -82,17 +82,19 @@ const composerKeys = { web_chat: "page.composerPlaceholderWeb", sms: "page.compo
 
 /**
  * Until when the team may write in an open WhatsApp chat: 24 hours after the customer's last message
- * (docs/features/whatsapp.md#the-24-hour-window). The chat loads again as they end, and then takes no reply.
+ * (docs/features/whatsapp.md#the-24-hour-window). The chat loads again as they end, and then takes no reply. On a clock
+ * that runs ahead the server still has it open then (loadedAt: its last answer), so it loads until the server doesn't.
  */
-function useWhatsAppWindowEnd(businessId: string | undefined, conversationId: string | null, messages: Message[]): Date | null {
+function useWhatsAppWindowEnd(businessId: string | undefined, conversationId: string | null, messages: Message[], loadedAt: number): Date | null {
   const queryClient = useQueryClient();
   const last = messages.findLast((message) => message.direction === "inbound" && message.messageChannel === "whatsapp");
   const endsAt = last ? Date.parse(last.createdAt) + WHATSAPP_WINDOW_MS : null;
   useEffect(() => {
     if (!endsAt) return;
-    const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["messages", businessId, "thread", conversationId] }), Math.max(0, endsAt - Date.now()) + 1_000);
+    const left = endsAt - Date.now();
+    const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["messages", businessId, "thread", conversationId] }), left > 0 ? left + 1_000 : 30_000);
     return () => window.clearTimeout(timer);
-  }, [businessId, conversationId, endsAt, queryClient]);
+  }, [businessId, conversationId, endsAt, loadedAt, queryClient]);
   return endsAt ? new Date(endsAt) : null;
 }
 
@@ -345,7 +347,7 @@ export function LiveMessagesSurface() {
   // Replies outside website chats go by text, voice messages included: why a text can't reach this contact, if it can't.
   const selectedSmsHold = selected && selected.channel !== "web_chat" ? thread.data?.smsReplyHold ?? null : null;
   const replyBlocked = selectedClosed || selectedSmsHold !== null;
-  const windowEnd = useWhatsAppWindowEnd(business?.businessId, selectedId, selected?.channel === "whatsapp" && !selectedSmsHold ? selectedMessages : []);
+  const windowEnd = useWhatsAppWindowEnd(business?.businessId, selectedId, selected?.channel === "whatsapp" && !selectedSmsHold ? selectedMessages : [], thread.dataUpdatedAt);
   // Twilio refuses a longer text or WhatsApp message.
   const tooLong = selected !== null && selected.channel !== "web_chat" && draft.trim().length > WHATSAPP_MESSAGE_MAX_CHARACTERS;
   // The WhatsApp filter shows once the business has a number there.

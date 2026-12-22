@@ -242,7 +242,7 @@ describe("phone numbers", () => {
 });
 
 describe("notification preferences", () => {
-  const preferences: NotificationPreferences = { emailEnabled: true, smsEnabled: false, smsConsent: false, eventPreferences: { ...defaultOperatorNotificationEventPreferences(), voiceMessage: { email: false, sms: false } }, dailySummaryEnabled: true, dailySummarySendTime: "08:30", canUseSms: true, smsUnavailableReason: null, callTranscript: { available: true, unavailableReason: null, recipients: "owners_and_admins", content: "summary", canEdit: true } };
+  const preferences: NotificationPreferences = { emailEnabled: true, smsEnabled: false, smsConsent: false, eventPreferences: { ...defaultOperatorNotificationEventPreferences(), voiceMessage: { email: false, sms: false } }, dailySummaryEnabled: true, dailySummarySendTime: "08:30", canUseSms: true, smsUnavailableReason: null, whatsapp: false, callTranscript: { available: true, unavailableReason: null, recipients: "owners_and_admins", content: "summary", canEdit: true } };
 
   it("names each alert the dashboard shows, and says why texts are off", () => {
     const settings = serializeNotificationPreferences(preferences);

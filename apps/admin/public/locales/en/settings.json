@@ -1015,6 +1015,7 @@
     "dialog": {
       "title": "Choose a new phone number",
       "description": "You can change your phone number once.",
+      "whatsapp": "The new number won't be on WhatsApp. Your current one stays there for 30 days, so ask whoever runs this dashboard to connect the new one before then.",
       "getNumberTitle": "Choose a phone number",
       "getNumberDescription": "Pick a number callers can use to reach your AI receptionist."
     },
@@ -1629,12 +1630,14 @@
       "voiceMessage": {
         "title": "Voice message captured",
         "description": "When a caller leaves a message during a call.",
+        "whatsappTitle": "Message for your team",
         "whatsappDescription": "When someone leaves a message for your team on a call, by text, on WhatsApp or in a website chat."
       },
       "pausedSms": {
         "title": "New text message",
         "description": "When a customer texts your business number.",
         "answeredDescription": "When a customer texts your business number: once a day for each conversation your receptionist answers, and whenever a text needs a reply from your team.",
+        "whatsappTitle": "New text or WhatsApp message",
         "whatsappDescription": "When a customer texts your business number or writes to you on WhatsApp: once a day for each conversation your receptionist answers, and when a message needs a reply from your team."
       },
       "surveyCohort": {
@@ -1648,6 +1651,7 @@
       "smsFailed": {
         "title": "Customer SMS notification failed",
         "description": "When an appointment confirmation or reminder SMS fails or is undelivered.",
+        "whatsappTitle": "Text or WhatsApp message to a customer failed",
         "whatsappDescription": "When a text or WhatsApp message to a customer fails or is undelivered, such as an appointment confirmation."
       },
       "calendarSync": {
@@ -1661,6 +1665,7 @@
       "aiReplyFailed": {
         "title": "AI text reply failed",
         "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too. Also when a mobile carrier filters one of its replies, so the customer doesn't get it and your team gets the conversation.",
+        "whatsappTitle": "AI reply to a text or WhatsApp message failed",
         "whatsappDescription": "When something goes wrong while your receptionist writes a reply to a customer's text or WhatsApp message, so none is sent, and you get the new message's alert too. Also when a mobile carrier filters one of its texts, so the customer doesn't get it and your team gets the conversation."
       },
       "widgetChat": {

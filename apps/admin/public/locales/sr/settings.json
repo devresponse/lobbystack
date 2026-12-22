@@ -1044,6 +1044,7 @@
     "dialog": {
       "title": "Izaberite novi broj telefona",
       "description": "Broj telefona možete promeniti samo jednom.",
+      "whatsapp": "Novi broj neće biti na WhatsApp-u. Sadašnji ostaje tamo još 30 dana, pa do tada zamolite osobu koja upravlja ovom kontrolnom tablom da poveže novi.",
       "getNumberTitle": "Izaberite broj telefona",
       "getNumberDescription": "Izaberite broj na koji pozivaoci mogu da dobiju Vašeg AI recepcionera."
     },
@@ -1659,12 +1660,14 @@
       "voiceMessage": {
         "title": "Primljena glasovna poruka",
         "description": "Kada pozivalac ostavi poruku tokom poziva.",
+        "whatsappTitle": "Poruka za Vaš tim",
         "whatsappDescription": "Kada neko ostavi poruku Vašem timu tokom poziva, SMS-om, na WhatsApp-u ili u ćaskanju na sajtu."
       },
       "pausedSms": {
         "title": "Nova SMS poruka",
         "description": "Kada klijent pošalje SMS na Vaš poslovni broj.",
         "answeredDescription": "Kada klijent pošalje SMS na Vaš poslovni broj: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i svaki put kada poruka čeka odgovor Vašeg tima.",
+        "whatsappTitle": "Nova SMS ili WhatsApp poruka",
         "whatsappDescription": "Kada klijent pošalje SMS na Vaš poslovni broj ili Vam piše na WhatsApp-u: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i kada poruka čeka odgovor Vašeg tima."
       },
       "surveyCohort": {
@@ -1678,6 +1681,7 @@
       "smsFailed": {
         "title": "SMS obaveštenje klijentu nije uspelo",
         "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen.",
+        "whatsappTitle": "SMS ili WhatsApp poruka klijentu nije uspela",
         "whatsappDescription": "Kada SMS ili WhatsApp poruka klijentu ne uspe ili ne bude isporučena, na primer potvrda termina."
       },
       "calendarSync": {
@@ -1691,6 +1695,7 @@
       "aiReplyFailed": {
         "title": "AI odgovor na SMS nije uspeo",
         "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neki od njegovih odgovora: klijent ga ne dobije, a razgovor preuzima Vaš tim.",
+        "whatsappTitle": "AI odgovor na SMS ili WhatsApp poruku nije uspeo",
         "whatsappDescription": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS ili WhatsApp poruku klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neku od njegovih SMS poruka: klijent je ne dobije, a razgovor preuzima Vaš tim."
       },
       "widgetChat": {

@@ -305,6 +305,25 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
     });
   });
 
+  it("counts it as out of replies only while a cap lasts, an hour or a day", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat();
+      await tx.insert(textReplyRuns).values({ businessId: shop.businessId, conversationId: chat.conversationId, inboundMessageId: chat.messageId, outcome: "quiet" });
+      const ranOut = async (reason: TextReplyQuietReason, minutes: number) => {
+        await asOwner(tx);
+        await tx.update(textReplyRuns).set({ reason, createdAt: minutesAgo(minutes) }).where(eq(textReplyRuns.inboundMessageId, chat.messageId));
+        return await shop.asOperator(async (appTx) => await textRepliesRanOutInTransaction(appTx, { businessId: shop.businessId, conversationId: chat.conversationId }));
+      };
+      expect([await ranOut("cap_conversation_hour", 55), await ranOut("cap_conversation_hour", 65)]).toEqual([true, false]);
+      for (const reason of ["cap_conversation_day", "cap_business_day", "cap_deployment_day"] as const) {
+        expect([await ranOut(reason, 23 * 60), await ranOut(reason, 25 * 60)], reason).toEqual([true, false]);
+      }
+      // What a plan includes doesn't come back with the day.
+      expect(await ranOut("allowance_used", 25 * 60)).toBe(true);
+    });
+  });
+
   it("says that texts and WhatsApp both wait for the team once the replies they share run out, whichever took the last one", async () => {
     await run(async (tx) => {
       vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
@@ -318,6 +337,20 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
         { subject: "Text and WhatsApp replies paused for the business", body: "The receptionist has used all the replies to texts and WhatsApp messages that the business's plan or pack includes, so new texts and WhatsApp messages wait for the team until more are included: next month, or on another plan or a pack. Open the inbox to reply." },
         { subject: "Text and WhatsApp replies paused for now", body: "The receptionist can't answer texts and WhatsApp messages right now, so new texts and WhatsApp messages wait for the team until it can again. Open the inbox to reply." },
       ]));
+    });
+  });
+
+  it("says that texts wait, and nothing of WhatsApp, to a business without a number there, whoever else on the deployment has one", async () => {
+    await run(async (tx) => {
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      const shop = await seedWhatsAppShop(tx, { mode: "always", sender: "none" });
+      const [first, second] = [await shop.chat(), await shop.chat()];
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...first.keys, channel: "sms", outcome: "quiet", reason: "allowance_used", alert: "allowance" });
+      await recordQuietTextReply({ db: shop.db }, { ...second.keys, channel: "sms", outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" });
+      const alerts = await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
+      expect(alerts.map((alert) => alert.subject)).toEqual(expect.arrayContaining(["Text replies paused for the business", "Text replies paused for now"]));
+      expect(JSON.stringify(alerts)).not.toContain("WhatsApp");
     });
   });
 

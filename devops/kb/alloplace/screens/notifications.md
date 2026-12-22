@@ -114,6 +114,7 @@ The next step of the same dialog, after **Send code**.
 - Alerts start on by email for everyone who joins the team. Text alerts and the email after each call start off.
 - Your choices apply to the business you have open. If you belong to several businesses, set them in each one.
 - Alerts cover the whole business. With several AI agents, you get them whichever receptionist took the call, and you can't choose alerts for one receptionist only.
+- In a business with a WhatsApp number, four alerts have names that cover it: **Voice message captured** is **Message for your team**, **New text message** is **New text or WhatsApp message**, **Customer SMS notification failed** is **Text or WhatsApp message to a customer failed**, and **AI text reply failed** is **AI reply to a text or WhatsApp message failed**.
 - Alert texts come from the business's own phone number when it has one that can send texts. Otherwise they come from a number the app uses for alerts, when there is one.
 - Your confirmed mobile number belongs to your account. In another business, turning on **SMS** only asks you to agree to alert texts and select **Turn on**, unless you choose **Use a different number**.
 - Turning on text alerts means you agree to get them. As the dialog says, how often they come varies, message and data rates may apply, and you can reply `STOP` to opt out or `HELP` for help. You can also turn off **SMS** here at any time.

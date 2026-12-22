@@ -349,13 +349,18 @@ describe("GET /api/messages?conversationId=", () => {
     expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: true });
   });
 
-  it("doesn't call the receptionist active for a blocked contact, or once its replies ran out, unless the team has the conversation", async () => {
+  it("doesn't call the receptionist active where nobody can write, or once its replies ran out, unless the team has the conversation", async () => {
     const chat = { channel: "whatsapp", messageChannel: "whatsapp", visitorName: null, contactPhone: "+14165550134", automationState: "ai_active" };
     const textReplies = async () => (await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { textReplies: boolean }).textReplies;
     mocks.textRepliesOnInTransaction.mockResolvedValue(true);
     mocks.rows = [row(chat)];
-    mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: false, reason: "blocked" });
-    expect(await textReplies()).toBe(false);
+    for (const reason of ["blocked", "opted_out", "no_sender"]) {
+      mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: false, reason });
+      expect(await textReplies(), reason).toBe(false);
+    }
+    // The customer's next message opens the chat again, and the receptionist answers it.
+    mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: false, reason: "window_closed" });
+    expect(await textReplies()).toBe(true);
 
     mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true });
     mocks.textRepliesRanOutInTransaction.mockResolvedValue(true);

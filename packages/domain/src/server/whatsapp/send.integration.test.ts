@@ -5,9 +5,9 @@ import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { contacts, conversations, messages, operatorNotificationDeliveries, operatorNotificationPreferences, whatsappSenders, type DatabaseTransaction } from "@lobbystack/db";
 
-import { defaultOperatorNotificationEventPreferences, queueDailyOperatorSummaries } from "../notifications";
+import { defaultOperatorNotificationEventPreferences, loadNotificationPreferencesInTransaction, queueDailyOperatorSummaries } from "../notifications";
 import { loadSmsReachInTransaction, markSmsFailed, markSmsSent, updateSmsDeliveryStatus } from "../sms";
-import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
+import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId, type WhatsAppShop } from "./fixtures.testing";
 
 // Sending on WhatsApp (docs/features/whatsapp.md): the texts' own send, from
 // the business's WhatsApp number, inside the 24 hours a customer's message
@@ -182,7 +182,7 @@ describe.skipIf(!client)("what becomes of a WhatsApp message", () => {
     });
   });
 
-  it("counts in the next day's summary by what it is, a customer's message or one that failed, not as an SMS", async () => {
+  it("counts in the next day's summary by what it's about, a customer's message or one that failed, not as an SMS", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
       await asOwner(tx);
@@ -196,7 +196,15 @@ describe.skipIf(!client)("what becomes of a WhatsApp message", () => {
       expect(await queueDailyOperatorSummaries({ db: shop.db }, { businessId: shop.businessId, now: tomorrow })).toEqual({ eligible: 1, queued: 1 });
       await asOwner(tx);
       const [summary] = await tx.select({ body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.businessId, shop.businessId), eq(operatorNotificationDeliveries.eventKind, "dailyDigest")));
-      expect(summary!.body).toMatch(/had 2 alerts:\n\nMessages from customers: 1\nMessages that failed to send: 1$/);
+      expect(summary!.body).toMatch(/had 2 alerts:\n\nAlerts about customers' messages: 1\nMessages that failed to send: 1$/);
+    });
+  });
+
+  it("is named in a person's alert settings at a business with a number there alone", async () => {
+    await run(async (tx) => {
+      const whatsapp = async (shop: WhatsAppShop) => (await shop.asOperator(async (appTx) => await loadNotificationPreferencesInTransaction(appTx, { userId: shop.owner, businessId: shop.businessId }))).whatsapp;
+      expect(await whatsapp(await seedWhatsAppShop(tx, { sender: "offline" }))).toBe(true);
+      expect(await whatsapp(await seedWhatsAppShop(tx, { sender: "none" }))).toBe(false);
     });
   });
 

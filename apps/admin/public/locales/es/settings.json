@@ -1044,6 +1044,7 @@
     "dialog": {
       "title": "Elija un nuevo número de teléfono",
       "description": "Puede cambiar su número de teléfono una sola vez.",
+      "whatsapp": "El nuevo número no estará en WhatsApp. El actual sigue allí 30 días, así que pida antes a quien administra este panel que conecte el nuevo.",
       "getNumberTitle": "Elija un número de teléfono",
       "getNumberDescription": "Elija un número que las personas que llaman puedan usar para comunicarse con su recepcionista con IA."
     },
@@ -1659,12 +1660,14 @@
       "voiceMessage": {
         "title": "Mensaje de voz recibido",
         "description": "Cuando una persona deja un mensaje durante una llamada.",
+        "whatsappTitle": "Mensaje para su equipo",
         "whatsappDescription": "Cuando alguien deja un mensaje para su equipo en una llamada, por SMS, por WhatsApp o en el chat del sitio web."
       },
       "pausedSms": {
         "title": "Nuevo mensaje de texto",
         "description": "Cuando un cliente envía un mensaje de texto al número de su negocio.",
         "answeredDescription": "Cuando un cliente envía un mensaje de texto al número de su negocio: una vez al día por cada conversación que responde su recepcionista, y cada vez que un mensaje necesita respuesta de su equipo.",
+        "whatsappTitle": "Nuevo mensaje de texto o de WhatsApp",
         "whatsappDescription": "Cuando un cliente envía un mensaje de texto al número de su negocio o le escribe por WhatsApp: una vez al día por cada conversación que responde su recepcionista, y cuando un mensaje necesita respuesta de su equipo."
       },
       "surveyCohort": {
@@ -1678,6 +1681,7 @@
       "smsFailed": {
         "title": "Falló una notificación por SMS al cliente",
         "description": "Cuando un SMS de confirmación o recordatorio de cita falla o no se entrega.",
+        "whatsappTitle": "Falló un SMS o un mensaje de WhatsApp a un cliente",
         "whatsappDescription": "Cuando un SMS o un mensaje de WhatsApp para un cliente falla o no se entrega, como una confirmación de cita."
       },
       "calendarSync": {
@@ -1691,6 +1695,7 @@
       "aiReplyFailed": {
         "title": "Falló una respuesta de IA a un SMS",
         "description": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto de un cliente, y no se envía ninguna; también recibe la alerta del nuevo mensaje. Y cuando un operador móvil filtra una de sus respuestas: el cliente no la recibe, y su equipo se queda con la conversación.",
+        "whatsappTitle": "Falló una respuesta de IA a un SMS o a un mensaje de WhatsApp",
         "whatsappDescription": "Cuando algo falla mientras su recepcionista escribe la respuesta al mensaje de texto o de WhatsApp de un cliente, y no se envía ninguna; también recibe la alerta del nuevo mensaje. Y cuando un operador móvil filtra uno de sus SMS: el cliente no lo recibe, y su equipo se queda con la conversación."
       },
       "widgetChat": {

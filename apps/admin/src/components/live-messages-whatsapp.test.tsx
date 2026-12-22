@@ -109,15 +109,17 @@ describe("an open WhatsApp chat", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/messages?businessId=business", expect.objectContaining({ method: "POST", body: JSON.stringify({ conversationId: "chat", body: "Come at 10.", channel: "whatsapp" }) })));
   });
 
-  it("loads the chat again as its 24 hours end, so it takes no reply from then on", async () => {
+  // The server closes it by its own clock, which the team member's computer may run ahead of.
+  it.each([["right", 0], ["five minutes fast", 5 * 60_000]])("loads the chat again as its 24 hours end, on a clock that's %s, so it takes no reply from then on", async (_clock, ahead) => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const late = message("m1", "Are you open Saturday?", "inbound", { createdAt: new Date(Date.now() - 23 * 60 * 60_000).toISOString() });
-      show(late, (loads) => ({ messages: [late], textReplies: true, smsReplyHold: loads === 0 ? null : "window_closed" }));
+      const end = Date.now() + 60 * 60_000 + ahead;
+      const late = message("m1", "Are you open Saturday?", "inbound", { createdAt: new Date(end - ahead - 24 * 60 * 60_000).toISOString() });
+      show(late, () => ({ messages: [late], textReplies: true, smsReplyHold: Date.now() < end ? null : "window_closed" }));
       fireEvent.click(await screen.findByRole("button", { name: /Ada Chatter/ }));
       expect(await screen.findByText(/page\.whatsappWindow/)).toBeTruthy();
 
-      await act(async () => { await vi.advanceTimersByTimeAsync(58 * 60_000); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(58 * 60_000 + ahead); });
       expect(screen.queryByText("page.smsHold.windowClosed")).toBeNull();
       await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60_000); });
       expect(await screen.findByText("page.smsHold.windowClosed")).toBeTruthy();
@@ -142,6 +144,15 @@ describe("an open WhatsApp chat", () => {
     expect(screen.queryByText("page.replyTooLong")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "page.send" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/messages?businessId=business", expect.objectContaining({ method: "POST" })));
+  });
+
+  it.each([["sms", "page.composerPlaceholderSms", true], ["web_chat", "page.composerPlaceholderWeb", false]])("refuses a reply that long by text, and not in a website chat (%s)", async (channel, placeholder, refused) => {
+    const latest = { ...question, channel, messageChannel: channel };
+    show(latest, { messages: [latest], textReplies: false, smsReplyHold: null });
+    await openChat();
+    fireEvent.change(await screen.findByPlaceholderText(placeholder), { target: { value: "a".repeat(1_601) } });
+    expect(screen.queryByText("page.replyTooLong") !== null).toBe(refused);
+    expect((screen.getByRole("button", { name: "page.send" }) as HTMLButtonElement).disabled).toBe(refused);
   });
 
   it("says the 24 hours are over, and takes no reply", async () => {

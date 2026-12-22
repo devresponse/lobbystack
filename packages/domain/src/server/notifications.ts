@@ -11,6 +11,7 @@ import { loadSenderIdentificationInTransaction } from "./senderIdentification";
 import { resolveSmsSender } from "./smsSender";
 import { correctUsageInTransaction, enqueueUsageSyncInTransaction } from "./usage";
 import { recordUnitEconomicsEventInTransaction } from "./unitEconomics";
+import { whatsappSenderInTransaction } from "./whatsapp/senders";
 
 // Caller must hold the appointment row lock, and commit the schedule change in
 // this same transaction. A new delivery ID fences even legacy queued jobs.
@@ -439,8 +440,8 @@ export function normalizeOperatorNotificationEventPreferences(value: unknown): O
 const dailySummaryTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   voiceMessage: "Voice messages",
-  // A customer's text or WhatsApp message, and one to a customer: which of the two, an alert doesn't keep.
-  pausedSms: "Messages from customers",
+  // Alerts, not messages: a conversation the receptionist answers has one a day. Which of texts and WhatsApp, an alert doesn't keep.
+  pausedSms: "Alerts about customers' messages",
   smsFailed: "Messages that failed to send",
   calendarSync: "Calendar sync issues",
   transferFailed: "Transfer failures",
@@ -487,6 +488,8 @@ export type NotificationPreferences = {
   dailySummarySendTime: string | null;
   canUseSms: boolean;
   smsUnavailableReason: "phone_unverified" | "sender_missing" | null;
+  /** Whether the business has a WhatsApp number, whose messages alert the team as texts do. */
+  whatsapp: boolean;
   /** Whether the business sends this person the email after each call, what it holds, and whether this person can change that. */
   callTranscript: { available: boolean; unavailableReason: CallTranscriptUnavailableReason | null; recipients: CallTranscriptRecipients; content: CallTranscriptContent; canEdit: boolean };
 };
@@ -527,7 +530,7 @@ export async function loadNotificationPreferencesInTransaction(tx: DatabaseTrans
   const eventPreferences = canSendSms ? storedEvents : Object.fromEntries(Object.entries(storedEvents).map(([key, value]) => [key, { ...value, sms: false }])) as OperatorNotificationEventPreferences;
   const callTranscript = await loadCallTranscriptAvailabilityInTransaction(tx, input);
   eventPreferences.callTranscript = { email: storedEvents.callTranscript.email === true, sms: false };
-  return { emailEnabled: row?.emailEnabled ?? true, smsEnabled: canSendSms && Boolean(row?.smsEnabled), smsConsent, eventPreferences, dailySummaryEnabled: row?.dailySummaryEnabled ?? false, dailySummarySendTime: row?.dailySummarySendTime ?? null, ...channelState, callTranscript };
+  return { emailEnabled: row?.emailEnabled ?? true, smsEnabled: canSendSms && Boolean(row?.smsEnabled), smsConsent, eventPreferences, dailySummaryEnabled: row?.dailySummaryEnabled ?? false, dailySummarySendTime: row?.dailySummarySendTime ?? null, ...channelState, whatsapp: await whatsappSenderInTransaction(tx, input) !== null, callTranscript };
 }
 
 /** Whether the business sends this person the email after each call, from their role and the business's choice. */

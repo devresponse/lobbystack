@@ -1044,6 +1044,7 @@
     "dialog": {
       "title": "Choisir un nouveau numéro",
       "description": "Vous pouvez changer votre numéro de téléphone une seule fois.",
+      "whatsapp": "Le nouveau numéro ne sera pas sur WhatsApp. L'actuel y reste 30 jours : d'ici là, demandez à la personne qui gère ce tableau de bord d'y connecter le nouveau.",
       "getNumberTitle": "Choisir un numéro",
       "getNumberDescription": "Choisissez un numéro que les appelants peuvent utiliser pour joindre votre réceptionniste IA."
     },
@@ -1659,12 +1660,14 @@
       "voiceMessage": {
         "title": "Message vocal capturé",
         "description": "Quand un appelant laisse un message pendant un appel.",
+        "whatsappTitle": "Message pour votre équipe",
         "whatsappDescription": "Quand quelqu'un laisse un message à votre équipe pendant un appel, par SMS, sur WhatsApp ou dans le clavardage du site."
       },
       "pausedSms": {
         "title": "Nouveau SMS",
         "description": "Quand un client envoie un SMS à votre numéro d’entreprise.",
         "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe.",
+        "whatsappTitle": "Nouveau SMS ou message WhatsApp",
         "whatsappDescription": "Quand un client envoie un SMS à votre numéro d’entreprise ou vous écrit sur WhatsApp : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et quand un message attend une réponse de votre équipe."
       },
       "surveyCohort": {
@@ -1678,6 +1681,7 @@
       "smsFailed": {
         "title": "Notification SMS client échouée",
         "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré.",
+        "whatsappTitle": "SMS ou message WhatsApp à un client échoué",
         "whatsappDescription": "Quand un SMS ou un message WhatsApp destiné à un client échoue ou n'est pas livré, comme une confirmation de rendez-vous."
       },
       "calendarSync": {
@@ -1691,6 +1695,7 @@
       "aiReplyFailed": {
         "title": "Réponse IA à un SMS échouée",
         "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation.",
+        "whatsappTitle": "Réponse IA à un SMS ou à un message WhatsApp échouée",
         "whatsappDescription": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS ou au message WhatsApp d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau message. Aussi quand un opérateur mobile filtre l'un de ses SMS : le client ne le reçoit pas, et votre équipe reprend la conversation."
       },
       "widgetChat": {

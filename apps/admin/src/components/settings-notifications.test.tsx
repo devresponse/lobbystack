@@ -18,7 +18,7 @@ type CallTranscriptState = { available: boolean; unavailableReason: "turned_off"
 function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false, textReplies = false, whatsapp = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business-1", active: true }] });
-  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
+  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, whatsapp, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
   client.setQueryData(["notification-preferences", "business-1"], preferences);
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     // The server records consent and turns SMS on when it approves the code.
@@ -30,7 +30,7 @@ function setup(reason: "phone_unverified" | "sender_missing" | null = null, widg
     return Response.json(preferences);
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface packages={packages} textReplies={textReplies} whatsapp={whatsapp} widgetOnly={widgetOnly} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveNotificationSettingsSurface packages={packages} textReplies={textReplies} widgetOnly={widgetOnly} /></QueryClientProvider>);
   return fetchMock;
 }
 describe("original notification controls", () => {
@@ -221,11 +221,13 @@ describe("the alerts where the receptionist answers texts", () => {
     expect(await screen.findByText("notifications.events.pausedSms.answeredDescription")).toBeTruthy();
     expect(screen.queryByText("notifications.events.pausedSms.description")).toBeNull();
   });
-  it("names WhatsApp in each alert its messages send, where the deployment answers there", async () => {
+  it("names WhatsApp in each alert its messages send, for a business with a number there", async () => {
     // Someone who doesn't use texts would otherwise turn off the alert for a WhatsApp customer asking for a person.
-    setup(null, false, false, undefined, false, true, true);
+    setup(null, false, false, undefined, false, false, true);
     for (const event of ["voiceMessage", "pausedSms", "smsFailed", "aiReplyFailed"]) expect(await screen.findByText(`notifications.events.${event}.whatsappDescription`)).toBeTruthy();
-    expect(screen.queryByText(/^notifications\.events\.(voiceMessage|pausedSms|smsFailed|aiReplyFailed)\.(description|answeredDescription)$/)).toBeNull();
+    // A screen reader says only the title on each checkbox.
+    expect(screen.getByRole("checkbox", { name: "notifications.sources.email.title - notifications.events.pausedSms.whatsappTitle" })).toBeTruthy();
+    expect(screen.queryByText(/^notifications\.events\.(voiceMessage|pausedSms|smsFailed|aiReplyFailed)\.(title|description|answeredDescription)$/)).toBeNull();
     expect(screen.getByText("notifications.events.transferFailed.description")).toBeTruthy();
   });
   it("leaves both as they were where the deployment doesn't answer texts", async () => {

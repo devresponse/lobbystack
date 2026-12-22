@@ -39,14 +39,8 @@ import {
   apiPackCheckoutCreateSchema,
   apiPackCheckoutSchema,
   apiSubscriptionChangeSchema,
-  apiContactCreateSchema,
-  apiContactPasscodesGenerateSchema,
-  apiContactPasscodesUpdateSchema,
-  apiContactSchema,
-  apiContactUpdateSchema,
   apiDeletedSchema,
   apiErrorSchema,
-  apiGeneratedContactPasscodesSchema,
   apiKnowledgeAudienceChangeResultSchema,
   apiKnowledgeAudienceChangeSchema,
   apiKnowledgeEntryCreateSchema,
@@ -108,6 +102,7 @@ import {
   apiWidgetKeySchema,
   apiWidgetKeyUpdateSchema,
 } from "./schemas";
+import { apiContactCreateSchema, apiContactPasscodesGenerateSchema, apiContactPasscodesUpdateSchema, apiContactSchema, apiContactUpdateSchema, apiGeneratedContactPasscodesSchema } from "./contactSchemas";
 import { apiStarterIndustrySchema, apiStarterKnowledgeApplySchema, apiStarterKnowledgeRemovedSchema, apiStarterKnowledgeSchema, apiStarterKnowledgeUpgradeCreateSchema, apiStarterKnowledgeUpgradeSchema } from "./starterKnowledgeSchemas";
 import { apiReceptionistLocationSchema, apiReceptionistLocationUpdateSchema } from "./locationSchemas";
 import { apiReceptionistHoursSchema, apiReceptionistHoursUpdateSchema } from "./receptionistHoursSchemas";

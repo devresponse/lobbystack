@@ -14,6 +14,7 @@ import { whatsappTables } from "./whatsapp";
 
 export * from "./billingUsage";
 export * from "./businessActivity";
+export * from "./contactActivity";
 export * from "./infoPackages";
 export * from "./receptionistHours";
 export * from "./receptionistLocations";

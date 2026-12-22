@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { webhookEndpoints, webhookEvents } from "@lobbystack/db";
 import { apiTextSchema, apiWebhookEventSchemas } from "@lobbystack/shared";
 
-import { updateContactForApi } from "../publicApi/operations";
+import { updateContactForApi } from "../publicApi/contacts";
 import { getTextForApi } from "../publicApi/texts";
 import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
 import { markSmsSent, updateSmsDeliveryStatus } from "../sms";

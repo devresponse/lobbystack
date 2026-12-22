@@ -1,10 +1,10 @@
-import { CalendarX, ExternalLink, Globe, Mail, MapPin, MessageSquare, Navigation, Phone, Share2 } from "lucide-react";
+import { CalendarX, ExternalLink, Globe, Mail, MapPin, MessageCircle, MessageSquare, Navigation, Phone, Share2 } from "lucide-react";
 import Link from "next/link";
 import Script from "next/script";
 import type { CSSProperties, ReactNode } from "react";
 
 import type { PublicBusinessProfile } from "@lobbystack/domain";
-import { formatPublicProfileAddress, hasMappableAddress } from "@lobbystack/shared";
+import { formatPublicProfileAddress, hasMappableAddress, whatsappChatUrl } from "@lobbystack/shared";
 
 import type { SupportedLocale } from "@/lib/locale";
 import { localeTag } from "@/lib/locale";
@@ -117,6 +117,17 @@ function TextLink({ text, countryCode, t }: { text: NonNullable<PublicBusinessPr
       <span className="hidden lg:inline">{text.code ? t("actions.textCode", { code: text.code, phone: display }) : t("actions.textTo", { phone: display })}</span>
     </a>
   );
+}
+
+/** The link to WhatsApp, while the page's receptionist answers there: it opens a chat with the business's number, in the app or on a computer, starting with the same code a text would. */
+function WhatsAppLink({ whatsapp, t }: { whatsapp: NonNullable<PublicBusinessProfile["whatsapp"]>; t: Translate }) {
+  return <a href={whatsappChatUrl(whatsapp.number, whatsapp.code ? `${whatsapp.code} ` : undefined)} target="_blank" rel="noopener noreferrer" className={`${PILL} border-2 border-[#000] bg-[#fff] text-[#000]`}><MessageCircle aria-hidden="true" className="size-5 flex-none" />{t("actions.whatsapp")}</a>;
+}
+
+/** Says who answers: the AI, on every channel the page offers. */
+function disclosureKey(profile: Pick<PublicBusinessProfile, "text" | "whatsapp">) {
+  if (profile.whatsapp) return profile.text ? "footer.disclosureTextsWhatsapp" : "footer.disclosureWhatsapp";
+  return profile.text ? "footer.disclosureTexts" : "footer.disclosure";
 }
 
 function ContactRow({ icon, children }: { icon: ReactNode; children: ReactNode }) {
@@ -270,7 +281,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                 {nextService || hint ? <p className={`${MUTED} text-[15px] leading-[22px]`}>{[nextService ? t("nextOpening.service", { service: nextService }) : null, hint].filter(Boolean).join(" ")}</p> : null}
               </div>
             ) : null}
-            {phone || maps || profile.text ? (
+            {phone || maps || profile.text || profile.whatsapp ? (
               <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap">
                 {phone ? (
                   <a href={phone.href} className={`${PILL} bg-[#000] text-[#fff] tabular-nums`}>
@@ -280,6 +291,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
                   </a>
                 ) : null}
                 {profile.text ? <TextLink text={profile.text} countryCode={profile.address?.countryCode} t={t} /> : null}
+                {profile.whatsapp ? <WhatsAppLink whatsapp={profile.whatsapp} t={t} /> : null}
                 {maps ? <a href={maps.directions} target="_blank" rel="noopener noreferrer" className={`${PILL} border-2 border-[#000] bg-[#fff] text-[#000]`}><Navigation aria-hidden="true" className="size-5 flex-none" />{t("actions.directions")}</a> : null}
               </div>
             ) : null}
@@ -359,7 +371,7 @@ export function ProfilePage({ profile, locale, t, now, pageUrl, accent, onAccent
       <footer className="mt-auto bg-[#000] text-[#fff]">
         <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3 px-5 pt-10 pb-7 sm:px-8 lg:px-12">
           <p className="max-w-[72ch] text-[15px] leading-[22px] text-[#C9C9C4]">
-            {t(profile.text ? "footer.disclosureTexts" : "footer.disclosure", { name: profile.name })}
+            {t(disclosureKey(profile), { name: profile.name })}
             {person ? <> {person}</> : null}
           </p>
           <div className="flex flex-wrap items-center justify-between gap-x-6 border-t border-[#333] pt-2">

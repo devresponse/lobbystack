@@ -44,6 +44,8 @@ export type PublicProfileSettingsResponse = {
    * null otherwise.
    */
   textNumber: string | null;
+  /** The business's WhatsApp number, for a sign too, while the deployment answers WhatsApp; null otherwise. */
+  whatsappNumber?: string | null;
 };
 
 type Form = {
@@ -225,8 +227,9 @@ function PublicProfileForm({ businessId, view: initialView, listings }: { busine
     </Field>
   );
 
+  const phoneHint = view.textNumber ? t("publicPage.sections.phoneTextHint", { number: phoneDisplay(view.textNumber, view.settings.address.countryCode ?? "CA") }) : t("publicPage.sections.phoneHint");
   const toggles: Array<{ key: Toggle; label: string; hint: string; edit?: { href: string; label: string } }> = [
-    { key: "showPhone", label: t("publicPage.sections.phone"), hint: view.textNumber ? t("publicPage.sections.phoneTextHint", { number: phoneDisplay(view.textNumber, view.settings.address.countryCode ?? "CA") }) : t("publicPage.sections.phoneHint") },
+    { key: "showPhone", label: t("publicPage.sections.phone"), hint: view.whatsappNumber ? `${phoneHint} ${t("publicPage.sections.phoneWhatsappHint")}` : phoneHint },
     { key: "showHours", label: t("publicPage.sections.hours"), hint: t("publicPage.sections.hoursHint"), edit: { href: "/agent", label: t("publicPage.sections.editHours") } },
     { key: "showServices", label: t("publicPage.sections.services"), hint: t("publicPage.sections.servicesHint"), edit: { href: "/agent/services", label: t("publicPage.sections.editServices") } },
     { key: "showMap", label: t("publicPage.sections.map"), hint: t("publicPage.sections.mapHint") },

@@ -271,6 +271,7 @@
       "phone": "Numéro de téléphone",
       "phoneHint": "Le numéro auquel les appelants joignent votre réceptionniste.",
       "phoneTextHint": "Le numéro auquel les appelants joignent votre réceptionniste. Tant qu'elle répond aux textos, la page a aussi un bouton pour lui envoyer un texto au {{number}}.",
+      "phoneWhatsappHint": "Tant qu'elle répond sur WhatsApp, la page a aussi un lien pour lui écrire sur WhatsApp.",
       "hours": "Heures d'ouverture",
       "hoursHint": "Avec l'indication ouvert ou fermé en ce moment.",
       "editHours": "Modifier les heures",
@@ -456,6 +457,11 @@
       "hint": "Imprime votre numéro de textos, {{number}}, sous l'invitation à scanner.",
       "hintCode": "Imprime votre numéro de textos, {{number}}, avec le code de ce lien : un texto qui contient le code va à la réceptionniste que ce lien ouvre."
     },
+    "whatsapp": {
+      "label": "Inviter à écrire sur WhatsApp",
+      "hint": "Imprime votre numéro WhatsApp, {{number}}, sous l'invitation à scanner.",
+      "hintCode": "Imprime votre numéro WhatsApp, {{number}}, avec le code de ce lien : un message qui contient le code va à la réceptionniste que ce lien ouvre."
+    },
     "language": {
       "label": "Langue",
       "hint": "La langue des mots imprimés sur l'affiche."
@@ -481,7 +487,11 @@
       "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>",
       "codeBy": "Code QR par <brand>{{appName}}</brand>",
       "textUs": "Ou textez-nous au {{number}}",
-      "textCode": "Ou textez {{code}} au {{number}}"
+      "textCode": "Ou textez {{code}} au {{number}}",
+      "whatsappUs": "Ou écrivez-nous sur WhatsApp au {{number}}",
+      "whatsappCode": "Ou envoyez {{code}} sur WhatsApp au {{number}}",
+      "textOrWhatsappUs": "Ou écrivez-nous par texto ou sur WhatsApp au {{number}}",
+      "textOrWhatsappCode": "Ou envoyez {{code}} par texto ou sur WhatsApp au {{number}}"
     },
     "chart": {
       "title": "Scans par jour",

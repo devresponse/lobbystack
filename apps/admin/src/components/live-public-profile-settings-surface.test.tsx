@@ -100,6 +100,11 @@ describe("public profile settings", () => {
     expect(screen.queryByText("publicPage.sections.phoneHint")).toBeNull();
   });
 
+  it("says the same of the page's link to WhatsApp, where the business is on WhatsApp", async () => {
+    setup(view({ whatsappNumber: "+16045550100" }));
+    expect(await screen.findByText("publicPage.sections.phoneHint publicPage.sections.phoneWhatsappHint")).toBeTruthy();
+  });
+
   it("publishes and unpublishes the page at once with its button, saving what the owner typed with it", async () => {
     const fetch = setup(view());
     expect(await screen.findByText("publicPage.publish.labelOff")).toBeTruthy();

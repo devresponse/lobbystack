@@ -60,6 +60,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     listing: null,
     phone: "+16045550188",
     text: null,
+    whatsapp: null,
     email: null,
     websiteUrl: null,
     hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 })),

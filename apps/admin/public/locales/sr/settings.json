@@ -271,6 +271,7 @@
       "phone": "Broj telefona",
       "phoneHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera.",
       "phoneTextHint": "Broj na koji pozivaoci dobijaju Vašeg recepcionera. Dok odgovara na SMS poruke, stranica ima i dugme za slanje SMS-a na {{number}}.",
+      "phoneWhatsappHint": "Dok odgovara na WhatsApp poruke, stranica ima i link za pisanje preko WhatsApp-a.",
       "hours": "Radno vreme",
       "hoursHint": "Uz podatak da li ste trenutno otvoreni.",
       "editHours": "Izmeni radno vreme",
@@ -456,6 +457,11 @@
       "hint": "Štampa Vaš broj za SMS, {{number}}, ispod poziva na skeniranje.",
       "hintCode": "Štampa Vaš broj za SMS, {{number}}, sa kodom ovog linka: SMS sa kodom stiže recepcioneru koga ovaj link otvara."
     },
+    "whatsapp": {
+      "label": "Poziv na WhatsApp",
+      "hint": "Štampa Vaš WhatsApp broj, {{number}}, ispod poziva na skeniranje.",
+      "hintCode": "Štampa Vaš WhatsApp broj, {{number}}, sa kodom ovog linka: poruka sa kodom stiže recepcioneru koga ovaj link otvara."
+    },
     "language": {
       "label": "Jezik",
       "hint": "Jezik reči odštampanih na natpisu."
@@ -481,7 +487,11 @@
       "answeredBy": "Odgovara <brand>{{appName}}</brand>",
       "codeBy": "QR kod obezbeđuje <brand>{{appName}}</brand>",
       "textUs": "Ili nam pošaljite SMS na {{number}}",
-      "textCode": "Ili pošaljite {{code}} SMS-om na {{number}}"
+      "textCode": "Ili pošaljite {{code}} SMS-om na {{number}}",
+      "whatsappUs": "Ili nam pišite preko WhatsApp-a na {{number}}",
+      "whatsappCode": "Ili pošaljite {{code}} preko WhatsApp-a na {{number}}",
+      "textOrWhatsappUs": "Ili nam pišite SMS-om ili preko WhatsApp-a na {{number}}",
+      "textOrWhatsappCode": "Ili pošaljite {{code}} SMS-om ili preko WhatsApp-a na {{number}}"
     },
     "chart": {
       "title": "Skeniranja po danu",

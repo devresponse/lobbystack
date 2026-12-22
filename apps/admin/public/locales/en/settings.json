@@ -271,6 +271,7 @@
       "phone": "Phone number",
       "phoneHint": "The number callers reach your receptionist on.",
       "phoneTextHint": "The number callers reach your receptionist on. While it answers texts, the page also has a button to text it at {{number}}.",
+      "phoneWhatsappHint": "While it answers WhatsApp messages, the page also has a link to write to it on WhatsApp.",
       "hours": "Opening hours",
       "hoursHint": "With whether you're open now.",
       "editHours": "Edit hours",
@@ -455,6 +456,11 @@
       "hint": "Prints your texting number, {{number}}, under the call to scan.",
       "hintCode": "Prints your texting number, {{number}}, with this link's code: a text with the code goes to the receptionist this link opens."
     },
+    "whatsapp": {
+      "label": "Invite WhatsApp messages",
+      "hint": "Prints your WhatsApp number, {{number}}, under the call to scan.",
+      "hintCode": "Prints your WhatsApp number, {{number}}, with this link's code: a message with the code goes to the receptionist this link opens."
+    },
     "language": {
       "label": "Language",
       "hint": "The language of the words printed on the sign."
@@ -480,7 +486,11 @@
       "answeredBy": "Answered by <brand>{{appName}}</brand>",
       "codeBy": "QR code by <brand>{{appName}}</brand>",
       "textUs": "Or text us at {{number}}",
-      "textCode": "Or text {{code}} to {{number}}"
+      "textCode": "Or text {{code}} to {{number}}",
+      "whatsappUs": "Or WhatsApp us at {{number}}",
+      "whatsappCode": "Or WhatsApp {{code}} to {{number}}",
+      "textOrWhatsappUs": "Or text or WhatsApp us at {{number}}",
+      "textOrWhatsappCode": "Or text or WhatsApp {{code}} to {{number}}"
     },
     "chart": {
       "title": "Scans per day",

@@ -1,9 +1,10 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
 import { entryLinks, receptionistLocations, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextRepliesEnabled } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, type TextChannel } from "@lobbystack/shared";
 
 import { textCodeInTransaction } from "../textCodes";
+import { onlineWhatsAppNumberInTransaction } from "../whatsapp/senders";
 import { loadTextReplyModeInTransaction, textReplyNumberInTransaction } from "./settings";
 
 // The Text link on a public page (docs/features/public-profile-and-qr.md#text-from-the-page):
@@ -14,6 +15,8 @@ import { loadTextReplyModeInTransaction, textReplyNumberInTransaction } from "./
 // texter's conversation was about another listing. The business page, and a
 // page without a code, carry none, so the number itself must reach the page's
 // receptionist, as a new text to it would: otherwise the page offers no link.
+// The link to WhatsApp beside it goes by the same rules, with WhatsApp's own
+// switches and number (docs/features/whatsapp.md).
 
 /** What a page invites texts with: the number to text and the code the text starts with, null when the number alone reaches the receptionist. */
 export type PageTextInvite = { number: string; code: string | null };
@@ -46,23 +49,28 @@ async function receptionistTextCodeInTransaction(tx: DatabaseTransaction, input:
  * from a Canadian local number, and the text must reach the receptionist, by
  * its code or by the number. `businessPage` is the business page, which the
  * default receptionist answers and which carries no code, as its sign doesn't.
+ * For the channel "whatsapp", what its link to WhatsApp opens a chat with:
+ * AI_WHATSAPP_REPLIES_ENABLED and Answer WhatsApp must be on instead, and the
+ * business's WhatsApp number online.
  */
-export async function pageTextInviteInTransaction(tx: DatabaseTransaction, input: { businessId: string; receptionistId: string; businessPage: boolean }): Promise<PageTextInvite | null> {
-  if (!isTextRepliesEnabled(process.env)) return null;
-  const number = await textReplyNumberInTransaction(tx, input);
+export async function pageTextInviteInTransaction(tx: DatabaseTransaction, input: { businessId: string; receptionistId: string; businessPage: boolean; channel?: TextChannel | undefined }): Promise<PageTextInvite | null> {
+  const channel = input.channel ?? "sms";
+  if (!isChannelRepliesEnabled(channel, process.env)) return null;
+  const number = channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await textReplyNumberInTransaction(tx, input);
   if (!number || await loadTextReplyModeInTransaction(tx, input) === "off") return null;
-  // The receptionist's own switch, and whom a new text to the number reaches, as receiveInboundSms picks it.
+  // The receptionist's own switch, and whom a new text to the number reaches, as receiveInboundSms picks it:
+  // the default receptionist for a number that is only on WhatsApp.
   const result = await tx.execute<{ answers: boolean; reaches: string | null }>(sql`
     select
       coalesce((
         select switch.answers from public.text_reply_receptionists switch
         where switch.business_id = ${input.businessId}::uuid and switch.receptionist_id = ${input.receptionistId}::uuid
       ), true) as answers,
-      (
-        select app.effective_receptionist(number.business_id, number.receptionist_id) from public.phone_numbers number
+      app.effective_receptionist(${input.businessId}::uuid, (
+        select number.receptionist_id from public.phone_numbers number
         where number.business_id = ${input.businessId}::uuid and number.e164 = ${number} and number.status <> 'reclaimed'
         order by number.created_at desc, number.id limit 1
-      ) as reaches`);
+      )) as reaches`);
   const row = result.rows[0];
   if (!row?.answers) return null;
   const code = input.businessPage ? null : await receptionistTextCodeInTransaction(tx, input);

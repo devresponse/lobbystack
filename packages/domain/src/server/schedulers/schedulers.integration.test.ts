@@ -466,6 +466,28 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("logs a booking it can neither keep nor cancel in the scheduler, without naming the person", async () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const lines = () => written.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((line) => line.message === "scheduler.cancel_failed");
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      const connectionId = await connect();
+      await link(connectionId);
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      fake.scheduler.cancel = async () => { throw new SchedulerError("unavailable", "Calendly didn't answer."); };
+      await expect(rescheduleSchedulerCopy({ ...worker, db: refusingWrites(worker.db, appointments) }, { businessId, appointmentId, startsAt: later, change: { source: "caller" } })).rejects.toThrow("The database refused the change.");
+      const failed = { level: "error", message: "scheduler.cancel_failed", businessId, connectionId, error: "Calendly didn't answer." };
+      expect(lines()).toEqual([{ ...failed, bookingId: "booking-2" }]);
+
+      const latest = at(4, 9);
+      fake.state.open = [latest];
+      await expect(bookAppointment({ ...worker, db: refusingWrites(worker.db, schedulerBookings) }, { businessId, serviceId, startsAt: latest, timezone, contactPhone: "+14165550101", contactName: "Bo", contactEmail: "bo@example.invalid", sourceChannel: "voice" })).rejects.toThrow("The database refused the change.");
+      expect(lines().slice(1)).toEqual([{ ...failed, bookingId: "booking-3" }]);
+    });
+  });
+
   it("cancels Calendly's new booking when the API request that moved it doesn't commit, and leaves Cal.com's move for the copy to follow", async () => {
     await rollbackTest(async (tx) => {
       const calendly = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);

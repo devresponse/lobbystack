@@ -6,6 +6,7 @@ import { appointments, auditLogs, contacts, enqueueOutbox, schedulerBookings, sc
 import type { SchedulerBooking } from "@lobbystack/providers/schedulers/types";
 import { SchedulerError } from "@lobbystack/providers/schedulers/types";
 import type { AvailabilitySlot } from "@lobbystack/shared";
+import { logEvent } from "@lobbystack/telemetry/node";
 
 import { BookingUnavailableError } from "../../availability";
 import type { ApiAudit } from "../appointmentChangeAudit";
@@ -274,11 +275,7 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   }
   forgetSchedulerOpenTimes(route.connectionId);
   const made = booking;
-  // An API request's transaction can be over by then, so it isn't used for the token.
-  const cancelThere = async () => {
-    await withSchedulerToken(asSchedulerWorker(context), target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
-    forgetSchedulerOpenTimes(route.connectionId);
-  };
+  const cancelThere = async () => await cancelUnkeptBooking(context, target(route, input.businessId), made.id, "The booking could not be completed.");
   // The event type was made to need the host's confirmation after it was linked: nobody hears that a time is theirs while the host can still refuse it.
   if (made.status === "pending") {
     await cancelThere();
@@ -293,6 +290,17 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   }
   context.onRollback?.(cancelThere);
   return { ...copy, bookedIn: route.provider };
+}
+
+/**
+ * Cancels a booking LobbyStack made in the scheduler and can't keep. An API
+ * request's transaction can be over by then, so the token is read outside it.
+ * When this fails too, only the log says which time the scheduler still holds.
+ */
+export async function cancelUnkeptBooking(context: DomainContext, connection: ReturnType<typeof target>, bookingId: string, reason: string): Promise<void> {
+  await withSchedulerToken(asSchedulerWorker(context), connection, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason }))
+    .catch((error: unknown) => logEvent("error", "scheduler.cancel_failed", { businessId: connection.businessId, connectionId: connection.connectionId, bookingId, error }));
+  forgetSchedulerOpenTimes(connection.connectionId);
 }
 
 /**

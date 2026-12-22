@@ -8,8 +8,8 @@ import { changeAudit, type AppointmentChangeSource } from "../appointmentChangeA
 import { consumeAppointmentChangeVerificationInTransaction } from "../appointmentChanges";
 import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
-import { asSchedulerWorker, schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
-import { bookingMadeAnyway, checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
+import { schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
+import { bookingMadeAnyway, cancelUnkeptBooking, checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
 
 type Moved = { appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date };
 
@@ -116,11 +116,7 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
   forgetSchedulerOpenTimes(row.connectionId);
   const made = booking;
   const replaced = person !== undefined;
-  // As for a first booking, an API request's transaction can be over by then.
-  const cancelNew = async (reason: string) => {
-    await withSchedulerToken(asSchedulerWorker(context), target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason })).catch(() => undefined);
-    forgetSchedulerOpenTimes(row.connectionId);
-  };
+  const cancelNew = async (why: string) => await cancelUnkeptBooking(context, target, made.id, why);
   let moved: { revision: number } | null;
   try {
     moved = await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {

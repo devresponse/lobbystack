@@ -908,16 +908,32 @@ describe.skipIf(!client)("what the team reads when a reply goes wrong", () => {
     });
   });
 
-  it("says when more replies come: a pack's run out until another pack, a plan's until next month", async () => {
+  it("says when more replies come: a pack's run out until another pack, a plan's until next month, and Free includes none next month either", async () => {
     await rollbackTest(async (tx) => {
-      const prepaid = await seed(tx);
-      await asWorker(tx);
-      await recordQuietTextReply({ db: prepaid.db }, { ...prepaid.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "prepaid" });
-      expect((await prepaid.alerts()).find((alert) => alert.subject === "Text replies paused for the business")?.body).toContain("with another pack, or on a monthly plan");
-      const monthly = await seed(tx);
-      await asWorker(tx);
-      await recordQuietTextReply({ db: monthly.db }, { ...monthly.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "starter" });
-      expect((await monthly.alerts()).find((alert) => alert.subject === "Text replies paused for the business")?.body).toContain("next month, or on another plan or a pack");
+      const more = async (plan: string) => {
+        const shop = await seed(tx);
+        await asWorker(tx);
+        await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan });
+        return (await shop.alerts()).find((alert) => alert.subject === "Text replies paused for the business")?.body.split(": ")[1];
+      };
+      expect(await more("prepaid")).toBe("with another pack. Open the inbox to reply.");
+      expect(await more("free_cloud")).toBe("with a plan or a pack that includes them. Open the inbox to reply.");
+      expect(await more("starter")).toBe("next month, or on another plan or a pack. Open the inbox to reply.");
+    });
+  });
+
+  it("tells the owner of two businesses about each one whose replies are paused, on the same day", async () => {
+    await rollbackTest(async (tx) => {
+      const shops = [await seed(tx), await seed(tx)];
+      await asOwner(tx);
+      await tx.update(businessMemberships).set({ userId: shops[0]!.owner }).where(eq(businessMemberships.businessId, shops[1]!.businessId));
+      for (const shop of shops) {
+        const second = await shop.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(4) });
+        await asWorker(tx);
+        await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "allowance_used", alert: "allowance", plan: "prepaid" });
+        await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" });
+        expect((await shop.alerts()).map((alert) => alert.subject)).toEqual(expect.arrayContaining(["Text replies paused for the business", "Text replies paused for now"]));
+      }
     });
   });
 });
@@ -957,7 +973,7 @@ describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
       expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" })).toBe(true);
       const alerts = await shop.alerts();
       expect(alerts).toHaveLength(3);
-      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:deployment:${today()}`, subject: "Text replies paused for now", body: expect.stringContaining("can't answer texts right now") }]));
+      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:deployment:${shop.businessId}:${today()}`, subject: "Text replies paused for now", body: expect.stringContaining("can't answer texts right now") }]));
       expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "cap_deployment_day" }, { outcome: "quiet", reason: "cap_deployment_day" }]);
       expect(await shop.conversation()).toMatchObject({ state: "ai_active" });
     });
@@ -1161,7 +1177,7 @@ describe.skipIf(!client)("the reply's share of the allowance", () => {
       expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "allowance_used", alert: "allowance" })).toBe(true);
       const alerts = await shop.alerts();
       expect(alerts).toHaveLength(3);
-      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:allowance:${today()}`, subject: "Text replies paused for the business", body: expect.stringContaining("used all the replies to texts") }]));
+      expect(alerts).toEqual(expect.arrayContaining([todaysAlert(shop.textId), todaysAlert(second), { eventKey: `pausedSms:allowance:${shop.businessId}:${today()}`, subject: "Text replies paused for the business", body: expect.stringContaining("used all the replies to texts") }]));
       expect(await shop.runs()).toMatchObject([{ outcome: "quiet", reason: "allowance_used" }, { outcome: "quiet", reason: "allowance_used" }]);
       expect(await usageOf(tx, shop)).toBeNull();
     });

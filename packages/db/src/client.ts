@@ -114,7 +114,9 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
  *
  * Re-running is safe: the callback runs again in full, and the work it leaves
  * behind for other services goes through the outbox, which is written in the
- * same transaction and so is rolled back with it.
+ * same transaction and so is rolled back with it. Keep it so: what a callback
+ * does elsewhere must bear doing twice, as writing a calendar event under the
+ * appointment's own ID does.
  */
 const RETRYABLE_TRANSACTION_ERRORS = new Set(["40001", "40P01"]);
 

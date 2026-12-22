@@ -700,6 +700,7 @@ On `develop/sms`, since fork PR #334, the worker's `sms.answer` job logs `text_r
 - The worker, when it starts without email: "SMTP_HOST is missing. Authentication email jobs will fail until email delivery is configured." ([7.17](#717-emails-or-texts-not-going-out)).
 - The admin, without `TRUSTED_CLIENT_IP_HEADER`: "[trusted-client-ip] TRUSTED_CLIENT_IP_HEADER is not configured; …". The chat's and browser calls' limits per visitor's IP address then don't apply (`apps/admin/src/lib/widget-policy.ts:23-26`). On Railway, since fork PR #174, a production admin without it doesn't start ([8.2](part-8-troubleshooting.md#82-builds-and-start-up)).
 - The admin, without Turnstile's keys or with `WIDGET_TURNSTILE=false`: a `widget.turnstile_off` line as it starts. The receptionist then answers website chats without Turnstile's check ([website widget](../../features/website-widget.md#stop-scripts-from-spending-a-businesss-chats)).
+- The admin, with `PACKAGES_ENABLED` on and no `RESEND_WEBHOOK_SECRET`: an `info_package.resend_webhook_off` line as it starts, since fork PR #382. If the worker sends package emails through Resend, no bounce or spam complaint then stops an address or pauses a business, though every business shares the sending domain: [set up the webhook](../../providers/resend.md#set-up-the-webhook). The admin can't see how the worker sends them, so the line is also there with another mail server, where there is nothing to set.
 
 **PostHog**
 

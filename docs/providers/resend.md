@@ -65,7 +65,7 @@ Each email carries an idempotency key, `info-package:<delivery id>`, so a retrie
 
 ### Set up the webhook
 
-Resend signs every call a webhook makes with a secret that belongs to that webhook. The admin's `/api/webhooks/resend` (`apps/admin/app/api/webhooks/resend/route.ts`) checks each call against `RESEND_WEBHOOK_SECRET`, so only Resend can tell it that an email was delivered, bounced or marked as spam. Without the secret, the route answers 503 and package emails stay **Sent**.
+Resend signs every call a webhook makes with a secret that belongs to that webhook. The admin's `/api/webhooks/resend` (`apps/admin/app/api/webhooks/resend/route.ts`) checks each call against `RESEND_WEBHOOK_SECRET`, so only Resend can tell it that an email was delivered, bounced or marked as spam. Without the secret, the route answers 503 and package emails stay **Sent**. Since fork PR #382, an admin with `PACKAGES_ENABLED` on and no secret says so in its log as it starts (`info_package.resend_webhook_off`).
 
 Do this on each deployment that runs `develop/autoresponder`:
 

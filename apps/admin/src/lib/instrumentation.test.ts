@@ -141,6 +141,38 @@ describe("email verification startup warning", () => {
   });
 });
 
+// docs/providers/resend.md#set-up-the-webhook
+describe("package emails without Resend's webhook startup warning", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_RUNTIME", "nodejs");
+    vi.stubEnv("NODE_ENV", "production");
+    for (const name of ["BETTER_AUTH_SECRET", "INTERNAL_SERVICE_SECRET", "INTERNAL_SERVICE_TOKEN", "WIDGET_SESSION_SECRET", "ENCRYPTION_KEY", "OTP_HASH_SECRET", "LOCAL_STORAGE_SIGNING_SECRET"]) {
+      vi.stubEnv(name, "strong-production-fixture-secret-12345");
+    }
+    vi.stubEnv("STORAGE_PROVIDER", "local");
+    mocks.getDatabase.mockImplementation((role: DatabaseRole) => ownRole(role));
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    ["packages on without its secret", { PACKAGES_ENABLED: "true", RESEND_WEBHOOK_SECRET: " " }, 1],
+    ["packages on with it", { PACKAGES_ENABLED: "true", RESEND_WEBHOOK_SECRET: "whsec_fixture" }, 0],
+    ["packages off", { PACKAGES_ENABLED: "false", RESEND_WEBHOOK_SECRET: undefined }, 0],
+    ["a build", { PACKAGES_ENABLED: "true", RESEND_WEBHOOK_SECRET: undefined, NEXT_PHASE: "phase-production-build" }, 0],
+  ] as const)("with %s", async (_label, environment, lines) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    for (const [key, value] of Object.entries(environment)) vi.stubEnv(key, value);
+    await expect(register()).resolves.toBeUndefined();
+    const said = warn.mock.calls.map(([line]) => String(line)).filter((line) => line.includes("info_package.resend_webhook_off"));
+    expect(said).toHaveLength(lines);
+    for (const line of said) expect(JSON.parse(line)).toMatchObject({ level: "warn", message: "info_package.resend_webhook_off", detail: expect.stringContaining("RESEND_WEBHOOK_SECRET is missing") });
+  });
+});
+
 describe("billing provider startup validation", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_RUNTIME", "nodejs");

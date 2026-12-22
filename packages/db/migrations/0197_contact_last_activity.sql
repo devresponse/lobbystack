@@ -17,14 +17,19 @@
 --    message or appointment that has started raises it. A row that moves to
 --    another contact or changes its time, and a row deleted, work it out
 --    again for the contact it leaves.
--- 3. A raise never waits for a contact row another transaction holds: a text
---    that arrives while the receptionist answers the last one could otherwise
---    wait for the reply's transaction while that waits for the text's
---    conversation, and PostgreSQL would stop one with a deadlock. A raise
---    skipped that way is made by app.refresh_contact_activity, which the
+-- 3. Those triggers run as the transaction commits (constraint triggers,
+--    deferred), after everything else it does, so it never holds the contact
+--    while it waits for another row. Run as each statement ends, a reply saved
+--    while a STOP came in held the contact and waited for the conversation,
+--    while the STOP held the conversation and waited to opt the contact out,
+--    and PostgreSQL ended one of them with a deadlock. Each reads its row
+--    again, as it is then: one deleted since raises nothing. Deletes work the
+--    time out as their statement ends, as they need the rows they removed.
+-- 4. A raise never waits for a contact another transaction holds either. A
+--    raise skipped that way is made by app.refresh_contact_activity, which the
 --    worker runs every five minutes (activity.refresh). It also counts an
 --    appointment once its start has passed, which no write marks.
--- 4. 0198 fills the time in for the contacts that already exist.
+-- 5. 0198 fills the time in for the contacts that already exist.
 --
 -- The release still serving while the deploy finishes never reads the column,
 -- and the triggers keep it current for the rows that release writes.
@@ -67,7 +72,7 @@ $$;
 REVOKE ALL ON FUNCTION app.contact_last_activity(uuid, uuid) FROM PUBLIC;
 
 -- Raises a contact's time to p_at, unless another transaction holds the
--- contact (see 3. above). A contact with no time yet, one 0198 hasn't reached,
+-- contact (see 4. above). A contact with no time yet, one 0198 hasn't reached,
 -- gets the whole of it worked out instead.
 CREATE OR REPLACE FUNCTION app.raise_contact_last_activity(p_business_id uuid, p_contact_id uuid, p_at timestamptz)
 RETURNS void
@@ -141,19 +146,28 @@ CREATE TRIGGER contacts_last_activity_default
   BEFORE INSERT ON public.contacts
   FOR EACH ROW EXECUTE FUNCTION app.contact_last_activity_default();
 
--- Calls: a call raises its contact's time to its start.
+-- Calls: a call raises its contact's time to its start, as the call is when
+-- the transaction commits.
 CREATE OR REPLACE FUNCTION app.call_contact_activity()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_catalog
 AS $$
+DECLARE
+  v_contact_id uuid;
+  v_started_at timestamptz;
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.contact_id IS NOT NULL
     AND (OLD.contact_id IS DISTINCT FROM NEW.contact_id OR NEW.started_at < OLD.started_at) THEN
     PERFORM app.recount_contact_last_activity(OLD.business_id, OLD.contact_id);
   END IF;
-  PERFORM app.raise_contact_last_activity(NEW.business_id, NEW.contact_id, NEW.started_at);
+  SELECT contact_call.contact_id, contact_call.started_at INTO v_contact_id, v_started_at
+  FROM public.calls contact_call
+  WHERE contact_call.id = NEW.id AND contact_call.business_id = NEW.business_id;
+  IF FOUND THEN
+    PERFORM app.raise_contact_last_activity(NEW.business_id, v_contact_id, v_started_at);
+  END IF;
   RETURN NULL;
 END
 $$;
@@ -161,18 +175,21 @@ $$;
 REVOKE ALL ON FUNCTION app.call_contact_activity() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS calls_contact_activity_insert ON public.calls;
-CREATE TRIGGER calls_contact_activity_insert
+CREATE CONSTRAINT TRIGGER calls_contact_activity_insert
   AFTER INSERT ON public.calls
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (NEW.contact_id IS NOT NULL)
   EXECUTE FUNCTION app.call_contact_activity();
 
 DROP TRIGGER IF EXISTS calls_contact_activity_update ON public.calls;
-CREATE TRIGGER calls_contact_activity_update
+CREATE CONSTRAINT TRIGGER calls_contact_activity_update
   AFTER UPDATE OF contact_id, started_at ON public.calls
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (OLD.contact_id IS DISTINCT FROM NEW.contact_id OR OLD.started_at IS DISTINCT FROM NEW.started_at)
   EXECUTE FUNCTION app.call_contact_activity();
 
--- Messages: a message raises the time of the contact its conversation names.
+-- Messages: a message raises the time of the contact its conversation names,
+-- as both are when the transaction commits.
 CREATE OR REPLACE FUNCTION app.message_contact_activity()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -181,6 +198,8 @@ SET search_path = public, pg_catalog
 AS $$
 DECLARE
   v_contact_id uuid;
+  v_conversation_id uuid;
+  v_created_at timestamptz;
 BEGIN
   IF TG_OP = 'UPDATE' THEN
     SELECT conversation.contact_id INTO v_contact_id
@@ -188,10 +207,16 @@ BEGIN
     WHERE conversation.id = OLD.conversation_id AND conversation.business_id = OLD.business_id;
     PERFORM app.recount_contact_last_activity(OLD.business_id, v_contact_id);
   END IF;
+  SELECT conversation_message.conversation_id, conversation_message.created_at INTO v_conversation_id, v_created_at
+  FROM public.messages conversation_message
+  WHERE conversation_message.id = NEW.id AND conversation_message.business_id = NEW.business_id;
+  IF NOT FOUND THEN
+    RETURN NULL;
+  END IF;
   SELECT conversation.contact_id INTO v_contact_id
   FROM public.conversations conversation
-  WHERE conversation.id = NEW.conversation_id AND conversation.business_id = NEW.business_id;
-  PERFORM app.raise_contact_last_activity(NEW.business_id, v_contact_id, NEW.created_at);
+  WHERE conversation.id = v_conversation_id AND conversation.business_id = NEW.business_id;
+  PERFORM app.raise_contact_last_activity(NEW.business_id, v_contact_id, v_created_at);
   RETURN NULL;
 END
 $$;
@@ -199,28 +224,36 @@ $$;
 REVOKE ALL ON FUNCTION app.message_contact_activity() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS messages_contact_activity_insert ON public.messages;
-CREATE TRIGGER messages_contact_activity_insert
+CREATE CONSTRAINT TRIGGER messages_contact_activity_insert
   AFTER INSERT ON public.messages
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION app.message_contact_activity();
 
 DROP TRIGGER IF EXISTS messages_contact_activity_update ON public.messages;
-CREATE TRIGGER messages_contact_activity_update
+CREATE CONSTRAINT TRIGGER messages_contact_activity_update
   AFTER UPDATE OF conversation_id, created_at ON public.messages
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (OLD.conversation_id IS DISTINCT FROM NEW.conversation_id OR OLD.created_at IS DISTINCT FROM NEW.created_at)
   EXECUTE FUNCTION app.message_contact_activity();
 
--- Conversations: a chat linked to a contact brings its messages to that
--- contact, and the contact it leaves is worked out again.
+-- Conversations: a chat linked to a contact brings its messages to the contact
+-- it names when the transaction commits, and the contact it leaves is worked
+-- out again.
 CREATE OR REPLACE FUNCTION app.conversation_contact_activity()
 RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_catalog
 AS $$
+DECLARE
+  v_contact_id uuid;
 BEGIN
   PERFORM app.recount_contact_last_activity(OLD.business_id, OLD.contact_id);
-  IF NEW.contact_id IS NOT NULL THEN
-    PERFORM app.raise_contact_last_activity(NEW.business_id, NEW.contact_id, (
+  SELECT conversation.contact_id INTO v_contact_id
+  FROM public.conversations conversation
+  WHERE conversation.id = NEW.id AND conversation.business_id = NEW.business_id;
+  IF v_contact_id IS NOT NULL THEN
+    PERFORM app.raise_contact_last_activity(NEW.business_id, v_contact_id, (
       SELECT max(conversation_message.created_at) FROM public.messages conversation_message
       WHERE conversation_message.conversation_id = NEW.id AND conversation_message.business_id = NEW.business_id
     ));
@@ -232,8 +265,9 @@ $$;
 REVOKE ALL ON FUNCTION app.conversation_contact_activity() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS conversations_contact_activity_update ON public.conversations;
-CREATE TRIGGER conversations_contact_activity_update
+CREATE CONSTRAINT TRIGGER conversations_contact_activity_update
   AFTER UPDATE OF contact_id ON public.conversations
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (OLD.contact_id IS DISTINCT FROM NEW.contact_id)
   EXECUTE FUNCTION app.conversation_contact_activity();
 
@@ -245,13 +279,19 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public, pg_catalog
 AS $$
+DECLARE
+  v_contact_id uuid;
+  v_starts_at timestamptz;
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.starts_at <= now()
     AND (OLD.contact_id IS DISTINCT FROM NEW.contact_id OR NEW.starts_at < OLD.starts_at OR NEW.starts_at > now()) THEN
     PERFORM app.recount_contact_last_activity(OLD.business_id, OLD.contact_id);
   END IF;
-  IF NEW.starts_at <= now() THEN
-    PERFORM app.raise_contact_last_activity(NEW.business_id, NEW.contact_id, NEW.starts_at);
+  SELECT appointment.contact_id, appointment.starts_at INTO v_contact_id, v_starts_at
+  FROM public.appointments appointment
+  WHERE appointment.id = NEW.id AND appointment.business_id = NEW.business_id;
+  IF FOUND AND v_starts_at <= now() THEN
+    PERFORM app.raise_contact_last_activity(NEW.business_id, v_contact_id, v_starts_at);
   END IF;
   RETURN NULL;
 END
@@ -260,13 +300,15 @@ $$;
 REVOKE ALL ON FUNCTION app.appointment_contact_activity() FROM PUBLIC;
 
 DROP TRIGGER IF EXISTS appointments_contact_activity_insert ON public.appointments;
-CREATE TRIGGER appointments_contact_activity_insert
+CREATE CONSTRAINT TRIGGER appointments_contact_activity_insert
   AFTER INSERT ON public.appointments
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW EXECUTE FUNCTION app.appointment_contact_activity();
 
 DROP TRIGGER IF EXISTS appointments_contact_activity_update ON public.appointments;
-CREATE TRIGGER appointments_contact_activity_update
+CREATE CONSTRAINT TRIGGER appointments_contact_activity_update
   AFTER UPDATE OF contact_id, starts_at ON public.appointments
+  DEFERRABLE INITIALLY DEFERRED
   FOR EACH ROW WHEN (OLD.contact_id IS DISTINCT FROM NEW.contact_id OR OLD.starts_at IS DISTINCT FROM NEW.starts_at)
   EXECUTE FUNCTION app.appointment_contact_activity();
 

@@ -28,6 +28,10 @@ afterAll(async () => { await client?.pool.end(); });
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
   await expect(client!.db.transaction(async (tx) => {
+    // The triggers raise a contact's time as the transaction that writes the
+    // row commits. One that never commits asks for them at the end of each
+    // statement instead.
+    await tx.execute(sql`set constraints all immediate`);
     await run(tx);
     throw rollback;
   })).rejects.toBe(rollback);
@@ -214,6 +218,78 @@ describe.skipIf(!client)("each contact's last activity", () => {
       expect(await tx.select({ id: contacts.id }).from(contacts).where(eq(contacts.businessId, seeded.businessId))).toEqual([]);
       expect(await stored(tx, otherContact)).toEqual(FIRST_CALL);
     });
+  });
+
+  it("leaves the time alone for a call, a text and an appointment saved and deleted in one transaction", async () => {
+    const seeded = await seedBusiness(client!.db);
+    try {
+      const createdAt = new Date(Date.now() - 2 * 3_600_000), recently = new Date(Date.now() - 60_000);
+      const [contact] = await client!.db.insert(contacts).values({ businessId: seeded.businessId, phone: "+16045550197", createdAt }).returning({ id: contacts.id });
+      // Committed, since the time is raised as the transaction that writes the row commits.
+      await client!.db.transaction(async (tx) => {
+        const [conversation] = await tx.insert(conversations).values({ businessId: seeded.businessId, contactId: contact!.id, channel: "sms" }).returning({ id: conversations.id });
+        const [call] = await tx.insert(calls).values({ businessId: seeded.businessId, conversationId: conversation!.id, contactId: contact!.id, provider: "twilio", providerCallId: `CA${randomUUID().replaceAll("-", "")}`, transport: "voice", status: "completed", startedAt: recently }).returning({ id: calls.id });
+        const [message] = await tx.insert(messages).values({ businessId: seeded.businessId, conversationId: conversation!.id, direction: "inbound", channel: "sms", body: "Hello", createdAt: recently }).returning({ id: messages.id });
+        const [appointment] = await tx.insert(appointments).values({ businessId: seeded.businessId, contactId: contact!.id, serviceId: seeded.serviceId, staffId: seeded.staffId, startsAt: recently, endsAt: new Date(recently.getTime() + 30 * 60_000), timezone: "UTC", sourceChannel: "voice" }).returning({ id: appointments.id });
+        await tx.delete(calls).where(eq(calls.id, call!.id));
+        await tx.delete(messages).where(eq(messages.id, message!.id));
+        await tx.delete(appointments).where(eq(appointments.id, appointment!.id));
+      });
+      expect(await stored(client!.db, contact!.id)).toEqual(createdAt);
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, seeded.businessId));
+      await client!.db.delete(users).where(eq(users.id, seeded.userId));
+    }
+  });
+
+  it("never deadlocks a STOP that comes in while the receptionist's reply is being saved", async () => {
+    const seeded = await seedBusiness(client!.db);
+    const reply = await client!.pool.connect();
+    const inbound = await client!.pool.connect();
+    try {
+      const createdAt = new Date(Date.now() - 2 * 3_600_000);
+      const [contact] = await client!.db.insert(contacts).values({ businessId: seeded.businessId, phone: "+16045550198", createdAt }).returning({ id: contacts.id });
+      const [conversation] = await client!.db.insert(conversations).values({ businessId: seeded.businessId, contactId: contact!.id, channel: "sms" }).returning({ id: conversations.id });
+      // Each side as the worker writes it: a message, then its conversation (sms.ts, conversations.ts).
+      const begin = async (connection: typeof reply) => {
+        await connection.query("begin");
+        await connection.query("set local role lobbystack_worker");
+        await connection.query("select set_config('app.user_id', '', true), set_config('app.business_id', $1, true), set_config('app.actor_type', 'worker', true)", [seeded.businessId]);
+      };
+      const saveMessage = (connection: typeof reply, direction: "inbound" | "outbound", body: string, at: Date) =>
+        connection.query("insert into messages (business_id, conversation_id, direction, channel, body, created_at) values ($1, $2, $3, 'sms', $4, $5)", [seeded.businessId, conversation!.id, direction, body, at]);
+      const touchConversation = (connection: typeof reply) =>
+        connection.query("update conversations set updated_at = now() where id = $1 and business_id = $2", [conversation!.id, seeded.businessId]);
+      const replyAt = new Date(Date.now() - 60_000), stopAt = new Date(Date.now() - 30_000);
+
+      await begin(reply);
+      const replyPid = (await reply.query<{ pid: number }>("select pg_backend_pid() as pid")).rows[0]!.pid;
+      await saveMessage(reply, "outbound", "We're open until 5.", replyAt);
+      await begin(inbound);
+      await saveMessage(inbound, "inbound", "STOP", stopAt);
+      await touchConversation(inbound);
+      // The reply's conversation update waits for the STOP's transaction...
+      const replySaved = touchConversation(reply).then(() => reply.query("commit"));
+      for (let tries = 0; ; tries += 1) {
+        const [waiting] = (await client!.db.execute<{ waiting: boolean }>(sql`select wait_event_type = 'Lock' as waiting from pg_stat_activity where pid = ${replyPid}`)).rows;
+        if (waiting?.waiting) break;
+        if (tries > 200) throw new Error("The reply's conversation update never waited.");
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      // ...so the STOP, which opts the contact out, must not wait for the reply.
+      await inbound.query("update contacts set sms_consent_status = 'opted_out', updated_at = now() where id = $1 and business_id = $2", [contact!.id, seeded.businessId]);
+      await inbound.query("commit");
+      await replySaved;
+
+      expect(await stored(client!.db, contact!.id)).toEqual(stopAt);
+    } finally {
+      await reply.query("rollback").catch(() => undefined);
+      await inbound.query("rollback").catch(() => undefined);
+      reply.release();
+      inbound.release();
+      await client!.db.delete(businesses).where(eq(businesses.id, seeded.businessId));
+      await client!.db.delete(users).where(eq(users.id, seeded.userId));
+    }
   });
 });
 

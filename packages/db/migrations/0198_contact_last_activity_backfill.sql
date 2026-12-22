@@ -12,10 +12,10 @@
 -- five minutes at most.
 --
 -- It needs a role that sees every row, as 0073 does: under row-level security
--- the update would match nothing, so any other role skips it with a notice,
--- and the worker's pass fills the times in instead: batches of 1,000 for up
--- to 15 seconds every five minutes, about 80,000 contacts a run on the bench.
--- Production migrates as the table owner's superuser.
+-- the update would match nothing, so any other role skips it with a notice.
+-- The worker's pass can't fill the times in then either, as 0197's functions
+-- run as the role that made them, so those contacts sort last. The guide's
+-- migrate signs in as the database's superuser (part 4.5, step 2).
 
 SET LOCAL lock_timeout = '5s';
 

@@ -7,7 +7,7 @@ import { isLiveSubscriptionState, lockBillingAccount } from "./billing";
 import { expirePackInTransaction, lockBusinessPacks, newestLivePack, PACK_LOW_BALANCE_SHARE, PACK_NOTICE_RUN_DELAY_MS, PACK_RECLAIM_REASON, packBalance, packSecondsLeft, readLivePacks, schedulePackNumberReleaseInTransaction, type LivePack, type PackBalance } from "./billingPacks";
 import type { DomainContext } from "./context";
 import { lockBusinessNumberClaims } from "./phoneNumbers";
-import { enqueueReceptionistAllowanceCheck } from "./receptionists";
+import { enqueueReceptionistAllowanceCheck, refreshSnapshotForReceptionists } from "./receptionists";
 import { loadBusinessPlanLimits } from "./usage";
 
 // The end of a business's prepaid packs (billing.expirePacks,
@@ -157,6 +157,9 @@ async function settleEndedPacks(tx: DatabaseTransaction, input: { businessId: st
       releaseAt = await schedulePackNumberReleaseInTransaction(tx, { businessId, releaseAt: new Date(Math.max(lastEnded + PACK_NUMBER_GRACE_MS, now.getTime())) });
       if (releaseAt) await tx.insert(auditLogs).values({ businessId, eventType: "billing.pack_number_release_set", entityType: "business", entityId: businessId, payload: { releaseAt: releaseAt.toISOString(), reason: PACK_RECLAIM_REASON } });
     }
+  } else if (!input.live.length) {
+    // A frozen pack keeps the receptionists and the number, but until its dispute is won the plan is Free, which sends no info packages.
+    await refreshSnapshotForReceptionists(tx, businessId, "pack_ended");
   }
   await tx.update(billingPacks).set({ notices: sql`array_append(${billingPacks.notices}, 'ended')`, updatedAt: new Date() })
     .where(and(eq(billingPacks.businessId, businessId), inArray(billingPacks.id, ended.map((pack) => pack.id))));

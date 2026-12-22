@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { billingAccounts, contacts, infoPackageDeliveries, infoPackageSettings, outboxMessages, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts, contacts, infoPackageDeliveries, infoPackageSettings, outboxMessages, providerEvents, storageObjects, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { snapshotForReceptionist } from "../../snapshot";
+import { endManagedPlanInTransaction, reconcileBillingProviderEvent, setManagedPlanInTransaction } from "../billing";
 import { refreshBusinessSnapshot } from "../knowledge";
 import { getCachedBusinessSnapshot } from "../snapshotCache";
 import { listInfoPackageDeliveriesInTransaction } from "./deliveries";
@@ -106,6 +107,35 @@ describe.skipIf(!client)("info packages in the snapshot", () => {
       const main = snapshotForReceptionist(stored!, seeded.mainId);
       expect(main.packagesOffered).toBeUndefined();
       expect(main).not.toHaveProperty("infoPackages");
+    });
+  });
+
+  it("follows the plan as it ends, comes back, and is set or ended by the operator", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const { businessId } = seeded;
+      await activePackage(tx, seeded);
+      let offers = names(await offered(tx, seeded), seeded.mainId);
+      /** What the main receptionist offers after a step: read again only when the step queued a refresh, as the worker builds the snapshot. */
+      const offeredAfter = async (step: (context: { db: Database }) => Promise<unknown>) => {
+        await tx.delete(outboxMessages).where(eq(outboxMessages.businessId, businessId));
+        await worker(tx, step);
+        const queued = await tx.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh")));
+        if (queued.length) offers = names(await offered(tx, seeded), seeded.mainId);
+        return offers;
+      };
+      const subscription = async (eventType: string, status: string) => {
+        const [event] = await tx.insert(providerEvents).values({ businessId, provider: "polar", providerEventId: `evt-${randomUUID()}`, eventType, payload: { billingKey: `business:${businessId}`, subscriptionId: "sub_packages", plan: "pro", status, billingInterval: "monthly" } }).returning({ id: providerEvents.id });
+        return await offeredAfter((context) => reconcileBillingProviderEvent(context, { businessId, providerEventId: event!.id }));
+      };
+      const operator = (run: (scoped: DatabaseTransaction) => Promise<unknown>) => offeredAfter((context) => withBusinessTransaction(context.db, { businessId, actorType: "worker" }, run));
+
+      expect(await subscription("subscription.active", "active")).toEqual(["Move-in package"]);
+      expect(await subscription("subscription.revoked", "canceled")).toEqual([]);
+      expect(await subscription("subscription.active", "active")).toEqual(["Move-in package"]);
+      expect(await subscription("subscription.revoked", "canceled")).toEqual([]);
+      expect(await operator((scoped) => setManagedPlanInTransaction(scoped, { businessId }))).toEqual(["Move-in package"]);
+      expect(await operator((scoped) => endManagedPlanInTransaction(scoped, { businessId }))).toEqual([]);
     });
   });
 });

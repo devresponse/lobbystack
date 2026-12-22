@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOriginal<typeof import("@lobbystack/domain")>(), requestInfoPackageForConversation: vi.fn(), shareInfoPackageLinkForConversation: vi.fn(), shareInfoPackageLinkForCall: vi.fn() }));
 
-import { requestInfoPackageForConversation, shareInfoPackageLinkForCall, shareInfoPackageLinkForConversation } from "@lobbystack/domain";
+import { countKnowledgeTokens, requestInfoPackageForConversation, shareInfoPackageLinkForCall, shareInfoPackageLinkForConversation } from "@lobbystack/domain";
 import { receptionistInstructions } from "./agent";
 import { infoPackageList, infoPackageQueuedText, linkableInfoPackages, offeredInfoPackages, websiteCallShowsPackageLinks, type InfoPackageHooks } from "./infoPackages";
 import { buildLiveInstructions } from "./instructions";
@@ -574,12 +574,18 @@ describe("what the receptionist is told about info packages", () => {
     expect(receptionistInstructions({ context: { ...call, channel: "web_voice", intakeOnly: true } })).not.toMatch(/info package/i);
   });
 
-  it("keeps the list inside its budget, leaving out a package too long for what's left", () => {
-    const long = (index: number): SnapshotInfoPackage => ({ id: `id-${index}`, name: `Package ${index}`, offerWhen: "when someone asks about ".concat("the building's rules and the move-in day schedule ".repeat(5)).trim(), contents: Array.from({ length: 8 }, (_, item) => `Document ${item} with a long descriptive name`) });
-    const lines = infoPackageList(Array.from({ length: 10 }, (_, index) => long(index)));
-    expect(lines.length).toBeGreaterThan(2);
-    expect(lines.length).toBeLessThan(10);
+  it("keeps the list inside its budget, naming a package too long for what's left without its details", () => {
+    const long = (index: number): SnapshotInfoPackage => ({ id: `id-${index}`, name: `Package ${index}`, offerWhen: "when someone asks about ".concat("the building's rules and the move-in day schedule ".repeat(5)).trim(), contents: Array.from({ length: 8 }, (_, item) => `Document ${item} with a long descriptive name`), ...(index === 9 ? { chatLink: false } : {}) });
+    const lines = infoPackageList(Array.from({ length: 10 }, (_, index) => long(index)), "  ", true);
+    // Each package can be asked for, so each is named, and the first ones have their details.
+    expect(lines.map((line) => line.slice(0, 13))).toEqual(Array.from({ length: 10 }, (_, index) => `  - Package ${index}`));
+    expect(lines.filter((line) => line.includes("Holds")).length).toBeGreaterThan(2);
     expect(lines[0]).toContain("Document 4 with a long descriptive name and 3 more.");
+    expect(lines.slice(-2)).toEqual(["  - Package 8.", "  - Package 9 (by email only)."]);
+    expect(countKnowledgeTokens(`${lines.join("\n")}\n`)).toBeLessThanOrEqual(800);
+    // A list that fits whole keeps every line's details, and a short line after a long one keeps its own.
+    expect(infoPackageList([long(0), long(1), long(2)]).every((line) => line.includes("Holds"))).toBe(true);
+    expect(infoPackageList([...Array.from({ length: 9 }, (_, index) => long(index)), prices]).at(-1)).toBe("- Price list. Holds Prices 2027.");
   });
 
   it("drops a package's closing punctuation, in time that grows only with its length", () => {

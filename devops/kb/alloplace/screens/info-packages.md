@@ -164,7 +164,7 @@ A package needs an email subject, at least one file or link, at least one recept
 
 ## Why didn't the receptionist offer a package? (Autoresponders screen)
 
-It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started.
+It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started. Keep each **When to offer** line short: when a receptionist offers many packages with long lines, it knows some of them only by name.
 
 ## Where do I see the package emails from one call? (Autoresponders screen)
 

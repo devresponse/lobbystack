@@ -6,7 +6,7 @@ Choose how your AI receptionist answers: its greeting, what it says about the bu
 - Who can use it: Everyone on the team can open AI settings and see each setting. Only owners and admins can change them: schedulers and viewers can look at every receptionist's settings, but the fields and buttons that change them are turned off.
 - Address: https://ca.realinfobot.com/agent, https://ca.realinfobot.com/agent/basic-settings
 
-Also known as: agent settings, receptionist settings, greeting, welcome message, call transfer, forward calls, transfer number, opening hours, business hours, time zone, language, booking, appointments, cancel appointment, reschedule appointment, caller verification, one-time code, keypad PIN, recording notice, AI disclosure, business summary, translation, translate conversations, answer texts, text replies, SMS replies, SMS instructions.
+Also known as: agent settings, receptionist settings, greeting, welcome message, call transfer, forward calls, transfer number, opening hours, business hours, time zone, language, booking, appointments, cancel appointment, reschedule appointment, caller verification, one-time code, keypad PIN, recording notice, AI disclosure, business summary, translation, translate conversations, answer texts, text replies, SMS replies, SMS instructions, WhatsApp, answer WhatsApp, WhatsApp replies.
 
 ## What the AI settings screen is for
 
@@ -54,14 +54,18 @@ The first card when the business has one receptionist. With several AI agents, t
 
 ## Texts, on the AI settings screen
 
-Shown only where the app lets your receptionist answer texts. With one receptionist, the settings are in the **Texts** section after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** follow **Greeting** under **Each AI agent's own**, and **Answer texts** ends the card under **Shared by every AI agent**.
+Shown only where the app lets your receptionist answer texts. With one receptionist, the settings are in the **Texts** section after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** follow **Greeting** under **Each AI agent's own**, and **Answer texts** ends the card under **Shared by every AI agent**, with **Answer WhatsApp** after it when your business has a WhatsApp number.
 
 - **Answer texts**: Off to start with. Turn it on and your receptionist answers the texts customers send your business number, the way it answers website chats, a few seconds after each text. A text from your team takes the conversation over, and **Resume AI** on the **Messages** screen gives it back, as does a customer's text once your team has been quiet in the conversation for 12 hours. The switch saves as soon as you change it. When you turn it on, each conversation your team texted in during the last 12 hours stays with your team, and the line under the switch says how many. The receptionist answers only on a Canadian local number of your own: until your business texts from one, a line says so, with **Get a number**, which opens the **Phone Number** screen, and the switch can't be turned on. Where the app lets your receptionist look at pictures, it also looks at the photos customers text, such as a form or a sign; elsewhere it asks them to describe a picture in words. Shared by every AI agent.
 
 ## Texts, on the AI settings screen (continued)
 
-- **Answer its texts**: On for every AI agent to start with. While **Answer texts** is on, the AI agent chosen answers the texts that come to it: those sent to its number, and for the default AI agent, those sent to a number no other AI agent answers. Turn it off to leave them to your team, as if **Answer texts** were off: each text alerts your team, and a text from your team doesn't take the conversation over. Turn it back on and each conversation your team texted in during the last 12 hours stays with your team, as the line under the switch says. It saves as soon as you change it, and you can change it while **Answer texts** is off, when a line says your team answers every text. With one receptionist, it shows only while that receptionist's texts are switched off.
-- **SMS instructions** (Optional): What your receptionist follows when it answers texts, on top of what it knows about your business, such as "Sign each text with the clinic's name." Select **Edit**, write them in the box and select **Save**. The box takes up to 8,000 characters, and an empty box uses the default: clear, short texts that ask one follow-up question at a time. Its row shows the instructions as saved, or the default. With several AI agents, each receptionist has its own.
+- **Answer WhatsApp**: Shown once your business has a WhatsApp number, which the people who run the app connect for you. Off to start with. Turn it on and your receptionist answers the messages customers with a Canadian or US number send your business on WhatsApp, a few seconds after each one, at any hour. It works as **Answer texts** does: a message from your team takes the chat over, **Resume AI** on the **Messages** screen gives it back, and each chat your team wrote in during the last 12 hours stays with your team when you turn it on. The two switches are separate, so you can have either one alone. Shared by every AI agent.
+
+## Texts, on the AI settings screen (continued)
+
+- **Answer its texts**: On for every AI agent to start with. While **Answer texts** is on, the AI agent chosen answers the texts that come to it: those sent to its number, and for the default AI agent, those sent to a number no other AI agent answers. Turn it off to leave them to your team, as if **Answer texts** were off: each text alerts your team, and a text from your team doesn't take the conversation over. Turn it back on and each conversation your team texted in during the last 12 hours stays with your team, as the line under the switch says. It saves as soon as you change it, and you can change it while **Answer texts** is off, when a line says your team answers every text. With one receptionist, it shows only while that receptionist's texts are switched off. It covers the WhatsApp messages that come to the AI agent too.
+- **SMS instructions** (Optional): What your receptionist follows when it answers texts, on top of what it knows about your business, such as "Sign each text with the clinic's name." Select **Edit**, write them in the box and select **Save**. The box takes up to 8,000 characters, and an empty box uses the default: clear, short texts that ask one follow-up question at a time. Its row shows the instructions as saved, or the default. The receptionist follows them on WhatsApp too. With several AI agents, each receptionist has its own.
 
 ## Booking, on the AI settings screen
 
@@ -184,14 +188,14 @@ Shows only when the business has several AI agents, at the top of the screen. Th
 ## Good to know about the AI settings screen (continued)
 
 - Where your receptionist answers texts, it waits a few seconds after a text so that a customer who sends several in a row gets one reply. It replies in the language of the customer's latest text, says it's an AI assistant in its first reply, follows your rules and its **SMS instructions**, and books appointments as it does in a website chat. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, such as a reminder the day before, and saves their answer on their contact.
-- Replies to texts go out from your business number and count toward the replies to texts your plan includes. When they're used up, the receptionist stops answering texts and your team answers them until more are included. The **Usage** screen shows what's left.
+- Replies to texts go out from your business number and count toward the replies to texts your plan includes. When they're used up, the receptionist stops answering texts and your team answers them until more are included. The **Usage** screen shows what's left. A reply on WhatsApp counts as one text segment, however long it is.
 - In one text conversation, the receptionist answers at most 20 texts an hour and 50 a day, and it answers at most 300 texts a day for the whole business. Past that, texts wait for your team, and an alert says so.
 - Hours filled in from your website and documents carry a note until you check and save them. Once you save your hours, they're never replaced automatically.
 - A day's hours can't run past midnight. To stay open late, close the day at midnight and open the next day at midnight.
-- Changing the time zone keeps your opening hours at the same clock times, and appointments already booked keep their times.
 
 ## Good to know about the AI settings screen (continued)
 
+- Changing the time zone keeps your opening hours at the same clock times, and appointments already booked keep their times.
 - Changing the business's language also renames the default receptionist while it still has the name the app gave it in the old language, such as from Front desk to Recepción for Spanish. A name someone chose stays as it is.
 - The business summary is written only from articles available to every receptionist, so an article chosen for some receptionists on the **Knowledge** screen never shows in it.
 - Translations are made by the AI from what the transcript says, so a word the transcript got wrong is translated wrong too, and names and numbers can come out differently. The original always shows above its translation.
@@ -259,6 +263,10 @@ Your receptionist answers texts only on a Canadian local number of your own, and
 ## I don't see **Answer texts** or **SMS instructions**. Where are they? (AI settings screen)
 
 They show only where the app lets your receptionist answer texts. With one receptionist, look in **Texts** after **Defaults**. With several AI agents, **Answer its texts** and **SMS instructions** are under **Each AI agent's own**, after **Greeting**, and **Answer texts** is at the end of the card under **Shared by every AI agent**.
+
+## How do I get **Answer WhatsApp**? (AI settings screen)
+
+Your business needs a WhatsApp number, which the people who run the app register and connect: ask them. It can be the number your customers already call and text. Once it's connected, **Answer WhatsApp** shows after **Answer texts**, and an owner or admin turns it on.
 
 ## **Answer texts** is on, but one AI agent's texts aren't answered. Why? (AI settings screen)
 

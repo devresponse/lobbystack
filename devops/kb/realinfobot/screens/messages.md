@@ -6,21 +6,23 @@ Read and answer texts, website chats and the messages your AI receptionist took 
 - Who can use it: Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat or a text conversation the receptionist answers, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.
 - Address: https://ca.realinfobot.com/messages
 
-Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI, pictures, photos, MMS, attachments.
+Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI, pictures, photos, MMS, attachments, WhatsApp, WhatsApp messages, 24 hours.
 
 ## What the Messages screen is for
 
 Messages is your team's inbox. Each row is one conversation with one person: a text thread with your business number, a chat from the website widget, or a call on which the receptionist took a message for your team, such as a callback, an appointment request or a request to cancel an appointment. The conversation with the newest message is at the top.
 
-Your AI receptionist answers website chats. Where the app lets it answer texts and **Answer texts** is on in **AI settings**, it answers the texts customers send your business number too, and your team can step in at any time. Otherwise, when someone texts your business number, a person on your team reads the text here and replies by hand. Replies to texts, and to messages the receptionist took on calls, go out as texts from your business number.
+Your AI receptionist answers website chats. Where the app lets it answer texts and **Answer texts** is on in **AI settings**, it answers the texts customers send your business number too, and your team can step in at any time. Otherwise, when someone texts your business number, a person on your team reads the text here and replies by hand. Replies to texts, and to messages the receptionist took on calls, go out as texts from your business number. When your business has a WhatsApp number, the chats people start there are in the same list: the receptionist answers them while **Answer WhatsApp** is on in **AI settings**, and your team can step in as it does with texts.
 
 Your team can step into any open website chat. When **Let visitors chat with your team** is turned on for the website widget, a visitor can also ask for a person, and the chat waits here for someone to join.
+
+## What the Messages screen is for (continued)
 
 When the business has several AI agents, each conversation names its receptionist: the one that answered the chat or call, or the one whose phone number was texted. A text that holds the code at the end of a QR code link's address, or a listing's MLS® number, moves its conversation to that link's or listing's receptionist. You can filter the list by receptionist.
 
 ## What you see on the Messages screen
 
-- **Filters**: Above the list. **All** shows every conversation that isn't archived. **Web** shows website chats. **SMS** shows texts and the calls on which the receptionist took a message. **Archived** shows the archived conversations of every kind, or **No archived conversations** when there are none.
+- **Filters**: Above the list. **All** shows every conversation that isn't archived. **Web** shows website chats. **SMS** shows texts and the calls on which the receptionist took a message. **WhatsApp**, once your business has a WhatsApp number, shows the chats there. **Archived** shows the archived conversations of every kind, or **No archived conversations** when there are none.
 - **Receptionist filter**: Shows only the conversations of one receptionist, or **All receptionists**. You see it only when the business has several AI agents, and with eight or more receptionists its list of choices starts with a search box. The choice stays in the page's address, so a reload or a shared link keeps it.
 - **Search conversations...**: Finds conversations by the person's name or phone number, the email a website visitor gave, or words in the latest message. It searches within the filters you chose.
 
@@ -39,8 +41,11 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. A picture someone texted shows above their words: select it to open it full size in a new tab. Any other file they texted, such as a contact card or a video, shows as **Download file 1**, **Download file 2** and so on. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
-- **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**.
+- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. A picture someone texted shows above their words: select it to open it full size in a new tab. Any other file they texted, such as a contact card or a video, shows as **Download file 1**, **Download file 2** and so on. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. A WhatsApp message the person opened shows **Read**. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
+
+## What you see on the Messages screen (continued)
+
+- **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, **Reply on WhatsApp...** in a WhatsApp chat, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**.
 
 ## Reply box, on the Messages screen
 
@@ -112,27 +117,28 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 
 - Unless your receptionist answers texts, every text waits for your team. Each person chooses the alerts they get for this screen: **New text message** and **Voice message captured** on the **Notifications** screen, and **New website chat message** and **Visitor asking for a person** on the **Website widget** screen. **New website chat message** comes at most once per chat each day.
 - A reply by text only goes out when the person can get texts from you: they agreed to texts or texted this conversation themselves, they haven't texted STOP, they aren't blocked, and your business has a number that can send texts. When one of these is missing, the reply box is turned off and the notice line says why.
+- WhatsApp lets a business write to someone only during the 24 hours after their last message. A line in the chat says until when, and after that the reply box is turned off until they write again. Someone who sends only STOP, UNSUBSCRIBE, OPT OUT or ARRÊT on WhatsApp gets no more WhatsApp messages from you, and still gets your texts. If they write again, the chat waits for your team, which can answer them.
 - When your business has more than one phone number, replies by text go out from its newest number that can send texts, which may not be the number the person texted.
-- Where your receptionist answers texts, a text from your team takes the conversation over, and the receptionist stops answering there. It answers again when someone selects **Resume AI**, or when the customer texts after your team has said nothing in the conversation for 12 hours. A customer who asked for a person stays with your team until someone texts them or selects **Resume AI**.
 
 ## Good to know about the Messages screen (continued)
 
+- Where your receptionist answers texts, a text from your team takes the conversation over, and the receptionist stops answering there. It answers again when someone selects **Resume AI**, or when the customer texts after your team has said nothing in the conversation for 12 hours. A customer who asked for a person stays with your team until someone texts them or selects **Resume AI**.
 - A customer who asks the receptionist by text, in their own words, to stop getting texts gets one confirmation, in English or French, and no more texts from your business, as if they had texted STOP.
 - Writing in a website chat takes it over, and the receptionist stops answering there. It answers again when someone selects **Resume AI**, or when the visitor writes after your team has said nothing for 10 minutes.
 - When a visitor asks for a person, the receptionist stops answering and your team has 3 minutes to reply or select **Join chat**. After that, the receptionist takes the chat back and offers to take a message. The first person to join keeps the chat.
 - Visitors can ask for a person only during the **Opening hours** set on **AI settings**, or at any time when none are set, and only on a website widget with **Let visitors chat with your team** turned on. **Take over** works in any open website chat.
-- A website chat closes when the visitor writes again after a day without messages. It also closes when the visitor starts chatting with a different receptionist, unless your team has the chat or the visitor is waiting for your team. The visitor no longer sees a closed chat, so it takes no replies. When they started a new chat, **Open new chat** opens it.
 
 ## Good to know about the Messages screen (continued)
 
+- A website chat closes when the visitor writes again after a day without messages. It also closes when the visitor starts chatting with a different receptionist, unless your team has the chat or the visitor is waiting for your team. The visitor no longer sees a closed chat, so it takes no replies. When they started a new chat, **Open new chat** opens it.
 - Archiving only hides a conversation: from this list and, for a website chat your team has or a visitor is waiting in, from **Action required** on **Home**. Its messages are kept, whoever had a website chat keeps it, and a new message brings the conversation back to the list.
 - A person who texts HELP or START gets a standard automatic reply, which shows in the thread, and one who texts AIDE, the French HELP, gets it in French. A blocked contact gets none, and neither does someone who texted STOP and then sends HELP.
 - A person who texts STOP gets no more texts from your business until they text START. A text that is only UNSUBSCRIBE, END, QUIT, CANCEL, REVOKE, OPT OUT, STOPALL or ARRÊT, the French STOP, works like STOP, and one that is only UNSTOP or SUBSCRIBE works like START. So a customer who texts just the word Cancel about an appointment also stops getting texts. ARRÊT gets one reply in French saying they won't get more texts, which shows in the thread.
-- When the receptionist takes a message or a request on a call, from a phone or a browser, it shows here in a conversation with the caller, and **Home** lists it under **Action required**. A message the receptionist takes in a website chat goes only to **Action required**, not into the chat.
-- The list and the open conversation update by themselves as messages come in. A conversation shows its newest 500 messages.
 
 ## Good to know about the Messages screen (continued)
 
+- When the receptionist takes a message or a request on a call, from a phone or a browser, it shows here in a conversation with the caller, and **Home** lists it under **Action required**. A message the receptionist takes in a website chat goes only to **Action required**, not into the chat.
+- The list and the open conversation update by themselves as messages come in. A conversation shows its newest 500 messages.
 - On a phone, the list fills the screen. Open a conversation to read it, and use the back arrow to return to the list.
 - After a while, the text of old messages may be cleared, and how long it's kept can depend on your plan. A cleared message reads **[content expired]**, and the conversation stays. The pictures and files someone texted are deleted at the same time as the text's words.
 - Translations are for your team only. The person sees their own words, and your replies reach them as you typed them. The language your team reads is set in **Translate conversations into** on the **AI settings** screen.
@@ -181,6 +187,10 @@ A new message in an archived conversation brings it back, whether it comes from 
 
 Unless the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, texts wait here for your team. While it's on, the receptionist leaves a text to your team when **Answer its texts** is off for the AI agent the text came to, when your team has the conversation or the customer asked for a person, when the text came to a number that isn't a Canadian local number of yours or from a phone outside Canada, when it's only a picture and the app doesn't let your receptionist look at pictures, when it's only another kind of file, or when the receptionist reached it more than 10 minutes late. It also stops for a while after 20 replies in a conversation in an hour, 50 in a day or 300 for the business in a day, when a conversation looks like another automated system answering, when the business has used the replies to texts its plan includes, and when something goes wrong while it writes a reply. Each time, the text waits here, and the alerts you chose on the **Notifications** screen tell your team.
 
+## Why can't I write to someone on WhatsApp? (Messages screen)
+
+The line in the chat says why. Most often, the person last wrote more than 24 hours ago, and WhatsApp doesn't let a business write until they write again: call or text them instead. They may also have asked for no more WhatsApp messages, be blocked, or your business's WhatsApp number may not be connected.
+
 ## Can the receptionist see the pictures people text? (Messages screen)
 
 Only where the app lets your receptionist look at pictures. There, it looks at the photos a customer texted since its last reply, up to three, to help with what they ask, such as a form or a sign, and answers a text that is only a photo. It never says who a person in a photo is, and when a photo shows a card number, an ID number, a password or health details, it doesn't repeat them and asks the customer not to text such photos. Elsewhere, it says it can't open pictures and asks the customer to describe them, and a text that is only a picture waits here for your team. Your team always sees every picture in the thread.
@@ -191,4 +201,4 @@ Only where the app lets your receptionist look at pictures. There, it looks at t
 
 ## I can't find a conversation. (Messages screen)
 
-Check the filters: **Web** and **SMS** each show one kind of conversation, and archived conversations only show under **Archived**. With several AI agents, set the receptionist filter to **All receptionists**. Search looks only at names, phone numbers, the emails website visitors gave and the latest message of each conversation. A call shows here only when the receptionist took a message on it: find other calls on the **Calls** screen. The list stays empty until the first text, website chat or message taken on a call.
+Check the filters: **Web**, **SMS** and **WhatsApp** each show one kind of conversation, and archived conversations only show under **Archived**. With several AI agents, set the receptionist filter to **All receptionists**. Search looks only at names, phone numbers, the emails website visitors gave and the latest message of each conversation. A call shows here only when the receptionist took a message on it: find other calls on the **Calls** screen. The list stays empty until the first text, website chat or message taken on a call.

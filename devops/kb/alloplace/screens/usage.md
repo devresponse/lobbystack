@@ -25,7 +25,7 @@ The figures are for the whole business. When the business has several AI agents,
 - **Voice minutes**: The minutes the receptionist spent on calls, rounded to a tenth of a minute, out of the minutes included.
 - **Transfer attempts**: How many calls the receptionist tried to put through to a person at your business, out of the attempts included.
 - **SMS alerts**: The text messages sent for the business, counted in segments, out of the segments included: text alerts to your team, the code that verifies a phone for those alerts, and the appointment confirmations and reminders texted to customers.
-- **AI SMS replies**: Shown where the app lets your receptionist answer texts and your plan or packs include replies to texts, or some were used: the text segments of your receptionist's replies to texts, out of the segments included. When none are left, its bar turns red, the receptionist stops answering texts, and the message under it says your team answers new texts until the allowance resets, or on prepaid packs until you buy another pack.
+- **AI SMS replies**: Shown where the app lets your receptionist answer texts and your plan or packs include replies to texts, or some were used: the text segments of your receptionist's replies to texts, and its replies on WhatsApp at one segment each, out of the segments included. When none are left, its bar turns red, the receptionist stops answering texts, and the message under it says your team answers new texts until the allowance resets, or on prepaid packs until you buy another pack.
 
 ## What you see on the Usage screen (continued)
 

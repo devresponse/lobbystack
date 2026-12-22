@@ -31,7 +31,7 @@ The screen only shows and opens. Nothing on it changes a business, so everything
 - **Business**: The business's name with its phone number, **no number yet** when it has none, and how many more numbers it has when it has several. Select the name to open the business.
 - **Needs attention**: What waits for a person in the business right now: website chats waiting for someone on your team, follow-ups from calls, and questions your AI receptionist couldn't answer. A business that isn't ready to answer shows **Not set up** first. A wide screen shows the first two and counts the others, such as **+1**, and **None** means nothing waits. Select one to open the business on the screen where you deal with it.
 - **Calls**: The calls that started in the last 30 days, today included, by the business's own calendar. The small arrow and percentage beside the number compare it with the 30 days before.
-- **Chats and texts**: The messages in website chats and text conversations over the same 30 days. The table leaves this column out where the screen is too narrow for it.
+- **Chats and texts**: The messages in website chats, text conversations and WhatsApp chats over the same 30 days. The table leaves this column out where the screen is too narrow for it.
 
 ## What you see on the All businesses screen (continued)
 

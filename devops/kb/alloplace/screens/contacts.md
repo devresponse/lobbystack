@@ -10,7 +10,7 @@ Also known as: customers, callers, clients, people, address book, customer list,
 
 ## What the Contacts screen is for
 
-Contacts lists the people your AI receptionist has talked to. A contact is added by itself when someone calls or texts your business number for the first time, calls from a browser, books an appointment, or leaves their details in a website chat. Apps connected to your business can add contacts too. You don't add or edit contacts on this screen.
+Contacts lists the people your AI receptionist has talked to. A contact is added by itself when someone calls or texts your business number, or writes to it on WhatsApp, for the first time, calls from a browser, books an appointment, or leaves their details in a website chat. Apps connected to your business can add contacts too. You don't add or edit contacts on this screen.
 
 Use it to find a customer, see how they reach you and how often, and open their page with their whole history, their answer about texts and their keypad PIN. The contacts with the most recent activity come first.
 

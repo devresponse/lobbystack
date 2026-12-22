@@ -4,7 +4,7 @@ import { requestJson } from "@/lib/request-json";
 import { useActiveBusiness, type Business } from "@/hooks/use-active-business";
 import { subscribeRealtimeQuery } from "@/lib/realtime-query";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type UIEvent } from "react";
 import { Archive, ArchiveRestore, ArrowLeft, Bot, CircleAlert, MessageCircle, Paperclip, SearchIcon, SendHorizontal, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
@@ -187,7 +187,7 @@ function MessageBubble({ message, businessId, locale, t, showTranslation, showPe
   const files = businessId && message.media?.length ? <TextFiles businessId={businessId} message={message} t={t} /> : null;
   // WhatsApp passes some messages on without their words, such as those of someone who has disappearing messages on.
   const words = message.body || files || message.messageChannel !== "whatsapp" ? message.body : t("page.whatsappBlank");
-  return <div className={cn("flex flex-col gap-1", outbound ? "items-end" : "items-start")}><div className={cn("max-w-[80%] rounded-2xl px-4 py-3 text-sm", outbound ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground")}>{files}{words || !files ? <p className="ph-mask whitespace-pre-wrap" dir="auto">{words}</p> : null}<p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] opacity-70"><span>{messageTime(message.createdAt, locale)}</span>{outbound && message.aiGenerated ? <span className="inline-flex items-center gap-1"><Bot className="size-3" />{t("page.aiWritten")}</span> : null}{statusKey ? <span className="inline-flex items-center gap-1">{failed ? <CircleAlert className="size-3" /> : null}{t(statusKey)}</span> : null}</p>{message.failureReason ? <p className="mt-1 text-[11px]">{t(holdKey(message.failureReason, message.messageChannel))}</p> : null}</div>{translation}</div>;
+  return <div className={cn("flex flex-col gap-1", outbound ? "items-end" : "items-start")}><div className={cn("max-w-[80%] rounded-2xl px-4 py-3 text-sm", outbound ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground")}>{files}{words || !files ? <p className="ph-mask break-words whitespace-pre-wrap" dir="auto">{words}</p> : null}<p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] opacity-70"><span>{messageTime(message.createdAt, locale)}</span>{outbound && message.aiGenerated ? <span className="inline-flex items-center gap-1"><Bot className="size-3" />{t("page.aiWritten")}</span> : null}{statusKey ? <span className="inline-flex items-center gap-1">{failed ? <CircleAlert className="size-3" /> : null}{t(statusKey)}</span> : null}</p>{message.failureReason ? <p className="mt-1 text-[11px]">{t(holdKey(message.failureReason, message.messageChannel))}</p> : null}</div>{translation}</div>;
 }
 
 /**
@@ -242,6 +242,31 @@ function useThreadTranslations(business: Business | null | undefined, conversati
   };
 }
 
+/**
+ * Keeps the open conversation at its newest message, as the website chat's own window does (widget/widget-chat-client.tsx):
+ * it opens there, and follows new messages and translations unless the reader scrolled up to reread something.
+ */
+function useFollowThread(conversationId: string | null, data: Thread | undefined, translationsShown: boolean) {
+  const threadRef = useRef<HTMLDivElement | null>(null);
+  // Whether the thread follows new messages: true while the reader is at the bottom.
+  const followRef = useRef(true);
+  const follow = useCallback(() => {
+    const thread = threadRef.current;
+    if (thread && followRef.current) thread.scrollTop = thread.scrollHeight;
+  }, []);
+  useLayoutEffect(() => { followRef.current = true; }, [conversationId]);
+  useLayoutEffect(follow, [follow, conversationId, data, translationsShown]);
+  return {
+    followAgain: () => { followRef.current = true; },
+    props: {
+      ref: threadRef,
+      // A picture has its height only once it loads.
+      onLoadCapture: follow,
+      onScroll: ({ currentTarget: thread }: UIEvent<HTMLDivElement>) => { followRef.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 64; },
+    },
+  };
+}
+
 export function LiveMessagesSurface() {
   const { i18n, t } = useTranslation(["messages", "receptionists"]);
   const telemetry = useTelemetry();
@@ -277,6 +302,7 @@ export function LiveMessagesSurface() {
     enabled: Boolean(business && selectedId),
   });
   const translations = useThreadTranslations(business, selectedId, thread);
+  const threadWindow = useFollowThread(selectedId, thread.data, translations.shown);
   // A refusal means the conversation changed since it loaded, such as a website chat that closed or a contact who texted STOP: show it as it is now.
   const refreshAfterRefusal = (error: unknown) => {
     if (refusalKey(error)) void queryClient.invalidateQueries({ queryKey: ["messages", business?.businessId] });
@@ -289,6 +315,7 @@ export function LiveMessagesSurface() {
     onSuccess: async () => {
       if (business && selectedId && selected) telemetry.track("web.messages.reply_sent", { businessId: business.businessId, conversationId: selectedId, channel: selected.channel });
       setDraft("");
+      threadWindow.followAgain();
       await queryClient.invalidateQueries({ queryKey: ["messages", business?.businessId] });
     },
     onError: (error) => {
@@ -382,7 +409,7 @@ export function LiveMessagesSurface() {
         </div>
       </div>
       <div className={cn("hidden min-w-0 w-full flex-1 flex-col border bg-background sm:flex sm:rounded-md", selected && "flex")}>
-        {selected ? <><div className="flex flex-wrap items-center gap-3 border-b p-4"><Button className="sm:hidden" onClick={() => setSelectedId(null)} size="icon-sm" variant="ghost"><ArrowLeft /></Button><Avatar><AvatarFallback className="ph-mask">{initials(selected.latest.visitorName ?? selected.latest.contactName, selected.displayName)}</AvatarFallback></Avatar><div className="min-w-0"><p className="ph-mask truncate font-semibold">{selected.displayName}</p><p className="ph-mask truncate text-sm text-muted-foreground">{conversationSubtitle(selected.latest, t)}</p>{several && selected.latest.receptionistName ? <p className="truncate text-xs text-muted-foreground">{t("receptionists:record.line", { name: selected.latest.receptionistName })}</p> : null}</div><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{selectedClosed ? <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{t("page.closedBadge")}</span> : <AutomationControls latest={selected.latest} onChange={(state) => toggleAutomation.mutate(state)} pending={toggleAutomation.isPending} t={t} textReplies={textReplies} />}{canArchive ? selectedArchivedAt ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate({ conversationId: selected.id, archived: false })} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("page.archive.restore")}</Button> : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("page.archive.action")}</Button> : null}</div></div>{selectedArchivedAt ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.archive.archivedOn", { date: formatDateTime(selectedArchivedAt, i18n.language, { year: "numeric", month: "short", day: "numeric" }) })}</p> : null}<div role="status">{selectedClosed ? <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted px-4 py-2 text-xs text-muted-foreground"><p>{t(newerConversationId ? "page.closedNewerDescription" : "page.closedDescription")}</p>{newerConversationId ? <Button onClick={() => openConversation(newerConversationId, "web_chat")} size="sm" variant="outline">{t("page.openNewerChat")}</Button> : null}</div> : selectedWaiting && !selectedSmsHold ? <p className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-800">{t(waitingKeys[selected.channel])}</p> : selectedSmsHold ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t(holdKey(selectedSmsHold, selected.channel))}</p> : selectedTextTeam ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.textTeamDescription")}</p> : null}</div>{windowEnd ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{t("page.whatsappWindow", { time: formatDateTime(windowEnd, i18n.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</p> : null}<TranslationBar className="border-b px-4 py-2" {...translations.bar} /><div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">{selectedMessages.map((message) => <MessageBubble businessId={business?.businessId} key={message.id} locale={i18n.language} message={message} showPending={translations.showPending} showTranslation={translations.shown} t={(key, options) => t(key, options ?? {})} />)}</div>{tooLong ? <p className="border-t px-4 py-2 text-xs text-muted-foreground" role="alert">{t("page.replyTooLong", { max: WHATSAPP_MESSAGE_MAX_CHARACTERS })}</p> : null}<form className="flex gap-2 border-t p-4" onSubmit={submit}><Input aria-invalid={tooLong ? true : undefined} className="h-11" disabled={replyBlocked} onChange={(event) => setDraft(event.target.value)} placeholder={selectedClosed ? t("page.closedComposerPlaceholder") : selectedSmsHold ? t(selected.channel === "whatsapp" ? "page.whatsappHoldPlaceholder" : "page.smsHoldPlaceholder") : t(composerKeys[selected.channel])} value={draft} /><Button aria-label={t("page.send")} disabled={!draft.trim() || replyBlocked || tooLong} loading={send.isPending} size="icon-lg" type="submit"><SendHorizontal /></Button></form></> : <div className="m-auto p-8 text-center text-sm text-muted-foreground">{t("page.selectConversation")}</div>}
+        {selected ? <><div className="flex flex-wrap items-center gap-3 border-b p-4"><Button className="sm:hidden" onClick={() => setSelectedId(null)} size="icon-sm" variant="ghost"><ArrowLeft /></Button><Avatar><AvatarFallback className="ph-mask">{initials(selected.latest.visitorName ?? selected.latest.contactName, selected.displayName)}</AvatarFallback></Avatar><div className="min-w-0"><p className="ph-mask truncate font-semibold">{selected.displayName}</p><p className="ph-mask truncate text-sm text-muted-foreground">{conversationSubtitle(selected.latest, t)}</p>{several && selected.latest.receptionistName ? <p className="truncate text-xs text-muted-foreground">{t("receptionists:record.line", { name: selected.latest.receptionistName })}</p> : null}</div><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{selectedClosed ? <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{t("page.closedBadge")}</span> : <AutomationControls latest={selected.latest} onChange={(state) => toggleAutomation.mutate(state)} pending={toggleAutomation.isPending} t={t} textReplies={textReplies} />}{canArchive ? selectedArchivedAt ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate({ conversationId: selected.id, archived: false })} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("page.archive.restore")}</Button> : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("page.archive.action")}</Button> : null}</div></div>{selectedArchivedAt ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.archive.archivedOn", { date: formatDateTime(selectedArchivedAt, i18n.language, { year: "numeric", month: "short", day: "numeric" }) })}</p> : null}<div role="status">{selectedClosed ? <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted px-4 py-2 text-xs text-muted-foreground"><p>{t(newerConversationId ? "page.closedNewerDescription" : "page.closedDescription")}</p>{newerConversationId ? <Button onClick={() => openConversation(newerConversationId, "web_chat")} size="sm" variant="outline">{t("page.openNewerChat")}</Button> : null}</div> : selectedWaiting && !selectedSmsHold ? <p className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-800">{t(waitingKeys[selected.channel])}</p> : selectedSmsHold ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t(holdKey(selectedSmsHold, selected.channel))}</p> : selectedTextTeam ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.textTeamDescription")}</p> : null}</div>{windowEnd ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{t("page.whatsappWindow", { time: formatDateTime(windowEnd, i18n.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</p> : null}<TranslationBar className="border-b px-4 py-2" {...translations.bar} /><div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" {...threadWindow.props}>{selectedMessages.map((message) => <MessageBubble businessId={business?.businessId} key={message.id} locale={i18n.language} message={message} showPending={translations.showPending} showTranslation={translations.shown} t={(key, options) => t(key, options ?? {})} />)}</div>{tooLong ? <p className="border-t px-4 py-2 text-xs text-muted-foreground" role="alert">{t("page.replyTooLong", { max: WHATSAPP_MESSAGE_MAX_CHARACTERS })}</p> : null}<form className="flex gap-2 border-t p-4" onSubmit={submit}><Input aria-invalid={tooLong ? true : undefined} className="h-11" disabled={replyBlocked} onChange={(event) => setDraft(event.target.value)} placeholder={selectedClosed ? t("page.closedComposerPlaceholder") : selectedSmsHold ? t(selected.channel === "whatsapp" ? "page.whatsappHoldPlaceholder" : "page.smsHoldPlaceholder") : t(composerKeys[selected.channel])} value={draft} /><Button aria-label={t("page.send")} disabled={!draft.trim() || replyBlocked || tooLong} loading={send.isPending} size="icon-lg" type="submit"><SendHorizontal /></Button></form></> : <div className="m-auto p-8 text-center text-sm text-muted-foreground">{t("page.selectConversation")}</div>}
       </div>
       <ConfirmActionDialog cancelLabel={t("page.archive.cancel")} confirmLabel={t("page.archive.confirm")} description={t("page.archive.description")} onConfirm={async () => { if (selected) await setArchived.mutateAsync({ conversationId: selected.id, archived: true }); }} onOpenChange={(open) => { if (!setArchived.isPending) setArchiveOpen(open); }} open={archiveOpen} pending={setArchived.isPending} title={t("page.archive.title")} />
     </section>

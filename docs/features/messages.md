@@ -12,6 +12,8 @@ On `develop/sms`, since fork PR #357, a text's pictures show in its thread, abov
 
 On `develop/WhatsApp`, since 2026-12-22, a business's WhatsApp chats are in the same list ([answer customers on WhatsApp](whatsapp.md)). A **WhatsApp** filter, after **SMS**, is there for a business that has any. The thread works as a text conversation's does, with **Take over**, **Resume AI** and the receptionist's mark, and three things of its own: a message the customer opened says **Read**, a line above the reply box says until when WhatsApp lets the team write, and once those 24 hours are over the box says why nothing can be sent. A customer who hides their number is listed by their WhatsApp name. One who opted out is the team's to answer until they send `START`, so their chat has neither button. In a text conversation too, neither button nor **AI Active** shows for a blocked contact, or once the receptionist stopped there because the replies ran out or reached a limit, and a message over 1,600 characters, more than Twilio takes, can't be sent.
 
+Since fork PR #382, a conversation opens at its newest message and follows new ones and the team's own replies, as the website chat's window does. Someone who scrolled up to reread stays where they are. A long link wraps inside its bubble instead of running out of it.
+
 ## Archive a conversation
 
 1. Open the conversation in **Messages** and choose **Archive**, at the right of its header.

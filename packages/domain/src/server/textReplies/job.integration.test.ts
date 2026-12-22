@@ -10,6 +10,7 @@ import { appendMessage } from "../conversations";
 import { recordAiGenerationEvent } from "../productEvents";
 import { markSmsFailed, receiveInboundSms, recordSmsProviderPricing, updateSmsDeliveryStatus } from "../sms";
 import { describeTextReplyActions, loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting } from "./job";
+import { textRepliesOnInTransaction } from "./receptionists";
 import { saveTextReplyModeInTransaction, textReplyNumberInTransaction, textsFromCanadianNumberInTransaction } from "./settings";
 import { refreshUnitEconomicsMonth } from "../unitEconomics";
 import { holdTextReplyUsage, textReplyUsageKey } from "./usage";
@@ -391,6 +392,28 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await asApp(tx);
       const refused = await tx.transaction(async (inner) => { await inner.execute(sql`select app.text_replies_answered_since(now() - interval '1 day')`); }).then(() => "no error", (error: unknown) => String((error as { cause?: unknown }).cause ?? error));
       expect(refused).toMatch(/permission denied for function text_replies_answered_since/);
+    });
+  });
+
+  it("judges the number the customer last texted, which the reply leaves from, and so does Messages", async () => {
+    await rollbackTest(async (tx) => {
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      const shop = await seed(tx);
+      // A newer number in the US, which the receptionist doesn't answer from.
+      const american = `+1206${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
+      await tx.insert(phoneNumbers).values({ businessId: shop.businessId, e164: american, createdAt: minutesAgo(-1) });
+      const texted = async (to: string, at: Date) => {
+        await asWorker(tx);
+        const { messageId } = await receiveInboundSms({ db: shop.db }, { businessId: shop.businessId, providerMessageId: `SM${randomUUID().replace(/-/g, "")}`, from: shop.texter, to, body: "And Sunday?", payload: { To: to }, textReplies: true });
+        await asOwner(tx);
+        await tx.update(messages).set({ createdAt: at }).where(eq(messages.id, messageId!));
+        await asWorker(tx);
+        const work = await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: messageId!, hasMedia: false });
+        const answers = await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (inner) => await textRepliesOnInTransaction(inner, { businessId: shop.businessId, conversationId: shop.conversationId }));
+        return { number: work?.decision.businessNumber, answers };
+      };
+      expect(await texted(shop.number, minutesAgo(3))).toEqual({ number: shop.number, answers: true });
+      expect(await texted(american, minutesAgo(2))).toEqual({ number: american, answers: false });
     });
   });
 

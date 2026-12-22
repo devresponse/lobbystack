@@ -1342,7 +1342,7 @@ Each business has one number, which an owner or admin buys in the dashboard ([6.
 **Request change**, in **Settings** > **Phone Number**, swaps a business's number once ([6.4](part-6-first-run.md#64-get-a-phone-number-and-make-the-first-calls)). For the next 30 days:
 
 - Both numbers answer calls.
-- The business's texts may go out from either number, because LobbyStack picks any of its active numbers *(which one isn't defined; not confirmed in practice)*. Tell the business, so its customers aren't surprised.
+- Alerts and appointment texts go out from the new number. A reply goes out from the number the customer texted, so whoever still texts the old one hears back from it (fork PR #382). Tell the business, so its customers aren't surprised.
 - The dashboard shows only the new number. The old one, with the date it goes, shows only on the command line: `pnpm lobbystack numbers list --business <business ID>`, in its `release_scheduled_at` column.
 - A new US number needs adding to the Sender Pool, as above.
 

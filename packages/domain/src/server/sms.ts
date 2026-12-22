@@ -11,7 +11,7 @@ import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBilling
 import { queueMessageTranslationInTransaction } from "./conversationTranslations";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
-import { businessSmsNumber } from "./smsSender";
+import { replySmsNumber } from "./smsSender";
 import { textCodeInTransaction } from "./textCodes";
 import { textReplyFilteredInTransaction } from "./textReplies/filtered";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
@@ -360,7 +360,7 @@ export async function loadSmsReachInTransaction(tx: DatabaseTransaction, input: 
     if (!contactText) return { ok: false, reason: contact.consent === "opted_out" ? "opted_out" : "no_consent" };
   }
   // A conversation is the business's own, so it never goes through the shared sender.
-  const sender = await businessSmsNumber(tx, input.businessId);
+  const sender = await replySmsNumber(tx, input);
   if (!sender) return { ok: false, reason: "no_sender" };
   return { ok: true, to: contact.phone, from: sender };
 }

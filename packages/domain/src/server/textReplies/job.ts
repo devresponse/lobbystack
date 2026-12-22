@@ -9,7 +9,7 @@ import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
 import type { DomainContext } from "../context";
 import { insertMessageInTransaction } from "../conversations";
 import { queueOperatorAlertInTransaction } from "../notifications";
-import { businessSmsNumber } from "../smsSender";
+import { replySmsNumber } from "../smsSender";
 import { loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
@@ -153,7 +153,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         automationState: conversation.automationState,
         texterPhone,
         texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
-        businessNumber: channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await businessSmsNumber(tx, input.businessId),
+        businessNumber: channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await replySmsNumber(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         reachable: (await loadSmsReachInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId })).ok,
         answered: await answeredCounts(tx, { businessId: input.businessId, conversationId: text.conversationId, now }),
         // Keywords and the team's texts are neither a bot's echo nor the

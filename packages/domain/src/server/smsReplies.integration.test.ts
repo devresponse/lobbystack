@@ -72,9 +72,12 @@ async function seedBusiness(tx: DatabaseTransaction) {
     contactOf,
     write,
     send,
-    /** A customer's text to the business number, as the Twilio webhook hands it over. Returns its conversation. */
-    async text(from: string, body: string): Promise<string> {
-      await as(tx, "worker", (db) => receiveInboundSms({ db }, { businessId, providerMessageId: `SM${randomUUID()}`, from, to: number, body, payload: {} }));
+    /** A customer's text to a number of the business, as the Twilio webhook hands it over. Returns its conversation. */
+    async text(from: string, body: string, to = number): Promise<string> {
+      const providerMessageId = `SM${randomUUID()}`;
+      await as(tx, "worker", (db) => receiveInboundSms({ db }, { businessId, providerMessageId, from, to, body, payload: { From: from, To: to, Body: body } }));
+      // The whole test is one transaction, whose now() never moves on.
+      await tx.update(messages).set({ createdAt: sql`clock_timestamp()` }).where(eq(messages.providerMessageId, providerMessageId));
       return (await tx.select({ id: conversations.id }).from(conversations).innerJoin(contacts, eq(contacts.id, conversations.contactId)).where(and(eq(conversations.businessId, businessId), eq(conversations.channel, "sms"), eq(contacts.phone, from))).limit(1))[0]!.id;
     },
     /** A caller's message for staff, as the receptionist takes it during a call. Returns its conversation. */
@@ -93,6 +96,15 @@ async function seedBusiness(tx: DatabaseTransaction) {
     async block(contactPhone: string): Promise<void> {
       const contact = await contactOf(contactPhone);
       expect(await as(tx, "app", (db) => setContactSmsManualBlock({ db }, { userId, businessId, contactId: contact.id, blocked: true }))).toBe(true);
+    },
+    /** Gives the business a newer number too. */
+    async addNumber(): Promise<string> {
+      const e164 = `+1437${digits(7)}`;
+      await tx.insert(phoneNumbers).values({ businessId, e164, providerPhoneId: `PN-${randomUUID()}`, createdAt: new Date(Date.now() + 60_000) });
+      return e164;
+    },
+    async changeNumber(e164: string, values: Partial<typeof phoneNumbers.$inferInsert>): Promise<void> {
+      await tx.update(phoneNumbers).set(values).where(eq(phoneNumbers.e164, e164));
     },
     /** Turns texting off on the business's number. */
     async stopTexting(): Promise<void> {
@@ -163,6 +175,26 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
       const conversationId = await shop.text(customer, "Are you open Saturday?");
       expect(await shop.reply(conversationId)).toEqual({ ok: true, to: customer, from: shop.number, body: "We're open 9 to 5." });
       expect((await shop.contactOf(customer)).smsConsentStatus).toBeNull();
+    });
+  });
+
+  it("answers from the number the customer last texted, while the business still texts from it", async () => {
+    await rollbackTest(async (shop) => {
+      const newer = await shop.addNumber();
+      const customer = phone();
+      const conversationId = await shop.text(customer, "Are you open Saturday?");
+      const from = async () => await shop.reply(conversationId).then((sent) => (sent?.ok ? sent.from : sent));
+      expect(await from()).toBe(shop.number);
+      await shop.text(customer, "And Sunday?", newer);
+      expect(await from()).toBe(newer);
+      // A number being replaced still answers whoever texts it, until it's released.
+      await shop.text(customer, "What about Monday?");
+      await shop.changeNumber(shop.number, { reclaimReason: "replacement", reclaimScheduledAt: new Date(Date.now() + 86_400_000) });
+      expect(await from()).toBe(shop.number);
+      await shop.changeNumber(shop.number, { status: "reclaimed" });
+      expect(await from()).toBe(newer);
+      await shop.changeNumber(shop.number, { status: "active", smsEnabled: false });
+      expect(await from()).toBe(newer);
     });
   });
 

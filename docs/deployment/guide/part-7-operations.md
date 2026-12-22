@@ -986,6 +986,14 @@ On an instance that sells plans, nothing needs sending again by hand. Every 5 mi
    - **Delivery delayed:** Resend keeps trying for up to 14 hours.
    - **Bounced:** the person's mail server refused it, usually because the address is wrong. Fix the address in LobbyStack.
    - **Suppressed:** the address is on Resend's suppression list, after an earlier bounce or a spam complaint, and Resend didn't send it. Fix the cause first, then open the **Suppressions** page, find the address, and choose **Remove email address** from its menu. The list covers your whole Resend team.
+     - After a bounce for good or a spam complaint, an address that got a package email is on LobbyStack's own list too, and no business on the deployment can email it a package. To clear it there, sign in to the database as `postgres` (the start of Part 7) and run this with the address:
+
+       ```sql
+       delete from email_suppressions_global
+       where address_hash in (select recipient_hash from info_package_deliveries where lower(recipient_email) = lower('jane@example.com'));
+       ```
+
+       `DELETE 1` means it's cleared. `DELETE 0` means it wasn't on the list, or that LobbyStack no longer keeps an email it got: the list has no addresses, only a code made from each. Clear an address that marked an email as spam only when the person asks for it.
 3. A failed email isn't sent again: once it's fixed, have the person ask again, such as with **Forgot password?**.
 
 **Texts**

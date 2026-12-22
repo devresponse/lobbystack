@@ -69,7 +69,7 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
     const hold = packageOff ? "package_off"
       : settings.pausedAt ? "sending_paused"
       : !infoPackageSettingsComplete(settings) || !sendable.length || !found.subject.trim() ? "not_ready"
-      : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash) ? "unsubscribed"
+      : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash, delivery.request) ? "unsubscribed"
       : null;
     return {
       delivery: { id: delivery.id, packageId: delivery.packageId, status: delivery.status, request: delivery.request, channel: delivery.channel, recipientEmail: delivery.recipientEmail, recipientHash: delivery.recipientHash, linkVersion: delivery.linkVersion, linkExpiresAt: delivery.linkExpiresAt, createdAt: delivery.createdAt, locale },

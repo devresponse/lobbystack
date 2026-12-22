@@ -167,6 +167,30 @@ describe.skipIf(!client)("asking for a package email", () => {
     });
   });
 
+  it("still sends the team's test to an address that unsubscribed, as from an earlier test, and none to one that bounced or that the team stopped", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      const hash = infoPackageAddressHash;
+      const test = (email: string) => sendAsOwner(tx, maple, fromTeam(maple, packageId, "test", email));
+      const holdOf = async (deliveryId: string) => (await worker(tx, (context) => loadInfoPackageSend(context, { businessId: maple.businessId, deliveryId })))?.hold;
+      const waiting = queued(await test("robin@example.com"));
+      await asWorker(tx, maple.businessId, (scoped) => unsubscribeInfoPackageAddressInTransaction(scoped, { businessId: maple.businessId, addressHash: hash("robin@example.com") }));
+
+      expect(await holdOf(waiting)).toBeNull();
+      expect(await holdOf(queued(await test("robin@example.com")))).toBeNull();
+      expect(await sendAsOwner(tx, maple, fromTeam(maple, packageId, "team", "robin@example.com"))).toEqual({ status: "refused", reason: "unsubscribed" });
+
+      await tx.insert(emailSuppressions).values({ businessId: maple.businessId, addressHash: hash("stopped@example.com"), reason: "team" });
+      await as(tx, "lobbystack_worker");
+      await tx.execute(sql`select app.add_info_package_global_suppression(${hash("robin@example.com")}, 'bounced')`);
+      await as(tx, null);
+      expect(await test("stopped@example.com")).toEqual({ status: "refused", reason: "unsubscribed" });
+      expect(await test("robin@example.com")).toEqual({ status: "refused", reason: "unsubscribed" });
+      expect(await holdOf(waiting)).toBe("unsubscribed");
+    });
+  });
+
   it("emails a package again to the address it went to once 30 seconds have passed, and never to a second address from the same call", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);

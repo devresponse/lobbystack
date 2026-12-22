@@ -87,7 +87,7 @@ On a deployment with `PROTECTION_TOKEN`, the access gate lets Resend's calls thr
    - **401**: the secret doesn't match this webhook. Check that it was copied whole and that it is this deployment's webhook.
    - **503**: the admin doesn't have the secret yet, or hasn't been redeployed since it was set.
 
-Send to `complained@resend.dev` only once: two emails marked as spam within 7 days pause the business on purpose ([when sending pauses](../features/info-packages.md#know-when-sending-pauses)), and **Resume sending** clears the pause. An address that bounced for good or complained gets no package again, so try it again with a label, such as `bounced+2@resend.dev`.
+Send to `complained@resend.dev` only once: two emails marked as spam within 7 days pause the business on purpose ([when sending pauses](../features/info-packages.md#know-when-sending-pauses)), and **Resume sending** clears the pause. An address that bounced for good or complained gets no package again, so try it again with a label, such as `bounced+2@resend.dev`, or [take it off the deployment's list](../deployment/guide/part-7-operations.md#717-emails-or-texts-not-going-out).
 
 ### Know these before you set it up
 

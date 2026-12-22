@@ -85,9 +85,15 @@ async function countDeliveries(tx: DatabaseTransaction, where: ReturnType<typeof
   return row?.total ?? 0;
 }
 
-/** Whether the person or the team stopped this address for the business, or a bounce or a complaint stopped it for every business. */
-export async function infoPackageAddressSuppressed(tx: DatabaseTransaction, businessId: string, addressHash: string): Promise<boolean> {
-  const [own] = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions).where(and(eq(emailSuppressions.businessId, businessId), eq(emailSuppressions.addressHash, addressHash))).limit(1);
+/**
+ * Whether the person or the team stopped this address for the business, or a
+ * bounce or a complaint stopped it for every business. A test still goes to
+ * one that unsubscribed: someone on the team who tried the link in an earlier
+ * test sends the next one to themselves.
+ */
+export async function infoPackageAddressSuppressed(tx: DatabaseTransaction, businessId: string, addressHash: string, request: InfoPackageDeliveryRequest): Promise<boolean> {
+  const [own] = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions)
+    .where(and(eq(emailSuppressions.businessId, businessId), eq(emailSuppressions.addressHash, addressHash), request === "test" ? ne(emailSuppressions.reason, "unsubscribed") : undefined)).limit(1);
   if (own) return true;
   const global = await tx.execute<{ suppressed: boolean }>(sql`select app.info_package_global_suppressed(${addressHash}) as suppressed`);
   return global.rows[0]?.suppressed === true;
@@ -175,7 +181,7 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
   if (!infoPackageSettingsComplete(settings)) return refused("not_ready");
   const addressHash = infoPackageAddressHash(email);
   await lockAddress(tx, addressHash);
-  if (await infoPackageAddressSuppressed(tx, input.businessId, addressHash)) return refused("unsubscribed");
+  if (await infoPackageAddressSuppressed(tx, input.businessId, addressHash, input.request)) return refused("unsubscribed");
   let contactEmail: string | null = null;
   if (input.contactId) {
     const [contact] = await tx.select({ blockedAt: contacts.operatorBlockedAt, email: contacts.email }).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId))).limit(1);

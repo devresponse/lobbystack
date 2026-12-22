@@ -187,6 +187,12 @@
   "0192_text_reply_runs_writing.sql": "39c3246a0635ff271495e8721d84219224cdced86aa810981ce4c69fba125156",
   "0193_operator_alert_text_opt_out.sql": "dd6834d3f8bbf01fe16a4e858d2f632f5e19ffcf4cccae87f6f48f8ce82593d0",
   "0194_whatsapp.sql": "aaf1306e8c1528c729cf69556f8cc946d11f8b15f984db9138ab50183cac60de",
+  "0195_calls_contact_index.sql": "3299f927902bcdd0eca8e3bc2eccf05d5234dfb6e6e7ad924b0dd9c745acfde0",
+  "0196_appointments_contact_index.sql": "f4492cf350d4e8acb4f6c5f341f3fec9120cd3b04b4f3adb541393c3250e105c",
+  "0197_contact_last_activity.sql": "802ff08e5b98d2b434a355754d096dce44833dfc2b6396b274c8cc1882b74af1",
+  "0198_contact_last_activity_backfill.sql": "a5f23dc91f2cae5b4f90d140bd09518293eaa32fda434b8d4207b2191a048f6b",
+  "0199_contacts_last_activity_index.sql": "47ac4457d9c3782ee7614ff3a20d9b03f775194788a7c47c46be19ce2ba32926",
+  "0200_tenant_policies_once_per_statement.sql": "349238efb60949f434cc4629d3ac0c67b21ec84b318cc4b38eaeb109e79a9d02",
   "generated/0000_noisy_weapon_omega.sql": "faf67061a09ff1ea18aa3f660e71d4e00e3ba6fb4ef97c91d5881b44df4a7af9",
   "generated/0001_wet_mauler.sql": "02548b98bde85f9358272d1a996b5523d708c5899468e50ba906e8dc7c1a3886"
 }

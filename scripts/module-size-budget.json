@@ -7,10 +7,10 @@
     "packages/domain/src/server/billingCatalog.ts": 1300,
     "packages/domain/src/server/billingStripe.ts": 900,
     "packages/domain/src/server/knowledge.ts": 1025,
-    "packages/domain/src/server/publicApi/operations.ts": 2425,
+    "packages/domain/src/server/publicApi/operations.ts": 2250,
     "packages/providers/src/email/templates.ts": 1300,
     "packages/shared/src/billing.ts": 925,
-    "packages/shared/src/publicApi/schemas.ts": 1700,
+    "packages/shared/src/publicApi/schemas.ts": 1650,
     "packages/telemetry/src/index.ts": 950
   },
   "functions": {

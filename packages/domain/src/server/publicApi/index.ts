@@ -1,5 +1,6 @@
 export * from "./apiKeys";
 export * from "./calendarConnections";
+export * from "./contacts";
 export * from "./errors";
 export * from "./idempotency";
 export * from "./knowledgeSearch";

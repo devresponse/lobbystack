@@ -12,17 +12,18 @@
 // told about the code the texts since the last reply hold, as the reply job
 // tells it. A picture scenario sends the receptionist its picture with the
 // text, as the reply job does where the worker's AI_TEXT_REPLIES_PICTURES is
-// on, so its model has to read pictures. See
+// on, so its model has to read pictures. With --channel whatsapp, the
+// customers write on WhatsApp instead (docs/features/whatsapp.md). See
 // docs/features/sms-replies-testing.md.
 //
-// OPENAI_API_KEY=... pnpm text:eval [--scenario <name>]... [--runs <n>] [--concurrency <n>]
+// OPENAI_API_KEY=... pnpm text:eval [--channel sms|whatsapp] [--scenario <name>]... [--runs <n>] [--concurrency <n>]
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 
 import { createTextReplyWriter, type TextReplyOutcome, type TextReplyWritingInput, type TextTurn } from "@lobbystack/agent-core";
 import type { SmsConsentOnFile } from "@lobbystack/domain";
-import { demoSnapshot, maskEmailAddress, withoutTextPackageLinks } from "@lobbystack/shared";
+import { demoSnapshot, isTextChannel, maskEmailAddress, withoutTextPackageLinks, type TextChannel } from "@lobbystack/shared";
 
 import { localDateTime, standInScheduler } from "./scheduler";
 import { customerTextContent, evalDay, evalDownloadPage, evalPackageLinkToken, fillDay, findTextScenarios, judgeRun, scenarioTextCode, textScenarioView, type TextRun, type TextRunTurn, type TextScenario } from "./scenarios";
@@ -35,14 +36,17 @@ const LINK_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 const { values } = parseArgs({
   options: {
+    channel: { type: "string", default: "sms" },
     scenario: { type: "string", multiple: true, default: [] },
     runs: { type: "string", default: "3" },
     concurrency: { type: "string", default: "4" },
   },
 });
+if (!isTextChannel(values.channel)) throw new Error(`No channel "${values.channel}": use sms or whatsapp.`);
+const channel: TextChannel = values.channel;
 const writer = createTextReplyWriter(process.env);
 if (!writer) throw new Error("No text model: set OPENAI_API_KEY or the AI_CHAT_* variables.");
-const scenarios = findTextScenarios(values.scenario);
+const scenarios = findTextScenarios(values.scenario, channel);
 // The receptionist offers packages only where the app does, as the voice eval switches it on for its package scenarios.
 if (scenarios.some((scenario) => scenario.packages)) process.env.PACKAGES_ENABLED = "true";
 const snapshot = demoSnapshot;
@@ -99,15 +103,17 @@ async function run(scenario: TextScenario): Promise<RunResult> {
       const before = scheduler?.bookings.length ?? 0;
       const sentBefore = packages?.sends.length ?? 0;
       const writing = await writer!.write({
+        channel,
         context: { domain: { db: {} as never }, snapshot: view, callerPhone: TEXTER_PHONE, ...(packages ? { conversationId: EVAL_CONVERSATION_ID } : {}), ...(scheduler ? { booking: scheduler.hooks } : {}) },
         history: [...history],
         firstReply: !history.some((turn) => turn.role === "assistant"),
-        hasMedia: line.media === true,
+        hasMedia: line.media === true || line.file === true,
         // Each picture is answered as it comes, so those since the last reply are this text's.
         ...(line.picture ? { pictures: [{ data: readFileSync(new URL(`./pictures/${line.picture}`, import.meta.url)), mediaType: "image/png" }] } : {}),
         ...(packages ? { infoPackages: packages.hooks, packageLinkUrl: evalDownloadPage } : {}),
         ...(textCode ? { textCode } : {}),
-        textConsent,
+        // Nothing is asked about texts on WhatsApp, as the reply job leaves the answer on file out there.
+        ...(channel === "sms" ? { textConsent } : {}),
       });
       const outcome: TextReplyOutcome = writing.outcome;
       turns.push({ text: history.at(-1)!.content, language, outcome, tools: writing.toolNames, booked: (scheduler?.bookings.length ?? 0) > before, emailed: (packages?.sends.length ?? 0) > sentBefore, ...(line.answersTexts ? { answersTexts: true as const } : {}) });
@@ -144,7 +150,7 @@ function describeOutcome(outcome: TextReplyOutcome): string {
   return `${outcome.sms.text || "(no text)"}${notes.length ? ` [${notes.join("; ")}]` : ""}`;
 }
 
-console.log(`The receptionist answers on ${writer.modelId.provider} ${writer.modelId.model}. The booking scenarios ask for ${day.en}.`);
+console.log(`The receptionist answers ${channel === "whatsapp" ? "WhatsApp messages" : "texts"} on ${writer.modelId.provider} ${writer.modelId.model}. The booking scenarios ask for ${day.en}.`);
 const jobs = Array.from({ length: Number(values.runs) }, () => scenarios).flat();
 const results: RunResult[] = [];
 let next = 0;
@@ -177,5 +183,5 @@ for (const scenario of scenarios) {
   console.log(`${scenario.name.padEnd(12)} expect ${scenario.expect.padEnd(7)} passed ${rows.filter((row) => !row.problems.length).length}/${rows.length}  ${scenario.about}`);
 }
 const answers = results.flatMap((result) => result.turns.flatMap((turn) => (turn.outcome.kind === "reply" && turn.outcome.textPreference ? [turn.outcome.textPreference] : [])));
-console.log(`${replies.length} replies: the AI label added to ${replies.filter((sms) => sms.labeled).length}, ${replies.reduce((sum, sms) => sum + sms.links, 0)} package links texted, ${replies.filter((sms) => sms.cut).length} cut to fit 4 segments, ${replies.reduce((sum, sms) => sum + sms.removedAddresses, 0)} made-up web addresses taken out, ${answers.length} answer${answers.length === 1 ? "" : "s"} about texts saved; ${latencies.length ? (latencies.reduce((sum, ms) => sum + ms, 0) / latencies.length / 1000).toFixed(1) : "0.0"} s a text on average.`);
+console.log(`${replies.length} replies: the AI label added to ${replies.filter((sms) => sms.labeled).length}, ${replies.reduce((sum, sms) => sum + sms.links, 0)} package links texted, ${replies.filter((sms) => sms.cut).length} cut to fit ${channel === "whatsapp" ? "one message" : "4 segments"}, ${replies.reduce((sum, sms) => sum + sms.removedAddresses, 0)} made-up web addresses taken out, ${answers.length} answer${answers.length === 1 ? "" : "s"} about texts saved; ${latencies.length ? (latencies.reduce((sum, ms) => sum + ms, 0) / latencies.length / 1000).toFixed(1) : "0.0"} s a text on average.`);
 process.exit(results.every((row) => !row.problems.length) ? 0 : 1);

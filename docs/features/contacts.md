@@ -2,7 +2,7 @@
 
 A contact is the person behind a business's calls, texts, chats and appointments: one row in `contacts` for each person in each business, which the receptionist makes by the caller's number, a WhatsApp message, an email or phone number given in the website chat, a website call, a booking or the API. The dashboard's **Contacts** page lists them, 50 a page, whoever was last in touch first, with a search by name, phone or email and a **Blocked** filter, and a contact's page shows their calls, messages and appointments.
 
-This page says what orders the list and how it stays fast however many contacts a business has. Checked against the code of the contacts speed fix, fork PR #378, on `develop/WhatsApp` since 2026-12-22 (migrations `0195` to `0200`).
+This page says what orders the list and how it stays fast however many contacts a business has. Checked against the code of the contacts speed fix, fork PR #378, on `develop/WhatsApp` since 2026-12-22 (migrations `0195` to `0200`), and on `develop/r3.2` since fork PR #379 the same day.
 
 ## Know what orders the list
 

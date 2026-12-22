@@ -198,6 +198,9 @@ export const SCHEMA_MIGRATIONS = [
   "0194_whatsapp.sql",
   "0195_calls_contact_index.sql",
   "0196_appointments_contact_index.sql",
+  "0197_contact_last_activity.sql",
+  "0198_contact_last_activity_backfill.sql",
+  "0199_contacts_last_activity_index.sql",
 ] as const;
 
 const CONCURRENT_INDEX_DIRECTIVE = /^-- lobbystack:concurrent-index ([a-z][a-z0-9_]*)$/m;

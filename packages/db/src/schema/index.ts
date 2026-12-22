@@ -453,10 +453,14 @@ export const contacts = pgTable(
     // The status a STOP to the shared sender replaced, which START restores.
     smsConsentStatusBeforeOptOut: varchar("sms_consent_status_before_opt_out", { length: 32 }),
     operatorBlockedAt: timestamp("operator_blocked_at", { withTimezone: true }),
+    // When the contact was created or last called, texted, chatted or had an
+    // appointment that has started. Database triggers keep it (migration 0197),
+    // and the Contacts list sorts by it. Null only until 0198 fills it in.
+    lastActivityAt: timestamp("last_activity_at", { withTimezone: true }),
     ...whatsappContactColumns, ...legacyId,
     ...timestamps,
   },
-  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), uniqueIndex("contacts_business_whatsapp_user_unique").on(table.businessId, table.whatsappUserId).where(sql`${table.whatsappUserId} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email)],
+  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), uniqueIndex("contacts_business_whatsapp_user_unique").on(table.businessId, table.whatsappUserId).where(sql`${table.whatsappUserId} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email), index("contacts_business_last_activity_idx").on(table.businessId, table.lastActivityAt.desc().nullsLast(), table.id)],
 );
 
 // A contact's keypad PIN for appointment changes, kept apart so the contact row never carries it.

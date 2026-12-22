@@ -42,10 +42,11 @@ const SKIPPED_FIELDS = new Set(["infoPackages", "packagesOffered"]);
 // An http(s) address written in text ends at a space, a quote, an angle
 // bracket or a bracket, as Markdown's [text](address) ends one, and at a dash,
 // an emoji, or a mark or letter that Chinese, Japanese, Korean, Hindi or Arabic
-// writes right after it. One class of characters, so a long run of text takes
-// no longer than a short one.
+// writes right after it, unless the site's own name has such letters: then it
+// ends at the next space or bracket. Two classes of characters, so a long run
+// of text takes no longer than a short one.
 const ADDRESS_ENDS = String.raw`\s"'<>()[\]{}\x60|\\^\u00AB\u00BB\u060C\u061B\u061F\u06D4\u0964\u0965\u2000-\uFFFF`;
-const WRITTEN_ADDRESS = new RegExp(`https?://[^${ADDRESS_ENDS}]+`, "gi");
+const WRITTEN_ADDRESS = new RegExp(String.raw`https?://(?:[^${ADDRESS_ENDS}./]+\.[^${ADDRESS_ENDS}]+|[^\s"'<>()[\]{}\x60|\\^]+)`, "gi");
 // Words that may be an address written without https://, such as example.com
 // or www.example.com/book.
 const WORD = new RegExp(`[^${ADDRESS_ENDS},;!?*]+`, "g");

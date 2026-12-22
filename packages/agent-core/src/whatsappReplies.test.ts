@@ -93,6 +93,12 @@ describe("toWhatsAppText", () => {
       "Oui, la r\u00E9ceptionniste IA r\u00E9pond en fran\u00E7ais. Voulez-vous l'essayer?",
       "Yes! Maple is an AI receptionist for your business. It books appointments and hands over to a human when needed.",
       "S\u00ED, la recepcionista con IA contesta sus llamadas y pasa a una persona cuando hace falta.",
+      "Yes, this is what the AI receptionist does: it answers your calls and passes them to a person when needed.",
+      "I'm happy to help! Maple's AI receptionist answers your calls, and callers who are talking to it can ask for a person.",
+      "Je suis ravi de vous aider! La r\u00E9ceptionniste IA de Maple r\u00E9pond \u00E0 vos appels et les transf\u00E8re \u00E0 une personne au besoin.",
+      "Oui, la r\u00E9ceptionniste IA transf\u00E8re vos appels \u00E0 une personne. Vous pouvez l'essayer ici, et c'est gratuit.",
+      "S\u00ED, la recepcionista con IA pasa a una persona cuando hace falta. Puede probarla aqu\u00ED.",
+      "Ja, die KI arbeitet im Hintergrund und verbindet Anrufer mit einem Mitarbeiter.",
       "Hi, I'm Maple Clinic's AI assistant. The tasting menu is $85 per person, or $20 a person at lunch.",
       "Hi, I'm Maple Clinic's AI assistant. Is it for you or another person? Each person needs a form.",
       "Bonjour, je suis l'assistant IA de Maple Clinic. C'est 85 $ par personne, et il n'y a personne le dimanche.",
@@ -100,7 +106,41 @@ describe("toWhatsAppText", () => {
       "Hallo! Ich bin der KI-Assistent von Maple Clinic. Das Men\u00FC kostet 85 $ pro Person.",
       "Hi, I'm the Maple Humane Society's AI assistant. We're open until 5.",
       "Hi, I'm Maple Human Resources' AI assistant. We're open until 5.",
+      "Hi, I'm Maple Clinic's AI assistant. The first person to arrive gets the 9 am spot, and every person needs a form.",
     ]) expect(label("en", reply), reply).toMatchObject({ text: `You're chatting with Maple Clinic's AI assistant. You can ask for a person at any time.\n\n${reply}`, labeled: true });
+  });
+
+  it("offers a person in a first reply that only says it isn't one, as one that answers \"Are you a robot?\" may", () => {
+    const labeled = (reply: string) => toWhatsAppText(reply, { aiLabel: { businessName: "Maple Clinic", locale: "en" } }).labeled;
+    for (const reply of [
+      "No, I'm not a person: I'm Maple Clinic's AI assistant. How can I help?",
+      "No, I'm not human. I'm Maple Clinic's AI assistant.",
+      "Hi! I'm Maple Clinic's AI assistant, not a real person, but I can help with bookings.",
+      "I'm Maple Clinic's AI assistant, so no, you're not talking to a human.",
+      "I'm Maple Clinic's AI assistant. There's no human on this chat, but I can book you in.",
+      "Non, je ne suis pas une personne : je suis l'assistant IA de Maple Clinic.",
+      "Je suis l'assistant IA de Maple Clinic, pas un humain. Vous ne parlez pas \u00E0 une vraie personne.",
+      "No, no soy una persona: soy el asistente de IA de Maple Clinic.",
+      "Soy el asistente de IA de Maple Clinic, no un humano.",
+      "Ne, nisam osoba, ja sam AI asistent firme Maple Clinic.",
+      "Nein, ich bin kein Mensch, ich bin der KI-Assistent von Maple Clinic.",
+      "N\u00E3o, n\u00E3o sou uma pessoa: sou o assistente de IA da Maple Clinic.",
+      "No, non sono una persona: sono l'assistente IA di Maple Clinic.",
+      "\u041D\u0435\u0442, \u044F \u043D\u0435 \u0447\u0435\u043B\u043E\u0432\u0435\u043A, \u044F \u0418\u0418-\u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442 Maple Clinic.",
+      "\u041D\u0456, \u044F \u043D\u0435 \u043B\u044E\u0434\u0438\u043D\u0430, \u044F \u0428\u0406-\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 Maple Clinic.",
+      "\u092E\u0948\u0902 \u0907\u0902\u0938\u093E\u0928 \u0928\u0939\u0940\u0902, Maple Clinic \u0915\u093E AI \u0938\u0939\u093E\u092F\u0915 \u0939\u0942\u0901\u0964",
+      "\u0A2E\u0A48\u0A02 \u0A07\u0A28\u0A38\u0A3E\u0A28 \u0A28\u0A39\u0A40\u0A02, Maple Clinic \u0A26\u0A3E AI \u0A38\u0A39\u0A3E\u0A07\u0A15 \u0A39\u0A3E\u0A02\u0964",
+      "\uC800\uB294 \uC0AC\uB78C\uC774 \uC544\uB2C8\uB77C Maple Clinic\uC758 AI \uC5B4\uC2DC\uC2A4\uD134\uD2B8\uC785\uB2C8\uB2E4.",
+      "\u6211\u4E0D\u662F\u771F\u4EBA\uFF0C\u6211\u662F Maple Clinic \u7684 AI \u52A9\u7406\u3002",
+      "\u0623\u0646\u0627 \u0644\u0633\u062A \u0634\u062E\u0635\u0627\u060C \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0644\u062F\u0649 Maple Clinic.",
+    ]) expect(labeled(reply), reply).toBe(true);
+    // It says so and offers one.
+    for (const reply of [
+      "No, I'm Maple Clinic's AI assistant, not a person, but you can ask for a person at any time.",
+      "I'm Maple Clinic's AI assistant, not a human. Would you like to talk to one of our team? You can ask for a human at any time.",
+      "Je suis l'assistant IA de Maple Clinic, pas une personne. N'h\u00E9sitez pas \u00E0 demander une personne.",
+      "Soy el asistente de IA de Maple Clinic, no una persona. Puede pedir hablar con una persona.",
+    ]) expect(labeled(reply), reply).toBe(false);
   });
 
   it("leaves a first reply that says both as it is, in the languages a business can pick and Punjabi", () => {
@@ -130,7 +170,28 @@ describe("toWhatsAppText", () => {
       told_fr: "Bonjour, je suis l'assistant IA de Maple Clinic. J'ai pr\u00E9venu l'\u00E9quipe, et quelqu'un vous \u00E9crira ici bient\u00F4t.",
       told_es: "\u00A1Hola! Soy el asistente de IA de Maple Clinic. Ya avis\u00E9 al equipo y alguien le escribir\u00E1 aqu\u00ED pronto.",
     };
-    for (const [language, reply] of Object.entries({ ...said, ...told })) {
+    // Other ways to say who writes, and to say a person.
+    const ways = {
+      from_en: "Hello from Maple Clinic's AI assistant! You can ask for a person at any time.",
+      texting_en: "Hi there! You're texting with Maple Clinic's AI assistant. You can ask for a person at any time.",
+      ici_fr: "Bonjour! Ici l'assistant IA de Maple Clinic. Vous pouvez demander \u00E0 parler \u00E0 une personne en tout temps.",
+      clavardez_fr: "Bonjour! Vous clavardez avec l'assistant IA de Maple Clinic. Vous pouvez demander une personne en tout temps.",
+      echangez_fr: "Bonjour! Vous \u00E9changez avec l'assistant IA de Maple Clinic. Vous pouvez demander une personne \u00E0 tout moment.",
+      atiende_es: "\u00A1Hola! Le atiende el asistente de IA de Maple Clinic. Puede pedir hablar con una persona en cualquier momento.",
+      habla_es: "\u00A1Hola! Habla con el asistente de IA de Maple Clinic. Puede pedir hablar con una persona en cualquier momento.",
+      aqui_es: "\u00A1Hola! Aqu\u00ED el asistente de IA de Maple Clinic. Puede pedir hablar con una persona cuando quiera.",
+      ovde_sr: "Zdravo! Ovde AI asistent firme Maple Clinic. U svakom trenutku mo\u017Eete tra\u017Eiti razgovor sa osobom.",
+      hier_de: "Hallo! Hier ist der KI-Assistent von Maple Clinic. Sie k\u00F6nnen jederzeit nach einer Person fragen.",
+      aqui_pt: "Ol\u00E1! Aqui \u00E9 o assistente de IA da Maple Clinic. Pode pedir para falar com uma pessoa a qualquer momento.",
+      zheli_zh: "\u60A8\u597D\uFF01\u8FD9\u91CC\u662FMaple Clinic\u7684AI\u52A9\u624B\uFF0C\u60A8\u53EF\u4EE5\u968F\u65F6\u8981\u6C42\u4E0E\u771F\u4EBA\u6C9F\u901A\u3002",
+      zhuan_zh: "\u60A8\u597D\uFF01\u6211\u662FMaple Clinic\u7684AI\u52A9\u624B\uFF0C\u60A8\u53EF\u4EE5\u968F\u65F6\u8981\u6C42\u8F6C\u4EBA\u5DE5\u3002",
+      ningen_ja: "\u3053\u3093\u306B\u3061\u306F\u3002Maple Clinic\u306EAI\u30A2\u30B7\u30B9\u30BF\u30F3\u30C8\u3067\u3059\u3002\u3044\u3064\u3067\u3082\u4EBA\u9593\u3068\u306E\u5BFE\u5FDC\u3092\u3054\u5E0C\u671B\u3044\u305F\u3060\u3051\u307E\u3059\u3002",
+      damdang_ko: "\uC548\uB155\uD558\uC138\uC694, Maple Clinic\uC758 AI \uC5B4\uC2DC\uC2A4\uD134\uD2B8\uC785\uB2C8\uB2E4. \uC5B8\uC81C\uB4E0\uC9C0 \uB2F4\uB2F9\uC790\uC640\uC758 \uC0C1\uB2F4\uC744 \uC694\uCCAD\uD558\uC2E4 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      jemand_de: "Hallo! Ich bin der KI-Assistent von Maple Clinic. Sie k\u00F6nnen jederzeit mit jemandem aus dem Team sprechen.",
+      atendente_pt: "Ol\u00E1! Sou o assistente de IA da Maple Clinic. Voc\u00EA pode pedir para falar com um atendente a qualquer momento.",
+      operatore_it: "Buongiorno! Sono l'assistente IA di Maple Clinic. Pu\u00F2 chiedere di parlare con un operatore in qualsiasi momento.",
+    };
+    for (const [language, reply] of Object.entries({ ...said, ...told, ...ways })) {
       expect(toWhatsAppText(reply, { aiLabel: { businessName: "Maple Clinic", locale: "en" } }), language).toMatchObject({ text: reply, labeled: false });
     }
   });

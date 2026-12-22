@@ -265,6 +265,25 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
     });
   });
 
+  it("tells the team of a picture sent while the receptionist answered the message before it, though the chat alerted that hour", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "", at: minutesAgo(5) });
+      const now = new Date("2027-01-12T17:05:00Z");
+      const file = async (messageId: string) => {
+        await asWorker(tx);
+        await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason: "media_only", alert: "today", now });
+        return (await shop.alerts()).filter((subject) => subject === "New message needs a reply");
+      };
+      expect(await file(chat.messageId)).toHaveLength(1);
+      const question = await shop.insert(chat.conversationId, { body: "Can I book tomorrow at 3?", direction: "inbound", at: minutesAgo(4) });
+      const picture = await shop.insert(chat.conversationId, { body: "", direction: "inbound", at: minutesAgo(3) });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...chat.keys, messageId: question, body: "You're booked for tomorrow at 3.", segments: 1, acted: true, tools: ["bookAppointment"] })).toMatchObject({ saved: true });
+      expect(await file(picture)).toHaveLength(2);
+    });
+  });
+
   it("leaves the team alone about a message it comes to late, once they have answered the customer", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx);

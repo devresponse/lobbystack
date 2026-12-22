@@ -375,8 +375,10 @@ export async function queueUnansweredAlertInTransaction(tx: DatabaseTransaction,
   let key = input.messageId;
   if (input.channel === "whatsapp") {
     // The answer this message came after: an alert that comes after a later one leaves the customer's next message its own.
+    // The receptionist's counts from the message it answered, so a picture sent while it wrote is one it didn't answer.
+    const answeredAt = sql`coalesce((select asked.created_at from ${textReplyRuns} run join ${messages} asked on asked.id = run.inbound_message_id where run.reply_message_id = ${messages.id}), ${messages.createdAt})`;
     const [answer] = await tx.select({ id: messages.id }).from(messages)
-      .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"), or(eq(messages.aiGenerated, true), isNotNull(messages.sentByUserId)), sql`${messages.createdAt} <= (select waiting.created_at from ${messages} waiting where waiting.id = ${input.messageId}::uuid)`))
+      .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"), or(eq(messages.aiGenerated, true), isNotNull(messages.sentByUserId)), sql`${answeredAt} <= (select waiting.created_at from ${messages} waiting where waiting.id = ${input.messageId}::uuid)`))
       .orderBy(desc(messages.createdAt)).limit(1);
     key = `${answer?.id ?? input.conversationId}:${Math.floor((input.now ?? new Date()).getTime() / UNANSWERED_ALERT_EVERY_MS)}`;
   }

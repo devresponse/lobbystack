@@ -57,24 +57,32 @@ const AI_NAME_ELSEWHERE = new RegExp([
   String.raw`(?<!\p{Script=Latin})AI[ -]?(?!\p{Script=Latin})\p{L}`, // before a word in other letters than Latin
   "एआई|ਏਆਈ|人工智能|人工知能|인공지능|الذكاء الاصطناعي",
 ].join("|"), "u");
-/** How whoever writes speaks of itself, such as "I'm" or "you're chatting with", which an answer about an AI the business sells doesn't. */
+/** How whoever writes says who it is, such as "I'm" or "you're chatting with", which an answer about an AI the business sells doesn't. "I'm happy to help" says nothing. */
 const SPEAKS_FOR_ITSELF = new RegExp([
-  String.raw`(?<!\p{L})(?:I['\u2019]?m|I am|this is|you['\u2019]ve reached|(?:chatting|speaking|talking) (?:with|to))(?!\p{L})`,
-  String.raw`(?<!\p{L})(?:je suis|vous (?:discutez|parlez) avec|soy|est\u00E1 (?:chateando|hablando) con|ja sam|\u0458\u0430 \u0441\u0430\u043C|ich bin|sou|sono|\u044F)(?!\p{L})`,
-  "मैं|ਮੈਂ|です|입니다|我是|أنا",
+  String.raw`(?<!\p{L})(?:(?:I['\u2019]m|I am)(?! (?:happy|glad|here|sorry|afraid|sure))|this is(?! (?:what|how|why|where))|you['\u2019]ve reached|you(?:['\u2019]re| are) (?:chatting|speaking|talking|texting) (?:with|to)|(?:hello|hi) from [^!?\n]{1,60}['\u2019]s? AI)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:je suis(?! (?:ravi|heureu|l\u00E0|d\u00E9sol\u00E9))|vous (?:discutez|parlez|clavardez|\u00E9changez) avec|ici l['\u2019]assistante? IA)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:soy|est\u00E1 (?:chateando|hablando) con|(?:le atiende|habla con|aqu\u00ED) (?:el|la) asistente|ja sam|\u0458\u0430 \u0441\u0430\u043C|ovde AI|ich bin|hier ist (?:der|die) KI|sou|aqui \u00E9 [oa] assistente|sono|\u044F)(?!\p{L})`,
+  "मैं|ਮੈਂ|です|입니다|我是|(?:这里|這裡)是[^。！？\n]{0,40}AI|أنا",
 ].join("|"), "iu");
 /** A person's name, but not "in person", which is about a visit, "personal", or a person who only counts, as in "$20 a person" or "each person". */
 const PERSON_NAME = new RegExp([
-  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|en|di|per|par|por|pro|each|one|another|no|not a|y a|\d an?) )person(?:a|ne)?(?!\p{L})`, // English, French, Spanish, German, Italian
-  String.raw`(?<!\p{L})(?:someone (?:from|on) (?:the|our) team|a (?:team|staff) member|quelqu['\u2019]un|un membre de (?:l['\u2019]|notre )\u00E9quipe|alguien)(?!\p{L})`,
-  String.raw`(?<!\p{L})(?:human(?!e| resources)|humain|uman|osob|čov[ej]|mensch|mitarbeiter|pessoa|людин|особ|человек|людьми|сотрудник)`,
-  "व्यक्ति|इंसान|ਵਿਅਕਤੀ|ਇਨਸਾਨ|担当者|スタッフ|사람|상담원|직원|真人|人工客服|شخص|إنسان|موظف",
+  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|en|di|per|par|por|pro|each|every|first|second|one|another|no|cada|jede|y a|\d an?) )person(?:a|ne)?(?!\p{L})`, // English, French, Spanish, German, Italian
+  String.raw`(?<!\p{L})(?:someone (?:from|on) (?:the|our) team|a (?:team|staff) member|quelqu['\u2019]un|un membre de (?:l['\u2019]|notre )\u00E9quipe|alguien|jemand(?:em|en)? aus (?:dem|unserem) team)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:human(?!e| resources)|humain|uman|operatore|osob|čov[ej]|mensch|mitarbeiter|pessoa|atendente|людин|особ|человек|людьми|сотрудник)`,
+  "व्यक्ति|इंसान|ਵਿਅਕਤੀ|ਇਨਸਾਨ|担当者|スタッフ|人間|사람|상담원|직원|담당자|真人|人工客服|转人工|轉人工|شخص|إنسان|موظف",
 ].join("|"), "iu");
+/** That no person writes, such as "not a real person", which offers none. */
+const DENIES_PERSON = new RegExp([
+  String.raw`(?<!\p{L})not (?:(?:talking|speaking|chatting) (?:to|with) )?(?:an? )?(?:real |actual )?(?:person|human)`,
+  String.raw`(?<!\p{L})pas (?:(?:\u00E0|avec) )?(?:une? )?(?:vraie? |\u00EAtre )?(?:personne|humain)`,
+  String.raw`(?<!\p{L})(?:(?:no|non|n\u00E3o) (?:(?:soy|sono|sou) )?(?:una? |uma )?(?:persona|human|umano|pessoa)|nisam (?:osoba|čovek)|kein(?:e|en)? (?:person|mensch)|не (?:человек|людина))`,
+  "(?:इंसान|व्यक्ति) नहीं|(?:ਇਨਸਾਨ|ਵਿਅਕਤੀ) ਨਹੀਂ|사람이 아|不是真人|لست (?:شخص|إنسان)",
+].join("|"), "giu");
 
 /** Whether a first reply's start says both by itself: that an AI answers, and that a person can. An AI's name alone isn't enough: the business may sell or use one. */
 function introduces(reply: string): boolean {
   const start = reply.slice(0, 300).replace(/[*_~]/g, "");
-  return (namesAi(reply) || AI_NAME_ELSEWHERE.test(start)) && SPEAKS_FOR_ITSELF.test(start) && PERSON_NAME.test(start);
+  return (namesAi(reply) || AI_NAME_ELSEWHERE.test(start)) && SPEAKS_FOR_ITSELF.test(start) && PERSON_NAME.test(start.replace(DENIES_PERSON, ""));
 }
 
 const WHATSAPP_FORM: ReplyForm = {

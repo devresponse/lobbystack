@@ -367,6 +367,7 @@ const smsHoldMessages: Record<SmsHoldReason, string> = {
   opted_out: "This contact texted STOP, so they don't get texts.",
   no_consent: "This contact hasn't agreed to texts or texted you in this conversation, so you can't text them.",
   no_sender: "This business has no number that can send texts.",
+  window_closed: "This contact last wrote more than 24 hours ago, so WhatsApp doesn't let you write to them until they write again.",
 };
 
 /** The refusal of a team member's text that can't reach the contact, with the reason in its code: "sms_opted_out". */

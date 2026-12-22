@@ -76,7 +76,8 @@
       "rejected": "Ce numéro ne peut pas recevoir de textos.",
       "regionBlocked": "Le numéro de votre entreprise n'est pas autorisé à envoyer des textos vers ce pays.",
       "unsent": "Le texto n'a pas pu être envoyé.",
-      "filtered": "Un opérateur mobile a filtré ce texto, qui n'a donc pas été remis au contact."
+      "filtered": "Un opérateur mobile a filtré ce texto, qui n'a donc pas été remis au contact.",
+      "windowClosed": "Ce contact a écrit pour la dernière fois il y a plus de 24 heures. WhatsApp vous laissera lui répondre quand il vous écrira de nouveau."
     },
     "archive": {
       "action": "Archiver",

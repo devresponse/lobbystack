@@ -25,6 +25,12 @@ describe("permanentSmsErrorCode", () => {
     expect(permanentSmsErrorCode({ code: 21211 })).toBe(21211);
   });
 
+  it("recognizes WhatsApp's: no such customer, one outside the sandbox, or a closed window", () => {
+    for (const code of [63003, 63015, 63016, 63024]) expect(permanentSmsErrorCode({ code })).toBe(code);
+    // The sender may still be coming online.
+    expect(permanentSmsErrorCode({ code: 63007 })).toBeUndefined();
+  });
+
   it("leaves other failures to the retry", () => {
     expect(permanentSmsErrorCode(Object.assign(new Error("Too many requests"), { code: 20429, status: 429 }))).toBeUndefined();
     expect(permanentSmsErrorCode(new Error("socket hang up"))).toBeUndefined();
@@ -49,6 +55,13 @@ describe("smsFailureReason", () => {
     expect(smsFailureReason(deliveryProviderStatus("undelivered", "30007"))).toBe("filtered");
     expect(smsFailureReason(deliveryProviderStatus("failed", "30007"))).toBe("filtered");
     expect(smsFailureReason(deliveryProviderStatus("undelivered", "30003"))).toBeNull();
+  });
+
+  it("knows a WhatsApp message sent more than a day after the customer wrote, from Twilio's 63016", () => {
+    expect(smsFailureReason(failedSmsProviderStatus({ held: "window_closed" }))).toBe("window_closed");
+    expect(smsFailureReason(failedSmsProviderStatus({ rejected: 63016 }))).toBe("window_closed");
+    expect(smsFailureReason(deliveryProviderStatus("failed", "63016"))).toBe("window_closed");
+    expect(smsFailureReason(deliveryProviderStatus("undelivered", "63016"))).toBe("window_closed");
   });
 
   it("has no reason for a text the carrier failed, or one Twilio still has", () => {

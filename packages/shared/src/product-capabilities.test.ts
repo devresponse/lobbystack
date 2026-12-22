@@ -6,6 +6,7 @@ import {
   getCloudPlanFactSheet,
   isProductCapabilityRestricted,
   isTextRepliesEnabled,
+  isWhatsAppRepliesEnabled,
   isWidgetKeyIssuanceEnabled,
   productCapabilityIds,
   productCapabilities,
@@ -92,3 +93,16 @@ describe("the switch for answering texts", () => {
   });
 });
 
+describe("the switch for answering WhatsApp messages", () => {
+  it("is off by default, and stays apart from the one for texts", () => {
+    expect(isWhatsAppRepliesEnabled()).toBe(false);
+    expect(isWhatsAppRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "" })).toBe(false);
+    expect(isWhatsAppRepliesEnabled({ AI_TEXT_REPLIES_ENABLED: "true" })).toBe(false);
+    expect(isTextRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "true" })).toBe(false);
+  });
+
+  it("opens only with an explicit operator opt-in", () => {
+    expect(isWhatsAppRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "true" })).toBe(true);
+    expect(() => isWhatsAppRepliesEnabled({ AI_WHATSAPP_REPLIES_ENABLED: "maybe" })).toThrow(/AI_WHATSAPP_REPLIES_ENABLED/);
+  });
+});

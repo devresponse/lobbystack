@@ -76,7 +76,8 @@
       "rejected": "Este número no puede recibir SMS.",
       "regionBlocked": "El número de su negocio no tiene permiso para enviar SMS a este país.",
       "unsent": "No se pudo enviar el SMS.",
-      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto."
+      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto.",
+      "windowClosed": "Este contacto escribió por última vez hace más de 24 horas. WhatsApp le permitirá responderle cuando le escriba de nuevo."
     },
     "archive": {
       "action": "Archivar",

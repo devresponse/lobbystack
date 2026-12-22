@@ -121,3 +121,16 @@ export function isTextRepliesEnabled(
   if (!isProductCapabilityRestricted("ai_sms")) return true;
   return envFlag(source, "AI_TEXT_REPLIES_ENABLED");
 }
+
+/**
+ * Whether this deployment lets a business with a WhatsApp number turn on the
+ * receptionist's replies there (docs/features/whatsapp.md). Off by default,
+ * and apart from the switch for texts: `AI_WHATSAPP_REPLIES_ENABLED=true` on
+ * the admin and the worker. Off, a message still lands in Messages and alerts
+ * the team, and each business's setting is kept.
+ */
+export function isWhatsAppRepliesEnabled(
+  source: Record<string, string | undefined> = {},
+): boolean {
+  return envFlag(source, "AI_WHATSAPP_REPLIES_ENABLED");
+}

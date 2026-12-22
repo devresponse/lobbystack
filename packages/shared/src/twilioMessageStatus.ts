@@ -4,6 +4,7 @@ export type SmsMessageStatus =
   | "sending"
   | "sent"
   | "delivered"
+  | "read"
   | "undelivered"
   | "failed";
 
@@ -16,6 +17,7 @@ export type NotificationDeliveryStatus =
 
 const terminalMessageStatuses = new Set<SmsMessageStatus>([
   "delivered",
+  "read",
   "undelivered",
   "failed",
 ]);
@@ -39,6 +41,7 @@ const messageStatusRank: Record<SmsMessageStatus, number> = {
   sending: 2,
   sent: 3,
   delivered: 4,
+  read: 5,
   undelivered: 4,
   failed: 4,
 };
@@ -74,6 +77,8 @@ export function mapTwilioStatusToMessageStatus(status: string | undefined): SmsM
       return "sent";
     case "delivered":
       return "delivered";
+    case "read":
+      return "read";
     case "undelivered":
       return "undelivered";
     case "canceled":
@@ -105,6 +110,11 @@ export function shouldApplyMessageStatusTransition(
 ): boolean {
   const normalizedCurrent = currentStatus as SmsMessageStatus | undefined;
   if (!normalizedCurrent) {
+    return true;
+  }
+
+  // Only WhatsApp reports that a customer read a message, after it was delivered.
+  if (normalizedCurrent === "delivered" && nextStatus === "read") {
     return true;
   }
 

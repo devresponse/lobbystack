@@ -76,7 +76,8 @@
       "rejected": "This number can't get texts.",
       "regionBlocked": "Your business's number isn't allowed to text this country.",
       "unsent": "The text couldn't be sent.",
-      "filtered": "A mobile carrier filtered this text, so it didn't reach the contact."
+      "filtered": "A mobile carrier filtered this text, so it didn't reach the contact.",
+      "windowClosed": "This contact last wrote more than 24 hours ago. WhatsApp lets you write to them again once they write to you."
     },
     "archive": {
       "action": "Archive",

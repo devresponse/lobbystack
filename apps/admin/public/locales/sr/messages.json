@@ -76,7 +76,8 @@
       "rejected": "Ovaj broj ne može da prima SMS poruke.",
       "regionBlocked": "Broj Vašeg preduzeća nema dozvolu da šalje SMS poruke u ovu zemlju.",
       "unsent": "SMS poruka nije mogla da se pošalje.",
-      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta."
+      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta.",
+      "windowClosed": "Ovaj kontakt je poslednji put pisao pre više od 24 sata. WhatsApp Vam dozvoljava da mu odgovorite tek kada Vam ponovo piše."
     },
     "archive": {
       "action": "Arhiviraj",

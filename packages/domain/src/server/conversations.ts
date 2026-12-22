@@ -65,6 +65,7 @@ export async function loadCallSummaryInput(
       disposition: calls.disposition,
       contactId: calls.contactId,
       contactName: contacts.name,
+      profileName: contacts.whatsappProfileName,
       conversationLocale: conversations.locale,
       currentIntent: conversations.currentIntent,
       businessLocale: businesses.defaultLocale,
@@ -83,7 +84,7 @@ export async function loadCallSummaryInput(
     const session = (await tx.select({ summaryGeneratedAt: conversationSessions.summaryGeneratedAt, summary: conversationSessions.summary }).from(conversationSessions).where(and(eq(conversationSessions.businessId, input.businessId), eq(conversationSessions.callId, input.callId))).limit(1))[0];
     if (session?.summaryGeneratedAt) return undefined;
     const needsSummary = row.currentIntent !== "message_taking" && !FACTUAL_OUTCOME_KINDS.has(resolveCallOutcome({ persisted: session?.summary }).kind);
-    const needsCallerName = Boolean(row.contactId) && !row.contactName?.trim();
+    const needsCallerName = Boolean(row.contactId) && (!row.contactName?.trim() || row.contactName === row.profileName);
     const needsUnansweredQuestions = !(row.widgetId === PROSPECT_DEMO_WIDGET_ID || row.sessionPurpose === "prospect_demo" || row.prospectDemoId);
     if (!needsSummary && !needsCallerName && !needsUnansweredQuestions) return undefined;
     const transcript = await tx.select({ speaker: transcripts.speaker, text: transcripts.text }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, input.callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
@@ -123,14 +124,16 @@ export async function finalizeConversationSession(
     const transcript = await tx.select({ speaker: transcripts.speaker, text: transcripts.text }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, input.callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
     const locale = conversation.locale ?? (await tx.select({ defaultLocale: businesses.defaultLocale }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1))[0]?.defaultLocale;
     const callerContext = extractCallerContext(transcript);
-    const callerName = sanitizeGeneratedCallerName(input.generated?.callerName, transcript) ?? callerContext.callerName;
+    const heardName = sanitizeGeneratedCallerName(input.generated?.callerName, transcript);
+    const callerName = heardName ?? callerContext.callerName;
     const factual = resolveCallOutcome({ persisted: existing?.summary });
     const summary = FACTUAL_OUTCOME_KINDS.has(factual.kind) ? factual : buildConversationSessionSummary({ ...conversation, locale: normalizeCallSummaryLocale(locale), generatedSummary: input.generated?.summary, disposition: call.disposition, transcript });
     const now = call.endedAt ?? new Date();
     const session = existing ?? (await tx.insert(conversationSessions).values({ businessId: input.businessId, conversationId: call.conversationId, callId: input.callId, channel: "voice", status: "open", startedAt: call.startedAt }).onConflictDoNothing({ target: conversationSessions.callId, where: sql`${conversationSessions.callId} is not null` }).returning({ id: conversationSessions.id }))[0];
     if (!session) return { finalized: false };
     await tx.update(conversationSessions).set({ status: "closed", closedAt: now, lastMessageAt: now, summaryGeneratedAt: new Date(), summaryKind: summary.kind, summary, updatedAt: new Date() }).where(and(eq(conversationSessions.id, session.id), eq(conversationSessions.businessId, input.businessId)));
-    if (call.contactId && callerName) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: call.contactId, name: callerName });
+    // Without the model's reading, "I'm good" passes for a name.
+    if (call.contactId && callerName) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: call.contactId, name: callerName, guessed: !heardName });
     const summaryText = summary.kind === "summary" ? summary.summary : summary.kind === "message_taking" ? summary.summary : undefined;
     await tx.update(conversations).set({ ...closedConversation(new Date()), ...(summaryText ? { summary: summaryText } : {}), revision: sql`${conversations.revision} + 1` }).where(and(eq(conversations.id, call.conversationId), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: call.conversationId, dedupeKey: `conversation:${call.conversationId}:finalized:${session.id}`, payload: { type: "conversation.updated", entityId: call.conversationId } });

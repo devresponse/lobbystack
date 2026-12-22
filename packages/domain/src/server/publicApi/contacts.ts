@@ -18,6 +18,7 @@ import {
 } from "@lobbystack/shared";
 
 import { hashContactPasscodes, removeContactPasscodesInTransaction, saveContactPasscodesInTransaction } from "../contactPasscodes";
+import { profileNameBeside } from "../contacts";
 import type { DomainContext } from "../context";
 import { isUniqueViolation } from "../requestHelpers";
 import { conflict, invalidRequest, notFound } from "./errors";
@@ -86,7 +87,8 @@ export async function updateContactForApi(context: DomainContext, caller: ApiCal
         if (hidden) throw conflict("This contact hides their number on WhatsApp. Create another contact for the phone number.");
       }
       // A name cleared for good takes the WhatsApp profile's with it, which would name them again.
-      const [row] = await tx.update(contacts).set({ ...patch, ...(patch.name === null ? { whatsappProfileName: null } : {}), updatedAt: new Date() }).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId))).returning({ id: contacts.id });
+      const profileName = patch.name === undefined ? {} : { whatsappProfileName: patch.name === null ? null : profileNameBeside(patch.name) };
+      const [row] = await tx.update(contacts).set({ ...patch, ...profileName, updatedAt: new Date() }).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId))).returning({ id: contacts.id });
       if (!row) throw notFound("Contact");
       await audit(tx, caller, { eventType: "api.contact.updated", entityType: "contact", entityId: row.id, payload: { fields: Object.keys(patch) } });
       const contact = await loadContactResource(tx, caller.businessId, row.id);

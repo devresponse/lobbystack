@@ -6,7 +6,8 @@ import { auditLogs, businesses, businessHours, calls, contacts, conversations, c
 import { TEXT_REPLY_DELAY_MS } from "@lobbystack/shared";
 
 import { bookAppointment } from "../booking";
-import { finalizeConversationSession, readConversationThreadInTransaction } from "../conversations";
+import { findOrCreateContactByPhone } from "../contacts";
+import { finalizeConversationSession, loadCallSummaryInput, readConversationThreadInTransaction } from "../conversations";
 import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
 import { asOwner, asWorker, inboundWhatsApp, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
 import { whatsappOptedOutInTransaction } from "./reach";
@@ -159,6 +160,10 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     const userId = whatsappUserId();
     await shop.receive({ from: customer, userId, profileName: "  Sam \n P. " });
     expect(await shop.contacts()).toEqual([expect.objectContaining({ phone: customer, userId, name: "Sam P.", profileName: "Sam P." })]);
+    // Until someone names them, they go by what their profile says now.
+    await shop.receive({ from: customer, userId, profileName: "Sam Park" });
+    await shop.receive({ from: customer, userId });
+    expect(await shop.contacts()).toEqual([expect.objectContaining({ name: "Sam Park", profileName: "Sam Park" })]);
     await tx.update(contacts).set({ name: "Samantha Park" }).where(eq(contacts.businessId, shop.businessId));
     await shop.receive({ from: customer, userId, profileName: "Sammy" });
     expect(await shop.contacts()).toEqual([expect.objectContaining({ name: "Samantha Park", profileName: "Sammy" })]);
@@ -170,10 +175,10 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     await tx.insert(staff).values({ businessId: shop.businessId, name: "Dr. Lee", timezone: "America/Vancouver" });
     await tx.insert(businessHours).values(Array.from({ length: 7 }, (_, dayOfWeek) => ({ businessId: shop.businessId, dayOfWeek, openMinutes: 0, closeMinutes: 1439 })));
     const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
-    /** The name on the appointment a customer books as Ana Lopez. */
-    const book = async (contactPhone: string, hour: number) => {
+    /** The name on the appointment a customer books as Ana Lopez, or under another name. */
+    const book = async (contactPhone: string, hour: number, contactName = "Ana Lopez") => {
       await asWorker(tx);
-      const { contactId } = await bookAppointment({ db: shop.db }, { businessId: shop.businessId, serviceId: service!.id, startsAt: `${day}T${hour}:00:00Z`, timezone: "America/Vancouver", contactPhone, contactName: "Ana Lopez", sourceChannel: "whatsapp" });
+      const { contactId } = await bookAppointment({ db: shop.db }, { businessId: shop.businessId, serviceId: service!.id, startsAt: `${day}T${hour}:00:00Z`, timezone: "America/Vancouver", contactPhone, contactName, sourceChannel: "whatsapp" });
       return (await shop.contacts()).find((row) => row.id === contactId)?.name;
     };
     const [boss, blank, regular] = [vancouverNumber(), vancouverNumber(), vancouverNumber()];
@@ -189,24 +194,61 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     expect((await shop.contacts()).find((row) => row.phone === boss)).toMatchObject({ name: "Ana Lopez", profileName: "Big Boss \u{1F60E}" });
   }));
 
-  it("takes the name a caller gives on a call over their profile's", test(async (tx) => {
+  it("keeps a name someone gave when it's the profile's too, and takes a given one over a profile name that has changed since", test(async (tx) => {
     const shop = await seedWhatsAppShop(tx);
-    const name = async (contactId: string) => (await shop.contacts()).find((row) => row.id === contactId)?.name;
-    const call = async (contactId: string) => {
+    const give = async (phone: string, name: string) => {
+      await findOrCreateContactByPhone(tx, { businessId: shop.businessId, phone, name });
+      return (await shop.contacts()).find((row) => row.phone === phone)?.name;
+    };
+    // Ana Lopez books under the name her profile shows, then for her daughter.
+    const ana = vancouverNumber();
+    await shop.receive({ from: ana, profileName: "Ana Lopez" });
+    expect(await give(ana, "Ana Lopez")).toBe("Ana Lopez");
+    expect(await give(ana, "Sofia Lopez")).toBe("Ana Lopez");
+    await shop.receive({ from: ana, profileName: "Ana Lopez" });
+    expect(await give(ana, "Sofia Lopez")).toBe("Ana Lopez");
+    // The business knew this one before their first WhatsApp message.
+    const known = vancouverNumber();
+    await give(known, "Ana Lopez");
+    await shop.receive({ from: known, profileName: "Ana Lopez" });
+    expect(await give(known, "Sofia Lopez")).toBe("Ana Lopez");
+    // Nobody gave "mama bear".
+    const mama = vancouverNumber();
+    await shop.receive({ from: mama, profileName: "mama bear" });
+    await shop.receive({ from: mama, profileName: "Ana" });
+    expect(await give(mama, "Ana Lopez")).toBe("Ana Lopez");
+  }));
+
+  it("takes the name a caller gives on a call over their profile's, and nothing else they say", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const contact = async (phone: string) => (await shop.contacts()).find((row) => row.phone === phone)!;
+    /** The contact's name after a call where the caller says this and the model, when it's asked, hears that name. */
+    const call = async (phone: string, said: string, heard: string | null) => {
+      const { id: contactId } = await contact(phone);
       const [conversation] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId, channel: "voice" }).returning({ id: conversations.id });
       const [row] = await tx.insert(calls).values({ businessId: shop.businessId, conversationId: conversation!.id, contactId, providerCallId: `rtc_${randomUUID()}`, transport: "phone", status: "completed", startedAt: minutesAgo(3), endedAt: minutesAgo(1) }).returning({ id: calls.id });
-      await tx.insert(transcripts).values({ businessId: shop.businessId, callId: row!.id, sequence: 1, speaker: "caller", text: "Hi, my name is Ana Lopez.", final: true });
+      await tx.insert(transcripts).values([["assistant", "Hi, how are you today? May I have your name?"], ["caller", said]].map(([speaker, text], sequence) => ({ businessId: shop.businessId, callId: row!.id, sequence, speaker: speaker!, text: text!, final: true })));
       await asWorker(tx);
-      await finalizeConversationSession({ db: shop.db }, { businessId: shop.businessId, callId: row!.id, generated: { summary: "Asked about hours.", callerName: "Ana Lopez" } });
+      const job = { businessId: shop.businessId, callId: row!.id };
+      const { needsCallerName } = (await loadCallSummaryInput({ db: shop.db }, job))!;
+      await finalizeConversationSession({ db: shop.db }, { ...job, generated: { summary: "Asked about hours.", ...(needsCallerName ? { callerName: heard } : {}) } });
       await asOwner(tx);
+      return (await contact(phone)).name;
     };
-    await shop.receive({ from: vancouverNumber(), profileName: "Big Boss" });
-    const [boss] = await shop.contacts();
-    await call(boss!.id);
-    expect(await name(boss!.id)).toBe("Ana Lopez");
-    await tx.update(contacts).set({ name: "Annie" }).where(eq(contacts.id, boss!.id));
-    await call(boss!.id);
-    expect(await name(boss!.id)).toBe("Annie");
+    for (const [profileName, said, heard, name] of [
+      ["Big Boss", "My name is Ana Lopez.", "Ana Lopez", "Ana Lopez"],
+      ["Big Boss", "Ana Lopez.", "Ana Lopez", "Ana Lopez"],
+      ["Ana Lopez", "I'm good, thanks. Do you take walk-ins?", null, "Ana Lopez"],
+      ["Ana Lopez", "Je suis en retard.", null, "Ana Lopez"],
+    ] as const) {
+      const from = vancouverNumber();
+      await shop.receive({ from, profileName });
+      expect(await call(from, said, heard), said).toBe(name);
+    }
+    const annie = vancouverNumber();
+    await shop.receive({ from: annie, profileName: "Big Boss" });
+    await tx.update(contacts).set({ name: "Annie" }).where(eq(contacts.phone, annie));
+    expect(await call(annie, "My name is Ana Lopez.", "Ana Lopez")).toBe("Annie");
   }));
 
   it("takes a profile name nobody can see as none, so the contact shows by their number", test(async (tx) => {

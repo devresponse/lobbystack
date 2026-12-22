@@ -36,8 +36,10 @@ function cleanProfileName(value: string | undefined): string | null {
  * their number hidden, the number's contact takes over the ID, the WhatsApp
  * chats, the opt-out and the block, with an audit row. The other stays, since
  * an appointment or a file may still point to it, but keeps an opt-out and a
- * block only with a number of its own to hold them for. An empty name is
- * filled from the name a person gave the other, or the profile's.
+ * block only with a number of its own to hold them for. A name a person gave
+ * either contact stays, and until someone gives one, the contact goes by the
+ * profile's. The profile's name is kept apart from a given one only while the
+ * two differ, so a contact's name is the profile's when they are equal.
  */
 export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; from: WhatsAppParty; userId?: string | undefined; profileName?: string | undefined }): Promise<{ contact: WhatsAppContact; created: boolean }> {
   const phone = "phone" in input.from ? input.from.phone : null;
@@ -55,13 +57,14 @@ export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTrans
     if (holder && holder !== contact) other = holder;
     // A user ID is one contact's in a business, so the other lets go of it first.
     if (other) await tx.update(contacts).set({ whatsappUserId: null, ...(other.phone === null ? { whatsappOptedOutAt: null, operatorBlockedAt: null } : {}), updatedAt: new Date() }).where(own(other.id));
-    // What a person called the other, not just its profile's name.
-    const given = other && other.name !== other.whatsappProfileName ? other.name?.trim() : undefined;
+    // The name a person gave either contact, not just its profile's.
+    const given = [contact, other].find((row) => row?.name?.trim() && row.name !== row.whatsappProfileName)?.name;
+    const profile = profileName ?? contact?.whatsappProfileName ?? other?.whatsappProfileName ?? null;
     const next = {
-      name: contact?.name?.trim() ? contact.name : given || profileName || other?.name || null,
+      name: given ?? profile,
       phone: contact?.phone ?? phone,
       whatsappUserId: userId ?? contact?.whatsappUserId ?? null,
-      whatsappProfileName: profileName ?? contact?.whatsappProfileName ?? other?.whatsappProfileName ?? null,
+      whatsappProfileName: profile === given ? null : profile,
       whatsappOptedOutAt: contact?.whatsappOptedOutAt ?? other?.whatsappOptedOutAt ?? null,
       operatorBlockedAt: contact?.operatorBlockedAt ?? other?.operatorBlockedAt ?? null,
     };

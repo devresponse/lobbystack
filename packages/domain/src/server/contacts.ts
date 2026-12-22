@@ -7,9 +7,17 @@ import { contactHistoryInTransaction, deleteCallInTransaction, isCallerOnlyConta
 import { contactPasscodeStatusInTransaction } from "./contactPasscodes";
 import type { DomainContext } from "./context";
 
-/** Names a contact as they said on a call or for a booking, unless they have a name. Their WhatsApp profile's isn't one, since people set it to anything. */
-export async function nameContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; contactId: string; name: string }): Promise<void> {
-  await tx.update(contacts).set({ name: input.name, updatedAt: new Date() }).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId), or(isNull(contacts.name), eq(contacts.name, contacts.whatsappProfileName))));
+/** The profile name to keep on a contact someone names: none when it's the same, since a name equal to it counts as the profile's (whatsapp/contacts.ts). */
+export const profileNameBeside = (name: string): SQL => sql`nullif(${contacts.whatsappProfileName}, ${name})`;
+
+/**
+ * Names a contact as they said on a call or for a booking, unless they have a
+ * name. Their WhatsApp profile's isn't one, since people set it to anything,
+ * except to a guess, which fills only an empty name.
+ */
+export async function nameContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; contactId: string; name: string; guessed?: boolean }): Promise<void> {
+  const unnamed = or(isNull(contacts.name), input.guessed ? undefined : eq(contacts.name, contacts.whatsappProfileName));
+  await tx.update(contacts).set({ name: input.name, whatsappProfileName: profileNameBeside(input.name), updatedAt: new Date() }).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId), unnamed));
 }
 
 /**

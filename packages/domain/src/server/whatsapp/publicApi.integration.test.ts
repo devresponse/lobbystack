@@ -90,6 +90,8 @@ describe.skipIf(!client)("WhatsApp messages in the v1 API", () => {
       };
       // Another name leaves the profile's on file, which tells one a person gave.
       expect(await update({ name: "Ana Lopez" })).toMatchObject({ name: "Ana Lopez", profileName: "Ana \u{1F338}" });
+      // The same name is the business's once the business gives it, so no booking replaces it.
+      expect(await update({ name: "Ana \u{1F338}" })).toMatchObject({ name: "Ana \u{1F338}", profileName: null });
       expect(await update({ name: null })).toMatchObject({ name: null, profileName: null });
     });
   });

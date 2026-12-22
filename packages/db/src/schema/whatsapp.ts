@@ -14,6 +14,7 @@ import { businesses } from "./index";
 export const whatsappContactColumns = {
   // The customer's ID for the business's WhatsApp account, all a customer who hides their number sends.
   whatsappUserId: varchar("whatsapp_user_id", { length: 140 }),
+  // Null when a person gave the contact the same name: a contact's name equal to this one is only the profile's.
   whatsappProfileName: varchar("whatsapp_profile_name", { length: 256 }),
   // Apart from smsConsentStatus: opting out of one leaves the other as it is.
   whatsappOptedOutAt: timestamp("whatsapp_opted_out_at", { withTimezone: true }),

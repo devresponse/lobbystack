@@ -118,6 +118,7 @@ const article: HelpArticle = {
         "Select the button on the card to open the dialog.",
         "Select **Disconnect**. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.",
         "If you later cancel one of those bookings in the app, cancel it in Cal.com or Calendly too: the app can't reach it there any more, so its **Calendar** column on the **Appointments** screen shows **Failed**.",
+        "If one of them is cancelled in Cal.com or Calendly later, cancel it on the **Appointments** screen too, so its time opens again.",
       ],
     },
     {
@@ -160,6 +161,7 @@ const article: HelpArticle = {
     "When a business is handed over to a new owner, a Google Calendar connected by the person who handed it over is disconnected, and the webhooks they or a partner set up are turned off. The new owner can connect their own calendar here and turn the webhooks back on from the **Webhooks** screen.",
     "When the calendar or a booking can't sync, everyone on the team who has **Calendar sync issue** turned on in **Notifications** gets an alert. The **Calendar** column on the **Appointments** screen shows whether each booking reached the calendar.",
     "A service linked to Cal.com or Calendly offers the open times of its event type there, whatever your **Opening hours** say, so it can be booked even before you set them. Cal.com or Calendly picks the host.",
+    "When one person takes all the appointments, the app keeps their bookings here and in Cal.com or Calendly from overlapping. When several people do, the app can't tell which host Cal.com or Calendly picks, so connect the hosts' own Google or Outlook calendar here too: then other services aren't booked at the same time.",
     "Cal.com and Calendly email the confirmation and reminders, so the app sends no text about these bookings, and the receptionist doesn't ask about texts for these services. Calendly always needs the customer's email address, and Cal.com does when the event type asks for it, so the receptionist asks for it and spells it back.",
     "The app can't book event types that take a payment, that several people share, that book a series, that the host must confirm, that ask a required question it can't answer, where the customer picks the place, or that are meeting polls. Change the event type, or link another.",
     "A booking cancelled or moved in Cal.com or Calendly is usually updated here within a minute. If the dialog says changes aren't being sent yet, it can take up to six hours.",

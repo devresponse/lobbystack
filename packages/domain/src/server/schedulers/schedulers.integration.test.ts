@@ -12,7 +12,7 @@ import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
-import { createAppointmentForApi } from "../publicApi/operations";
+import { createAppointmentForApi, getAvailabilityForApi } from "../publicApi/operations";
 import { bookForCaller, findOpenings } from "../receptionistActions";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
@@ -94,7 +94,7 @@ async function failedApiRequest(context: DomainContext, businessId: string, work
 }
 
 const timezone = "America/Toronto";
-const at = (days: number, hour: number) => DateTime.now().setZone(timezone).plus({ days }).set({ hour, minute: 0, second: 0, millisecond: 0 }).toUTC().toISO()!;
+const at = (days: number, hour: number, minute = 0) => DateTime.now().setZone(timezone).plus({ days }).set({ hour, minute, second: 0, millisecond: 0 }).toUTC().toISO()!;
 
 /** A scheduler that keeps its bookings in memory and records what LobbyStack asked of it. */
 function fakeScheduler(provider: "calcom" | "calendly", eventTypes: SchedulerEventType[]) {
@@ -172,6 +172,8 @@ async function seed(tx: DatabaseTransaction, provider: "calcom" | "calendly" = "
 }
 
 const outbox = async (tx: DatabaseTransaction, businessId: string, topic: string) => await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, topic)));
+/** Opening hours of 9:00 to 17:00 every day, for the services that book in LobbyStack. */
+const openDaily = async (tx: DatabaseTransaction, businessId: string) => await tx.insert(businessHours).values(Array.from({ length: 7 }, (_, dayOfWeek) => ({ businessId, dayOfWeek, openMinutes: 9 * 60, closeMinutes: 17 * 60 })));
 /** The alerts queued for the business's team, by email and text. */
 const alerts = async (tx: DatabaseTransaction, businessId: string) => await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, businessId));
 
@@ -513,6 +515,67 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await book(nine);
       expect(await checkAvailability(worker, { businessId, serviceId, startsAt: nine, timezone })).toEqual({ slots: [], reason: "taken" });
       expect((await checkAvailability(worker, { businessId, serviceId, startsAt: ten, timezone })).slots).toHaveLength(1);
+    });
+  });
+
+  it("counts a scheduler's bookings as the one staff member's time, also after a disconnect", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, serviceId, nativeServiceId, fake, app, worker, dashboard, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      const connectionId = await connect();
+      await link(connectionId);
+      fake.state.open = [at(2, 10), at(2, 14)];
+      const morning = await book(at(2, 10));
+      await book(at(2, 14));
+      const check = async (startsAt: string, service = nativeServiceId) => (await checkAvailability(worker, { businessId, serviceId: service, startsAt, timezone })).reason ?? "open";
+      // The copy lasts the event type's 45 minutes.
+      expect([await check(at(2, 9, 30)), await check(at(2, 10)), await check(at(2, 10, 30)), await check(at(2, 11))]).toEqual(["open", "taken", "taken", "open"]);
+      await expect(bookAppointment(worker, { businessId, serviceId: nativeServiceId, startsAt: at(2, 10, 30), timezone, contactPhone: "+14165550101", contactName: "Bo", sourceChannel: "voice" })).rejects.toMatchObject({ reason: "taken" });
+      await cancelAppointment(app, { userId, businessId, appointmentId: morning.appointmentId });
+      expect(await check(at(2, 10))).toBe("open");
+
+      // Disconnected: the service books here again, around what the scheduler still holds.
+      await disconnectScheduler(dashboard, { userId, businessId, connectionId });
+      expect([await check(at(2, 14), serviceId), await check(at(2, 15), serviceId)]).toEqual(["taken", "open"]);
+      // With a second person nobody here knows whose booking it is.
+      await tx.insert(staff).values({ businessId, name: "Alex", timezone });
+      expect(await check(at(2, 14), serviceId)).toBe("open");
+    });
+  });
+
+  it("leaves out the scheduler's times that the one staff member's own appointments hold", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, nativeServiceId, fake, worker, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      await bookAppointment(worker, { businessId, serviceId: nativeServiceId, startsAt: at(2, 10), timezone, contactPhone: "+14165550101", contactName: "Bo", sourceChannel: "voice" });
+      const date = DateTime.fromISO(at(2, 10)).setZone(timezone).toISODate()!;
+      const offered = async () => (await getAvailabilityForApi(worker, { businessId, apiKeyId: randomUUID() }, { serviceId, startDate: date })).map((slot) => slot.starts_at);
+      // 9:30 goes too: the event type's 45 minutes would run into 10:00.
+      fake.state.open = [at(2, 9), at(2, 9, 30), at(2, 10), at(2, 10, 30), at(2, 13)];
+      expect(await offered()).toEqual([at(2, 9), at(2, 10, 30), at(2, 13)]);
+      expect(await findOpenings(worker, { businessId, serviceName: "Consultation", date, timezone, hours: [] })).toMatchObject({ openings: [{ startsAt: at(2, 9) }, { startsAt: at(2, 10, 30) }, { startsAt: at(2, 13) }] });
+      expect(await checkAvailability(worker, { businessId, serviceId, startsAt: at(2, 10), timezone })).toEqual({ slots: [], reason: "taken" });
+      // A caller who heard the time before it went: the scheduler, which still offers it, isn't asked to book.
+      await expect(book(at(2, 9, 30))).rejects.toMatchObject({ reason: "taken" });
+      expect(fake.calls("book")).toEqual([]);
+
+      // A copy can move over its own time, and not onto the person's own appointment.
+      const { appointmentId } = await book(at(2, 13));
+      fake.state.open = [at(2, 9, 30), at(2, 13, 15)];
+      const move = async (startsAt: string) => await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt, change: { source: "caller" } });
+      await expect(move(at(2, 9, 30))).rejects.toMatchObject({ reason: "taken" });
+      await expect(move(at(2, 13, 15))).resolves.toMatchObject({ startsAt: new Date(at(2, 13, 15)) });
+
+      // Another account doesn't know the bookings of the one it replaced.
+      fake.state.account = "account-2";
+      await link(await connect());
+      fake.state.open = [at(2, 10), at(2, 13), at(2, 15)];
+      expect(await offered()).toEqual([at(2, 15)]);
+      // With a second person nobody here knows who would take it.
+      await tx.insert(staff).values({ businessId, name: "Alex", timezone });
+      clearSchedulerOpenTimesCache();
+      expect(await offered()).toEqual([at(2, 10), at(2, 13), at(2, 15)]);
     });
   });
 

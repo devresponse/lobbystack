@@ -1,6 +1,6 @@
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
-import { schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
+import { appointments, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
 
 import type { DomainContext } from "../context";
@@ -18,6 +18,11 @@ export function schedulerLabel(provider: string): string {
  */
 export function notSchedulerStandIn(): SQL {
   return sql`not exists (select 1 from ${schedulerConnections} where ${schedulerConnections.businessId} = ${staff.businessId} and ${schedulerConnections.placeholderStaffId} = ${staff.id})`;
+}
+
+/** A condition on `appointments` that keeps copies of schedulers' bookings, whether or not the scheduler is still connected. */
+export function isSchedulerCopy(): SQL {
+  return sql`exists (select 1 from ${schedulerBookings} where ${schedulerBookings.businessId} = ${appointments.businessId} and ${schedulerBookings.appointmentId} = ${appointments.id})`;
 }
 
 /**

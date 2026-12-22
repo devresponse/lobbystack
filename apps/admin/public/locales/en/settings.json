@@ -1202,6 +1202,7 @@
       "needsAttention": "{{name}} needs attention",
       "reconnectRequired": "{{name}} refused {{appName}}'s access, so the receptionist takes requests for its services instead of booking them. Reconnect it to book there again.",
       "noWebhook": "{{name}} isn't sending its changes to {{appName}} yet, so a booking cancelled or moved there shows here within six hours.",
+      "hostCalendars": "When several people take appointments, {{appName}} can't tell which host {{name}} picks. Connect the hosts' own Google or Outlook calendar here too, so other services aren't booked at the same time.",
       "linkedNone": "Connected. Open it to choose the services that book there.",
       "linkedCount_one": "{{count}} service books in {{name}}.",
       "linkedCount_other": "{{count}} services book in {{name}}.",

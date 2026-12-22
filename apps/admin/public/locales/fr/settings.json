@@ -1231,6 +1231,7 @@
       "needsAttention": "{{name}} demande votre attention",
       "reconnectRequired": "{{name}} a refusé l'accès à {{appName}}, donc la réceptionniste prend des demandes pour ses services au lieu de les réserver. Reconnectez-le pour y réserver de nouveau.",
       "noWebhook": "{{name}} n'envoie pas encore ses modifications à {{appName}} : une réservation annulée ou déplacée là-bas apparaît ici dans les six heures.",
+      "hostCalendars": "Quand plusieurs personnes prennent des rendez-vous, {{appName}} ne sait pas quel hôte {{name}} choisit. Connectez aussi ici le calendrier Google ou Outlook des hôtes, pour que d'autres services ne se réservent pas à la même heure.",
       "linkedNone": "Connecté. Ouvrez-le pour choisir les services qui s'y réservent.",
       "linkedCount_one": "{{count}} service se réserve dans {{name}}.",
       "linkedCount_many": "{{count}} services se réservent dans {{name}}.",

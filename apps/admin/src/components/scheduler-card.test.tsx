@@ -90,6 +90,7 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("integrations.scheduler.account");
+    expect(dialog.textContent).toContain("integrations.scheduler.hostCalendars");
     const pickers = await within(dialog).findAllByRole("combobox");
     expect(pickers.map((picker) => picker.textContent)).toEqual([expect.stringContaining("integrations.scheduler.bookInApp"), expect.stringContaining("integrations.scheduler.eventTypeOption:Clean")]);
     const save = within(dialog).getByRole("button", { name: "integrations.scheduler.save" }) as HTMLButtonElement;

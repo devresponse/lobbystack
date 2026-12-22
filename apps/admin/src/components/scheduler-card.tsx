@@ -96,6 +96,7 @@ export function SchedulerDialog({ provider, state, open, onOpenChange, canManage
       {account ? <p className="type-body-muted">{t("integrations.scheduler.account", { account })}</p> : null}
       {needsAttention ? <SchedulerAlert provider={provider} /> : null}
       {connection && !needsAttention && !connection.webhook ? <p className="type-body-muted">{t("integrations.scheduler.noWebhook", { name })}</p> : null}
+      {connection && !needsAttention ? <p className="type-body-muted">{t("integrations.scheduler.hostCalendars", { name })}</p> : null}
       {connection && !needsAttention && open ? <SchedulerLinks businessId={businessId} canManage={canManage} connection={connection} connections={connections} name={name} /> : null}
       {!connection ? <Button disabled={!canManage} onClick={onConnect}>{t("integrations.scheduler.connect", { name })}</Button> : null}
     </div>}

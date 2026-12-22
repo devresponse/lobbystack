@@ -16,7 +16,7 @@ import { recordProductEventBestEffort } from "./productEvents";
 import { receptionistBookingHoursInTransaction } from "./receptionistHours";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
-import { notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
+import { isSchedulerCopy, notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
 import { bookInScheduler, checkSchedulerTime, isSchedulerBookingInTransaction } from "./schedulers/booking";
 import { rescheduleSchedulerCopy } from "./schedulers/reschedule";
 import { CANCELLATION_REQUEST } from "./voice";
@@ -123,7 +123,9 @@ function isCalendarFresh(reference: AvailabilityReference, staffId: string, now:
  */
 async function staffAvailabilityInTransaction(tx: DatabaseTransaction, reference: AvailabilityReference, input: { staffIds: string[]; ignoreAppointmentId?: string }) {
   if (!input.staffIds.length) return [];
-  const existing = await tx.select({ staffId: appointments.staffId, startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, reference.businessId), ne(appointments.status, "canceled"), input.ignoreAppointmentId ? ne(appointments.id, input.ignoreAppointmentId) : undefined, inArray(appointments.staffId, input.staffIds), lt(appointments.startsAt, reference.endsAt), gt(appointments.endsAt, reference.startsAt)));
+  // A copy of a scheduler's booking carries the scheduler's stand-in, since the scheduler picks the host. With one person on the team, it's theirs.
+  const only = reference.activeStaffIds.length === 1 ? reference.activeStaffIds[0] : undefined;
+  const existing = await tx.select({ staffId: appointments.staffId, startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, reference.businessId), ne(appointments.status, "canceled"), input.ignoreAppointmentId ? ne(appointments.id, input.ignoreAppointmentId) : undefined, or(inArray(appointments.staffId, input.staffIds), only ? isSchedulerCopy() : undefined), lt(appointments.startsAt, reference.endsAt), gt(appointments.endsAt, reference.startsAt)));
   const configured = reference.connections.filter((connection) => connection.selectedCalendarId && input.staffIds.some((id) => !connection.staffId || connection.staffId === id));
   const connectionIds = configured.filter((connection) => connection.status === "connected").map((connection) => connection.id);
   // Events LobbyStack wrote for its own appointments come back as busy blocks. Skip them:
@@ -139,7 +141,7 @@ async function staffAvailabilityInTransaction(tx: DatabaseTransaction, reference
     hours: reference.hours,
     closures: reference.closures,
     existingAppointments: [
-      ...existing.map((row) => ({ staffId: row.staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })),
+      ...existing.map((row) => ({ staffId: only ?? row.staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })),
       ...busy.flatMap((row) => { const owner = row.staffId ?? staffByConnection.get(row.connectionId); return (owner ? [owner] : input.staffIds).map((staffId) => ({ staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })); }),
     ],
   });

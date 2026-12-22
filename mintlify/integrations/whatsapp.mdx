@@ -1,0 +1,79 @@
+---
+title: "Answer customers on WhatsApp"
+description: "Have your AI receptionist answer the customers who write to your business on WhatsApp, as it answers texts."
+sidebarTitle: "WhatsApp"
+contentType: "How-to"
+---
+
+Your receptionist can answer the customers who write to your business on WhatsApp, with the same knowledge, rules and booking as on calls, website chats and [texts](/integrations/sms#ai-replies-to-texts). The chats are in **Messages** with your other conversations, and your team can step in at any time.
+
+It answers only where all three are in place:
+
+- Your deployment turned WhatsApp replies on with `AI_WHATSAPP_REPLIES_ENABLED` ([environment variables](/self-hosting/environment-variables#ai-replies-to-texts)).
+- Your business has a WhatsApp number. Whoever runs your deployment registers it with Twilio and connects it ([connect a number](#connect-a-number)). It can be the number your customers already call and text.
+- An owner or admin turned on **Answer WhatsApp** in **Agent** > **AI settings**. It's off until you do.
+
+## How it answers
+
+- It answers customers with a Canadian or US number. Messages from other countries, and from people who hide their number, go to your team.
+- It starts about 8 seconds after a message, so several messages in a row get one reply. The customer sees that their message was read and that a reply is being written.
+- Its first reply in a chat says it's your business's AI assistant and that the customer can ask for a person.
+- It answers in the language of the customer's latest message, in one short message, and follows the receptionist's **SMS instructions**.
+- It books, changes and cancels appointments, gives info packages and looks at pictures as it does [by text](/integrations/sms#ai-replies-to-texts).
+- It can't listen to voice notes. A message that is only a voice note or a file goes to your team.
+
+Each AI agent answers the messages that come to it, unless its **Answer its texts** is off. A message that holds the code of a QR code link, or a listing's **MLS® number**, goes to that link's or listing's agent.
+
+The limits are the ones for texts, counted together: 20 replies an hour and 50 a day in a chat, and 300 a day for your business. Past them, your team answers.
+
+## The 24-hour window
+
+WhatsApp lets a business write to a customer only during the 24 hours after the customer's last message. In **Messages**, a WhatsApp chat says until when your team can write. After that, the reply box is off until the customer writes again. To reach them sooner, call or text them.
+
+## Customers who opt out
+
+A customer opts out by sending only `STOP`, `STOPALL`, `UNSUBSCRIBE`, "opt out" or `ARRÊT`, or by asking in their own words to stop the messages. They get one confirmation and no more WhatsApp messages from you. `START` brings them back. If they write again without it, the chat goes to your team, which can answer.
+
+WhatsApp and texts are separate: opting out of one leaves the other as it was. `CANCEL`, `END`, `QUIT` and `HELP` are ordinary messages on WhatsApp, such as an appointment to cancel, so the receptionist answers them.
+
+## What it counts toward
+
+A reply on WhatsApp uses one segment of your **AI SMS replies**, however long it is ([usage and limits](/billing/usage)). Once they're used up, your team answers until they reset.
+
+## Invite customers to write
+
+- **Your public page** has a **Message us on WhatsApp** button while your receptionist answers there ([public profile](/settings/public-profile#what-visitors-see)).
+- **Your printed signs** can show the number: tick **Invite WhatsApp messages** on a sign ([QR code](/settings/qr-code#invite-texts)).
+
+## Use it from your own tools
+
+WhatsApp messages send the same webhook events as texts, `text.received` and `text.sent`, with `channel` set to `whatsapp` ([text events](/api/webhooks#text-events)). `GET` and `PATCH /text-reply-settings` in the API read and change **Answer WhatsApp** as `whatsapp_mode`.
+
+## Connect a number
+
+This part is for whoever runs your deployment. To try WhatsApp before you register a number, use [Twilio's sandbox](https://www.twilio.com/docs/whatsapp/sandbox) and connect its number, `+14155238886`, to a test business.
+
+<Steps>
+  <Step title="Register the number with Twilio">
+    In Twilio's console, create a [WhatsApp sender](https://www.twilio.com/docs/whatsapp/self-sign-up) for a number of your Twilio account that isn't on WhatsApp yet. You sign in to Meta and choose the display name customers see.
+  </Step>
+  <Step title="Send its messages to LobbyStack">
+    Set the sender's webhook for incoming messages to `https://your-address/api/webhooks/twilio/whatsapp`, with `POST`. Use the same domain as in `TWILIO_SMS_WEBHOOK_URL`.
+  </Step>
+  <Step title="Connect it to the business">
+    In a copy of the code, with your database's address in `LOBBYSTACK_WORKER_DATABASE_URL`, run:
+
+    ```bash
+    pnpm whatsapp-sender link --business <business_id> --number +16045550100
+    ```
+
+    The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show` says which number a business has, and `pnpm whatsapp-sender unlink` takes it away.
+  </Step>
+  <Step title="Turn it on">
+    Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin of the business turns on **Answer WhatsApp**.
+  </Step>
+</Steps>
+
+<Warning>
+  Before you turn replies on, add a line to your privacy policy saying that an AI provider answers WhatsApp messages. Twilio charges for each message in both directions, and Meta charges for replies past its free monthly ones.
+</Warning>

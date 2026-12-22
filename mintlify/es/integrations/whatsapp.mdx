@@ -1,0 +1,79 @@
+---
+title: "Responda a los clientes en WhatsApp"
+description: "Deje que su recepcionista de IA responda a los clientes que escriben a su negocio por WhatsApp, como responde a los SMS."
+sidebarTitle: "WhatsApp"
+contentType: "How-to"
+---
+
+Su recepcionista puede responder a los clientes que escriben a su negocio por WhatsApp, con el mismo conocimiento, las mismas reglas y las mismas reservas que en las llamadas, en el chat del sitio web y por [SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms). Esas conversaciones están en **Mensajes** con las demás, y su equipo puede intervenir en cualquier momento.
+
+Solo responde si se cumplen estas tres condiciones:
+
+- Su implementación activó las respuestas por WhatsApp con `AI_WHATSAPP_REPLIES_ENABLED` ([variables de entorno](/es/self-hosting/environment-variables#respuestas-de-ia-a-los-sms)).
+- Su negocio tiene un número de WhatsApp. Quien administra su implementación lo registra en Twilio y lo conecta ([conecte un número](#conecte-un-número)). Puede ser el número al que sus clientes ya llaman y envían SMS.
+- Un propietario o administrador activó **Responder en WhatsApp** en **Agente** > **Ajustes de IA**. Está desactivado hasta que usted lo active.
+
+## Cómo responde
+
+- Responde a los clientes con un número de Canadá o de Estados Unidos. Los mensajes de otros países, y los de quienes ocultan su número, van a su equipo.
+- Empieza unos 8 segundos después de un mensaje, así que varios mensajes seguidos reciben una sola respuesta. El cliente ve que su mensaje se leyó y que se está escribiendo una respuesta.
+- Su primera respuesta en una conversación se presenta como el asistente de IA de su negocio y dice que el cliente puede pedir hablar con una persona.
+- Responde en el idioma del último mensaje del cliente, en un solo mensaje breve, y sigue las **Instrucciones de SMS** de la recepcionista.
+- Reserva, modifica y cancela citas, entrega paquetes de información y mira las imágenes como lo hace [por SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms).
+- No puede escuchar notas de voz. Un mensaje que es solo una nota de voz o un archivo va a su equipo.
+
+Cada agente de IA responde a los mensajes que le llegan, salvo si su ajuste **Responder a sus SMS** está desactivado. Un mensaje con el código de un enlace de código QR, o con el **número MLS®** de un anuncio, va al agente de ese enlace o anuncio.
+
+Los límites son los de los SMS, contados juntos: 20 respuestas por hora y 50 por día en una conversación, y 300 por día para su negocio. Al superarlos, responde su equipo.
+
+## La ventana de 24 horas
+
+WhatsApp solo permite que un negocio escriba a un cliente durante las 24 horas posteriores al último mensaje del cliente. En **Mensajes**, una conversación de WhatsApp indica hasta cuándo puede escribir su equipo. Después, el cuadro de respuesta queda desactivado hasta que el cliente vuelva a escribir. Para contactarlo antes, llámelo o envíele un SMS.
+
+## Clientes que se dan de baja
+
+Un cliente se da de baja si envía solo `STOP`, `STOPALL`, `UNSUBSCRIBE`, «opt out» o `ARRÊT`, o si pide con sus propias palabras que dejen de escribirle. Recibe una sola confirmación y ningún otro mensaje de WhatsApp de su negocio. `START` lo vuelve a dar de alta. Si escribe de nuevo sin enviarlo, la conversación va a su equipo, que puede responderle.
+
+WhatsApp y los SMS van por separado: darse de baja en uno no cambia nada en el otro. `CANCEL`, `END`, `QUIT` y `HELP` son mensajes normales en WhatsApp, por ejemplo para cancelar una cita, así que la recepcionista los responde.
+
+## Lo que consume
+
+Una respuesta por WhatsApp usa un segmento de sus **Respuestas de IA a los SMS**, sea cual sea su longitud ([uso y límites](/es/billing/usage)). Cuando se agotan, su equipo responde hasta que se reinicien.
+
+## Invite a los clientes a escribir
+
+- **Su página pública** tiene un botón **Escríbanos por WhatsApp** mientras su recepcionista responde allí ([perfil público](/es/settings/public-profile#qué-ven-los-visitantes)).
+- **Sus carteles impresos** pueden mostrar el número: marque **Invitar a escribir por WhatsApp** en un cartel ([código QR](/es/settings/qr-code#invite-a-enviar-sms)).
+
+## Úselo desde sus propias herramientas
+
+Los mensajes de WhatsApp envían los mismos eventos de webhook que los SMS, `text.received` y `text.sent`, con `channel` en `whatsapp` ([eventos de SMS](/es/api/webhooks#eventos-de-sms)). `GET` y `PATCH /text-reply-settings` en la API consultan y cambian **Responder en WhatsApp** como `whatsapp_mode`.
+
+## Conecte un número
+
+Esta parte es para quien administra su implementación. Para probar WhatsApp antes de registrar un número, use el [entorno de pruebas de Twilio](https://www.twilio.com/docs/whatsapp/sandbox) y conecte su número, `+14155238886`, a un negocio de prueba.
+
+<Steps>
+  <Step title="Registre el número en Twilio">
+    En la consola de Twilio, cree un [remitente de WhatsApp](https://www.twilio.com/docs/whatsapp/self-sign-up) para un número de su cuenta de Twilio que todavía no esté en WhatsApp. Usted inicia sesión en Meta y elige el nombre que verán los clientes.
+  </Step>
+  <Step title="Envíe sus mensajes a LobbyStack">
+    Configure el webhook de mensajes entrantes del remitente como `https://su-direccion/api/webhooks/twilio/whatsapp`, con `POST`. Use el mismo dominio que en `TWILIO_SMS_WEBHOOK_URL`.
+  </Step>
+  <Step title="Conéctelo al negocio">
+    En una copia del código, con la dirección de su base de datos en `LOBBYSTACK_WORKER_DATABASE_URL`, ejecute:
+
+    ```bash
+    pnpm whatsapp-sender link --business <business_id> --number +16045550100
+    ```
+
+    El ID del negocio está en **Configuración** > **Claves de API**. `pnpm whatsapp-sender show` indica qué número tiene un negocio, y `pnpm whatsapp-sender unlink` se lo quita.
+  </Step>
+  <Step title="Active las respuestas">
+    Defina `AI_WHATSAPP_REPLIES_ENABLED=true` en el servicio de administración y en el worker. Después, un propietario o administrador del negocio activa **Responder en WhatsApp**.
+  </Step>
+</Steps>
+
+<Warning>
+  Antes de activar las respuestas, añada a su política de privacidad una línea que diga que un proveedor de IA responde a los mensajes de WhatsApp. Twilio cobra cada mensaje, en ambos sentidos, y Meta cobra las respuestas que superan las gratuitas de cada mes.
+</Warning>

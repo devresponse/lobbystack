@@ -7,7 +7,7 @@ contentType: "How-to"
 
 La page **Messages** regroupe les SMS et le clavardage du site Web de l'entreprise active. Vous pouvez y consulter les messages entrants et sortants, chercher des conversations, envoyer des réponses et contrôler la prise en charge par l'IA pour le clavardage du site Web, et pour les textos là où votre réceptionniste y répond.
 
-À moins que votre réceptionniste réponde aux textos ([Réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)), l'IA ne répond pas aux SMS, et les textos envoyés à votre numéro d'entreprise attendent ici une réponse manuelle. Le clavardage du site Web est restreint et n'apparaît que pour les espaces de travail qui ont déjà des clés de widget.
+À moins que votre réceptionniste réponde aux textos ([Réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)), l'IA ne répond pas aux SMS, et les textos envoyés à votre numéro d'entreprise attendent ici une réponse manuelle. Quand votre entreprise a un numéro WhatsApp, les conversations que les clients y commencent sont dans la même liste ([WhatsApp](/fr/integrations/whatsapp)). Le clavardage du site Web est restreint et n'apparaît que pour les espaces de travail qui ont déjà des clés de widget.
 
 ![Page Messages de LobbyStack](/images/screenshots/messages.png)
 
@@ -15,7 +15,7 @@ _Utilisez Messages pour consulter les SMS et le clavardage du site Web, répondr
 
 ## Trouver une conversation
 
-Le panneau de gauche affiche les conversations et leur dernière activité. Filtrez la liste avec **Tous**, **Web** ou **SMS**, ou avec **Archivées** pour voir les conversations que votre équipe a archivées.
+Le panneau de gauche affiche les conversations et leur dernière activité. Filtrez la liste avec **Tous**, **Web** ou **SMS**, avec **WhatsApp** dès que votre entreprise a un numéro WhatsApp, ou avec **Archivées** pour voir les conversations que votre équipe a archivées.
 
 Chaque élément affiche :
 
@@ -52,13 +52,15 @@ Quand un texto ne peut pas joindre le client, la conversation indique pourquoi e
 
 Sous chaque texto envoyé par votre équipe, le fil indique où en est l'envoi : **Envoi en cours**, **Envoyé**, **Livré**, **Non livré** ou **Échec de l'envoi**. Votre équipe reçoit une alerte quand un texto échoue.
 
+Dans une conversation WhatsApp, votre équipe ne peut écrire que pendant les 24 heures qui suivent le dernier message du client. La conversation indique jusqu'à quand, et n'accepte plus de réponse ensuite tant que le client n'écrit pas de nouveau. Un message que le client a ouvert affiche **Lu**.
+
 ## Prendre le relais ou réactiver l'IA
 
 Les fils de clavardage du site Web affichent leur état d'automatisation dans l'en-tête. Cliquez sur **Prendre en charge** quand un membre de l'équipe doit gérer la conversation. Envoyer une réponse dans un clavardage du site Web le prend aussi en charge, pour que l'IA ne réponde pas en même temps que vous. Cliquez sur **Réactiver l'IA** quand l'assistante du site Web doit de nouveau répondre.
 
 Tant que votre équipe a un clavardage du site Web en charge, l'IA n'y répond pas et le visiteur voit qu'un membre de l'équipe va lui répondre. Si le visiteur a encore le clavardage ouvert, vos réponses s'y affichent tout de suite. Une adresse Web complète, qui commence par `https://`, s'y affiche comme un lien que le visiteur peut ouvrir dans un nouvel onglet. Un clavardage reste à votre équipe, et sous **Action requise** sur la page d'accueil, jusqu'à ce que quelqu'un clique sur **Réactiver l'IA** ou que le clavardage soit fermé. Si personne de votre équipe n'y a écrit ni ne l'a pris en charge depuis 10 minutes, la réceptionniste répond au prochain message du visiteur et reprend le clavardage.
 
-Là où votre réceptionniste répond aux textos, les fils SMS affichent les mêmes contrôles. Cliquez sur **Prendre en charge**, ou envoyez un texto, et la réceptionniste cesse de répondre dans cette conversation. Cliquez sur **Réactiver l'IA** pour la lui rendre. Elle la reprend aussi quand le client écrit après 12 heures pendant lesquelles personne de votre équipe n'y a écrit ni ne l'a prise en charge. Activer **Répondre aux SMS** laisse à votre équipe chaque conversation où elle a écrit au cours des 12 dernières heures.
+Là où votre réceptionniste répond aux textos, les fils SMS affichent les mêmes contrôles, tout comme les conversations WhatsApp là où elle y répond. Cliquez sur **Prendre en charge**, ou envoyez un texto, et la réceptionniste cesse de répondre dans cette conversation. Cliquez sur **Réactiver l'IA** pour la lui rendre. Elle la reprend aussi quand le client écrit après 12 heures pendant lesquelles personne de votre équipe n'y a écrit ni ne l'a prise en charge. Activer **Répondre aux SMS** laisse à votre équipe chaque conversation où elle a écrit au cours des 12 dernières heures.
 
 Sans les réponses IA aux textos, les fils SMS n'affichent pas ce contrôle de prise en charge, et les réponses envoyées depuis cette page sont manuelles.
 

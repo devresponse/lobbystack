@@ -748,6 +748,7 @@ export const calls = pgTable(
   (table) => [
     uniqueIndex("calls_provider_call_unique").on(table.provider, table.providerCallId),
     index("calls_business_receptionist_started_idx").on(table.businessId, table.receptionistId, table.startedAt.desc()),
+    index("calls_business_contact_started_idx").on(table.businessId, table.contactId, table.startedAt.desc()),
     uniqueIndex("calls_gateway_session_unique").on(table.gatewaySessionId),
     index("calls_business_started_idx").on(table.businessId, table.startedAt),
     index("calls_business_recording_idx").on(table.businessId, table.recordingObjectId).where(sql`${table.recordingObjectId} is not null`),
@@ -883,6 +884,7 @@ export const appointments = pgTable(
   },
   (table) => [
     index("appointments_business_start_idx").on(table.businessId, table.startsAt),
+    index("appointments_business_contact_start_idx").on(table.businessId, table.contactId, table.startsAt.desc()),
     index("appointments_staff_start_idx").on(table.staffId, table.startsAt),
     index("appointments_business_created_idx").on(table.businessId, table.createdAt),
     uniqueIndex("appointments_calendar_external_unique").on(table.businessId, table.calendarExternalId),

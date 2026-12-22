@@ -845,7 +845,7 @@ describe.skipIf(!client)("what the team reads when a reply goes wrong", () => {
       await asWorker(tx);
       // 03:00 UTC on December 20 is still the evening of December 19 in Toronto.
       await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_conversation_day", alert: "cap", now: new Date("2026-12-20T03:00:00Z") });
-      expect((await shop.alerts()).map((alert) => alert.eventKey)).toEqual([`pausedSms:cap:${shop.conversationId}:2026-12-19`]);
+      expect((await shop.alerts()).map((alert) => alert.eventKey)).toEqual([`pausedSms:cap:cap_conversation_day:${shop.conversationId}:2026-12-19`]);
     });
   });
 
@@ -864,7 +864,7 @@ describe.skipIf(!client)("what the team reads when a reply goes wrong", () => {
 });
 
 describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
-  it("alerts once a day per conversation for a cap, and hands a bot's conversation to the team", async () => {
+  it("alerts once a day per conversation for each cap, and hands a bot's conversation to the team", async () => {
     await rollbackTest(async (tx) => {
       const shop = await seed(tx);
       const second = await shop.insert({ body: "Are you there?", direction: "inbound", at: minutesAgo(4) });
@@ -873,7 +873,13 @@ describe.skipIf(!client)("a text the receptionist doesn't answer", () => {
       expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: second, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" })).toBe(true);
       // The same text again: another run of the job already recorded it.
       expect(await recordQuietTextReply({ db: shop.db }, { ...shop.keys, outcome: "quiet", reason: "cap_conversation_hour", alert: "cap" })).toBe(false);
-      expect(await shop.alerts()).toEqual([{ eventKey: `pausedSms:cap:${shop.conversationId}:${today()}`, subject: "Text replies paused in a conversation", body: expect.stringContaining("in an hour") }]);
+      const hourCap = { eventKey: `pausedSms:cap:cap_conversation_hour:${shop.conversationId}:${today()}`, subject: "Text replies paused in a conversation", body: expect.stringContaining("in an hour") };
+      expect(await shop.alerts()).toEqual([hourCap]);
+      // Past the day's cap too, the wait is longer than the team was told.
+      const third = await shop.insert({ body: "Hello?", direction: "inbound", at: minutesAgo(3) });
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...shop.keys, messageId: third, outcome: "quiet", reason: "cap_conversation_day", alert: "cap" });
+      expect(await shop.alerts()).toEqual(expect.arrayContaining([hourCap, { eventKey: `pausedSms:cap:cap_conversation_day:${shop.conversationId}:${today()}`, subject: "Text replies paused in a conversation", body: expect.stringContaining("for up to a day") }]));
 
       const bot = await seed(tx);
       await asWorker(tx);

@@ -326,6 +326,15 @@ describe("sms.answer", () => {
     expect(textReplyWriter.write).not.toHaveBeenCalled();
   });
 
+  it("tells the team of a text that can't be read once it's too late to answer it, though the job is tried for hours", async () => {
+    vi.mocked(loadTextReplyWork).mockRejectedValue(new Error("statement timeout"));
+    const queuedMinutesAgo = (minutes: number) => ({ isFinalAttempt: false, queuedAtMs: Date.now() - minutes * 60_000 });
+    await expect(handleJob(job(), { domain, textReplyWriter: writer() }, queuedMinutesAgo(9))).rejects.toThrow("statement timeout");
+    expect(queueOperatorAlert).not.toHaveBeenCalled();
+    await expect(handleJob(job(), { domain, textReplyWriter: writer() }, queuedMinutesAgo(11))).rejects.toThrow("statement timeout");
+    expect(queueOperatorAlert).toHaveBeenCalledExactlyOnceWith(domain, unansweredTextAlert(businessId, messageId));
+  });
+
   it("records a failure and never tries again when writing the reply throws, since the model may have run", async () => {
     const broken = new Error("The writer broke.");
     const textReplyWriter = { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => { throw broken; }) };
@@ -384,6 +393,16 @@ describe("sms.answer", () => {
     // The failure is recorded on its own, which alerts the team, so the text isn't lost.
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "save_failed" });
     expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed" });
+  });
+
+  it("fails the job when the database takes neither the reply nor its failure, so the next try finds the text marked and tells the team", async () => {
+    const outage = new Error("connection terminated");
+    vi.mocked(saveTextReply).mockRejectedValue(outage);
+    vi.mocked(recordQuietTextReply).mockRejectedValue(outage);
+    await expect(runTextReplyJob({ domain, textReplyWriter: writer(), saveRetryDelaysMs: [0] }, job(), { isFinalAttempt: false })).rejects.toBe(outage);
+    // A writer that threw has nothing to save, only its failure.
+    const broken = { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => { throw new Error("The writer broke."); }) };
+    await expect(runTextReplyJob({ domain, textReplyWriter: broken }, job(), { isFinalAttempt: false })).rejects.toBe(outage);
   });
 
   it("marks the text's run writing just before the model runs, and leaves a text another try is already writing", async () => {

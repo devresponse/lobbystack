@@ -4,7 +4,7 @@ import type { TextPicture, TextReplyWriter, TextReplyWriting } from "@lobbystack
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, unansweredTextAlert, type DomainContext, type TextReplyFailure, type TextReplyInterrupted, type TextReplyWork } from "@lobbystack/domain";
 import type { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
-import { isChannelRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot, type TextChannel } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, TEXT_REPLY_MAX_AGE_MS, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot, type TextChannel } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -17,8 +17,9 @@ import { businessIdOrThrow } from "./jobInput";
 // texts and runs the receptionist. While the reply to an older text of the
 // conversation is still being written, it waits a few seconds first, so it
 // reads what that reply said and did. Until the model runs, a failed try is
-// tried again, and the last one alerts the team and gives the segment back.
-// The model runs once: its tools may have booked an appointment or taken a
+// tried again, for about 3 hours, so a text rides out a database outage: one
+// too old to answer by then goes to the team, and so does one whose last try
+// failed. The model runs once: its tools may have booked an appointment or taken a
 // message, so what came of it is saved with short retries of its own and the
 // job never runs the model again. The text's run is marked writing just
 // before the model runs, so a try that stopped while it wrote, as when the
@@ -86,8 +87,8 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   try {
     work = await loadTextReplyWork(dependencies.domain, { businessId, messageId, hasMedia, now });
   } catch (error) {
-    // The text can't even be read, so there's no run to record: the last try alerts the team as a text did before replies.
-    if (execution.isFinalAttempt !== false) {
+    // The text can't even be read, so there's no run to record: the last try, or one too late to answer it, alerts the team as a text did before replies.
+    if (execution.isFinalAttempt !== false || now.getTime() - (execution.queuedAtMs ?? now.getTime()) > TEXT_REPLY_MAX_AGE_MS) {
       await queueOperatorAlert(dependencies.domain, unansweredTextAlert(businessId, messageId)).catch(() => undefined);
       logEvent("warn", "text_reply.failed", { businessId, messageId, reason: "job_failed" });
     }
@@ -223,6 +224,9 @@ function showTyping(dependencies: Dependencies, keys: RunKeys, work: TextReplyWo
  * every retry is reported and recorded as a failure, which alerts the team:
  * trying the job again would run the model, and its tools, a second time. A
  * writer that throws is a failure the job never tries again for that reason.
+ * With the database out altogether that failure can't be recorded either, and
+ * the job fails: its next try finds the text marked as being written, so it
+ * tells the team (interrupted) and leaves the model alone.
  */
 async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; pictures: TextPicture[] | undefined }): Promise<JobResult> {
   const { keys, work, snapshot, pictures } = input;
@@ -246,7 +250,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   } catch (error) {
     // writeTextReply never throws, but another writer may have, after its model ran.
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "write_reply" }).catch(() => undefined);
-    return await recordFailure(dependencies, keys, "generation_failed").catch(() => ({ status: "completed" as const, entityId: keys.messageId }));
+    return await recordFailure(dependencies, keys, "generation_failed");
   }
   if (writing.failure) {
     const { error, ...failure } = writing.failure;
@@ -258,10 +262,11 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   } catch (error) {
     logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
-    // So the team still hears of the text, and of what the receptionist did, unless the database is out altogether.
-    await recordFailure(dependencies, keys, "save_failed", { acted: writing.acted, tools: writing.toolNames }).catch(() => undefined);
+    // So the team still hears of the text, and of what the receptionist did.
+    await recordFailure(dependencies, keys, "save_failed", { acted: writing.acted, tools: writing.toolNames });
+  } finally {
+    await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
   }
-  await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
   return { status: "completed", entityId: keys.messageId };
 }
 

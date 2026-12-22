@@ -935,6 +935,7 @@ On a server:
 - While the worker is down, they wait in the database, and go out late once it's back.
 - While Redis is down, the worker can't queue them. It tries each one 10 times, over about 13 minutes, then gives up on it (`packages/db/src/outbox.ts:10-14`).
 - While Twilio or the email service refuses them, each text and email is tried 5 times, over about 15 seconds, then counted as failed. Alerts to the businesses' teams get 12 tries over about 3 hours (`packages/jobs/src/index.ts:51-58`).
+- A customer's text or WhatsApp message that came in just before the database went down is looked at again for about 3 hours. One more than 10 minutes old by then gets no reply from the receptionist: the business's team gets **New message needs a reply** instead.
 - Nothing sends a given-up text or email again (`docs/operations/alerts.md:7`). After an outage that lasted longer than those tries, tell each business that some texts and emails may not have gone out. Texts that didn't go out show in **Messages** as **Sending** or **Failed to send**. Someone technical can count what was given up with the weekly checks ([7.25](#725-routine-maintenance-calendar)).
 
 **Billing work that didn't finish**

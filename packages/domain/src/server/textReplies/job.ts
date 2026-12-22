@@ -24,7 +24,7 @@ import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
 import { alertWords } from "../whatsapp/alerts";
 import { lockWhatsAppContactInTransaction } from "../whatsapp/contacts";
-import { isTextKeyword, whatsappStopReply } from "../whatsapp/keywords";
+import { isTextKeyword, isWhatsAppStart, isWhatsAppStop, whatsappStopReply } from "../whatsapp/keywords";
 import { setWhatsAppOptOutInTransaction } from "../whatsapp/optOut";
 import { onlineWhatsAppNumberInTransaction } from "../whatsapp/senders";
 
@@ -128,8 +128,8 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     if (decided) return { interrupted: true, messageId: text.id, conversationId: text.conversationId, channel, receptionistId: conversation.receptionistId };
     const rows = await conversationRows(tx, { businessId: input.businessId, conversationId: text.conversationId, channel });
     const texterPhone = conversation.phone ?? null;
-    const later = rows.filter((row) => row.createdAt.getTime() > text.createdAt.getTime());
-    const upToText = rows.filter((row) => row.createdAt.getTime() <= text.createdAt.getTime());
+    const later = rowsAfter(rows, text.id);
+    const upToText = rows.slice(0, rows.length - later.length);
     const earlierReplies = await earlierRepliesInTransaction(tx, { businessId: input.businessId, upToText, later });
     const reading = withEarlierReplies(upToText, earlierReplies);
     const files = textMediaList(text.media);
@@ -145,7 +145,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         mode: await loadTextReplyModeInTransaction(tx, { businessId: input.businessId, channel }),
         receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length, wordsSinceReply: unansweredTexts(reading).some((body) => body.trim() !== "") },
-        newerText: later.some((row) => row.direction === "inbound" && !isTextKeyword(row)),
+        newerText: customerWroteAgain(later),
         automationState: conversation.automationState,
         texterPhone,
         texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
@@ -167,6 +167,26 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       seenReplies: earlierReplies.map((reply) => reply.row.id),
     };
   });
+}
+
+/**
+ * The rows read after the text, all of them when it is older than those read.
+ * By their place, not their time: the database orders two messages that came
+ * in the same millisecond, which a Date can't tell apart, and each would
+ * otherwise get an answer.
+ */
+function rowsAfter(rows: ReadonlyArray<TextConversationRow>, messageId: string): TextConversationRow[] {
+  return rows.slice(rows.findIndex((row) => row.id === messageId) + 1);
+}
+
+/**
+ * Whether the customer wrote again after the text, keywords aside: the newer
+ * message's own job answers both. A START that undoes a WhatsApp STOP has no
+ * job, so it leaves the text to its own.
+ */
+function customerWroteAgain(later: ReadonlyArray<TextConversationRow>): boolean {
+  const wrote = later.filter((row) => row.direction === "inbound");
+  return wrote.some((row, index) => !isTextKeyword(row) && !(isWhatsAppStart(row.body) && wrote.slice(0, index).some((earlier) => isWhatsAppStop(earlier.body))));
 }
 
 /**
@@ -371,7 +391,7 @@ function allowanceAlertBody(plan: string | undefined): string {
 }
 
 /**
- * The team's alert for a text the receptionist didn't answer: today's, the
+ * The team's alert for a text the receptionist didn't answer: today's, each
  * cap's once a conversation a day, the loop guard's once, or, with the
  * allowance used up or the deployment's cap reached, today's beside one a day
  * for the business that says replies are paused.
@@ -386,7 +406,7 @@ async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunK
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for now"), body: say("The receptionist can't answer texts right now, so new texts wait for the team until it can again. Open the inbox to reply.") });
   }
   if (input.alert === "cap") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused in a conversation"), body: say(CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply.") });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.reason}:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused in a conversation"), body: say(CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply.") });
   }
   if (input.alert === "loop") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:loop:${input.conversationId}:${input.now.getTime()}`, subject: say("Text replies stopped in a conversation"), body: say("The texts in one conversation look like another automated system answering, so the receptionist stopped replying and the team has the conversation. Open the inbox to read it, and reply if it's a person.") });
@@ -468,9 +488,9 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
       };
       if (conversation.automationState !== "ai_active") return await quiet("team_has_it", "today");
       const [text] = await tx.select({ createdAt: messages.createdAt }).from(messages).where(and(eq(messages.id, input.messageId), eq(messages.businessId, input.businessId))).limit(1);
-      const later = text ? (await conversationRows(tx, input)).filter((row) => row.createdAt.getTime() > text.createdAt.getTime()) : [];
+      const later = text ? rowsAfter(await conversationRows(tx, input), input.messageId) : [];
       const seen = new Set(input.seen ?? []);
-      if (!input.acted && later.some((row) => row.direction === "inbound" && !isTextKeyword(row))) return await quiet("newer_text", "none");
+      if (!input.acted && customerWroteAgain(later)) return await quiet("newer_text", "none");
       if (!input.acted && later.some((row) => row.direction === "outbound" && (row.aiGenerated || row.sentByUserId !== null) && !seen.has(row.id))) return await quiet("replied_since", "none");
       if (!input.acted && text && await teamTextToContactSince(tx, { businessId: input.businessId, conversationId: input.conversationId, since: text.createdAt, otherConversationsOnly: true })) return await quiet("replied_since", "none");
       if (!(await loadSmsReachInTransaction(tx, input)).ok) return await quiet("unreachable", "today");

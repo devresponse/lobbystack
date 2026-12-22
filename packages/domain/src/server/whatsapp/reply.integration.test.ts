@@ -1,8 +1,8 @@
 import { randomInt } from "node:crypto";
 
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { billingAccounts, billingUsageEvents, contacts, conversations, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts, billingUsageEvents, contacts, conversations, messages, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
 import { setAutomationState } from "../conversations";
 import { listHandoffConversations } from "../operatorActivity";
@@ -84,6 +84,36 @@ describe.skipIf(!client)("reading a WhatsApp message to answer", () => {
       const cancel = await shop.insert(chat.conversationId, { body: "Cancel", direction: "inbound", at: minutesAgo(1) });
       expect((await loadWork(tx, shop, chat.messageId)).decision.newerText).toBe(true);
       expect((await loadWork(tx, shop, cancel)).history).toEqual([{ role: "user", content: "Hi there" }, { role: "user", content: "Cancel" }]);
+    });
+  });
+
+  it("still answers a question the customer sent just before opting out and in again", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "How much is a cleaning?", at: minutesAgo(4) });
+      await shop.insert(chat.conversationId, { body: "STOP", direction: "inbound", at: minutesAgo(3) });
+      await shop.insert(chat.conversationId, { body: "Start", direction: "inbound", at: minutesAgo(2) });
+      expect((await loadWork(tx, shop, chat.messageId)).decision.newerText).toBe(false);
+      expect(await saveTextReply({ db: shop.db }, { ...chat.keys, body: "A cleaning is $120.", segments: 1 })).toMatchObject({ saved: true });
+      // From a customer who never opted out it's an ordinary message, which gets its own answer.
+      const other = await shop.chat({ body: "How much is a cleaning?", at: minutesAgo(4) });
+      await shop.insert(other.conversationId, { body: "Start", direction: "inbound", at: minutesAgo(3) });
+      expect((await loadWork(tx, shop, other.messageId)).decision.newerText).toBe(true);
+    });
+  });
+
+  it("answers the last of two messages that came in the same millisecond, and only that one", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const at = minutesAgo(1);
+      const first = await shop.chat({ body: "How much is a cleaning?", at });
+      const last = await shop.insert(first.conversationId, { body: "And are you open Saturday?", direction: "inbound", at });
+      // The database keeps the microseconds a Date drops.
+      await tx.update(messages).set({ createdAt: sql`${messages.createdAt} + interval '1 microsecond'` }).where(eq(messages.id, last));
+      expect((await loadWork(tx, shop, first.messageId)).decision.newerText).toBe(true);
+      expect(await loadWork(tx, shop, last)).toMatchObject({ decision: { newerText: false }, history: [{ role: "user", content: "How much is a cleaning?" }, { role: "user", content: "And are you open Saturday?" }] });
+      expect(await saveTextReply({ db: shop.db }, { ...first.keys, body: "A cleaning is $120.", segments: 1 })).toEqual({ saved: false, reason: "newer_text" });
+      expect(await saveTextReply({ db: shop.db }, { ...first.keys, messageId: last, body: "It's $120, and we open at 9 on Saturday.", segments: 1 })).toMatchObject({ saved: true });
     });
   });
 });

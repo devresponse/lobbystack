@@ -264,15 +264,16 @@ export async function resolveNotificationDelivery(
     if (!row.relatedId || appointmentNotificationSkipReason({ ...row, senderPhone }) !== null || (row.channel !== "sms" && row.channel !== "email")) {
       return { kind: "skipped", notificationId: row.notificationId };
     }
+    const locale = localeFor(row.contactLocale ?? row.defaultLocale);
     const message = buildAppointmentNotification({
       kind: row.kind,
       channel: row.channel,
-      locale: localeFor(row.contactLocale ?? row.defaultLocale),
+      locale,
       businessName: row.businessName,
       serviceName: row.serviceName,
       startsAt: row.startsAt,
       timezone: row.timezone,
-      ...(row.channel === "sms" ? { identification: await loadSenderIdentificationInTransaction(tx, input.businessId) } : {}),
+      ...(row.channel === "sms" ? { identification: await loadSenderIdentificationInTransaction(tx, { businessId: input.businessId, locale }) } : {}),
     });
     return {
       kind: "ready",

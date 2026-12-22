@@ -26,15 +26,15 @@ A person who texts STOP gets no more texts from your business until they text ST
 
 Also asked as: a buyer replied STOP, unsubscribe from texts, opt out of texts, opt back in, ARRÊT, AIDE, French STOP.
 
-## Why do appointment texts end with our address and phone number?
+## Why do appointment texts end with our phone number?
 
-Canada's anti-spam law asks every commercial text, appointment confirmations and reminders included, to say who sent it and how to reach them. So each appointment text ends with your business's mailing address and a way to reach you, before the line about STOP and HELP, for example: "123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100."
+Canada's anti-spam law asks every commercial text, appointment confirmations and reminders included, to say who sent it and how to reach them. So each appointment text ends with a way to reach you, before the line about STOP and HELP, and with your business's mailing address when you've saved one, for example: "Mailing address: 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100."
 
-- The address is the mailing address in the sending settings on the **Autoresponders** screen, where you have it, or else the address on the **Public profile** screen in **Settings**, even while your page isn't published. To show a post office box instead of your street address, save it in the Autoresponders sending settings.
 - The phone is your RealInfoBot number. Without one, the text gives the public email on your public page, or else your website.
-- With none of these, the text goes out without that part. Add your address on the **Public profile** screen so buyers know who texted them.
+- The mailing address is the one in the sending settings on the **Autoresponders** screen, where you have it: your brokerage's address or a post office box, for example. The texts never give a listing's address or the address on the **Public profile** screen, so a buyer who booked a showing at one home isn't sent to another. The law asks for a mailing address too, so save one where you have that screen.
+- With none of these, the text goes out without that part.
 
-Also asked as: address in reminder texts, CASL, anti-spam law, why is my address in the text, change the address in texts, PO box.
+Also asked as: address in reminder texts, showing address in the text, CASL, anti-spam law, change the address in texts, PO box, brokerage address.
 
 ## How do I get alerts about new inquiries?
 

@@ -28,7 +28,7 @@ Also asked as: a customer replied STOP, unsubscribe from texts, opt out, opt bac
 
 ## Why do appointment texts end with our address and phone number?
 
-Canada's anti-spam law asks every commercial text, appointment confirmations and reminders included, to say who sent it and how to reach them. So each appointment text ends with your business's mailing address and a way to reach you, before the line about STOP and HELP, for example: "123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100."
+Canada's anti-spam law asks every commercial text, appointment confirmations and reminders included, to say who sent it and how to reach them. So each appointment text ends with your business's mailing address and a way to reach you, before the line about STOP and HELP, for example: "Mailing address: 123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100." It's called the mailing address because it says who sent the text, not where the appointment is.
 
 - The address is the mailing address in the sending settings on the **Autoresponders** screen, where you have it, or else the address on the **Public profile** screen in **Settings**, even while your page isn't published. To show a post office box instead of your street address, save it in the Autoresponders sending settings.
 - The phone is your AlloPlace number. Without one, the text gives the public email on your public page, or else your website.

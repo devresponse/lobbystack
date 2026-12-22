@@ -13,13 +13,14 @@ import type { SmsConsentAnswer } from "./contactSmsConsent";
 import { refreshBusinessSnapshot } from "./knowledge";
 import { CANCELLATION_CONFIRMATION, defaultOperatorNotificationEventPreferences, queueOperatorAlert, resolveNotificationDelivery } from "./notifications";
 import { createAppointmentForApi } from "./publicApi/operations";
+import { appointmentTextsGivePageAddress } from "./senderIdentification";
 import { receiveSharedSenderSms, sharedSenderHelpReply, sharedSenderHelpReplyFrench, sharedSenderStartReply, smsStopReply, smsStopReplyFrench } from "./sms";
 
 // A test that names the deployment gives it the AlloPlace brand file.
-const brand = vi.hoisted(() => ({ appBaseUrl: null as string | null }));
+const brand = vi.hoisted(() => ({ appBaseUrl: null as string | null, listings: false }));
 vi.mock("@lobbystack/shared", async (importOriginal) => {
   const shared = await importOriginal<typeof import("@lobbystack/shared")>();
-  return { ...shared, currentBrand: () => brand.appBaseUrl ? shared.resolveBrand({ appBaseUrl: brand.appBaseUrl }) : shared.currentBrand() };
+  return { ...shared, currentBrand: () => brand.appBaseUrl ? shared.resolveBrand({ appBaseUrl: brand.appBaseUrl }) : shared.currentBrand(), receptionistsAreListings: () => brand.listings };
 });
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
@@ -32,7 +33,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
-afterEach(() => { vi.unstubAllEnvs(); brand.appBaseUrl = null; });
+afterEach(() => { vi.unstubAllEnvs(); brand.appBaseUrl = null; brand.listings = false; });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -444,7 +445,7 @@ describe.skipIf(!client)("who an appointment text says it's from", () => {
     await rollbackTest(async (tx) => {
       const business = await seed(tx, { selfHosted: false });
       await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, published: false, ...TORONTO, publicEmail: "hello@javor.example" });
-      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. 1 Front St W, Toronto, ON M5J 2X5, \\(416\\) 555-${business.ownNumber!.slice(-4)}\\. ${FOOTER_PATTERN}$`));
+      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. Mailing address: 1 Front St W, Toronto, ON M5J 2X5, \\(416\\) 555-${business.ownNumber!.slice(-4)}\\. ${FOOTER_PATTERN}$`));
     });
   });
 
@@ -455,7 +456,36 @@ describe.skipIf(!client)("who an appointment text says it's from", () => {
       await tx.update(phoneNumbers).set({ voiceEnabled: false }).where(eq(phoneNumbers.businessId, business.businessId));
       await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, ...TORONTO, publicEmail: "hello@javor.example" });
       await tx.insert(infoPackageSettings).values({ businessId: business.businessId, senderName: "Javor", replyTo: "hello@javor.example", mailingAddress: "PO Box 12, Station A\nToronto ON M5W 1A2" });
-      for (const body of await bodies(business)) expect(body.endsWith(` PO Box 12, Station A, Toronto ON M5W 1A2, hello@javor.example. ${FOOTER}`)).toBe(true);
+      for (const body of await bodies(business)) expect(body.endsWith(` Mailing address: PO Box 12, Station A, Toronto ON M5W 1A2, hello@javor.example. ${FOOTER}`)).toBe(true);
+    });
+  });
+
+  // There the page's address is a home for sale: a buyer who booked a showing at another home would go to it.
+  it("leaves the page's address out where receptionists are listings, and gives a mailing address saved for packages", async () => {
+    vi.stubEnv("TWILIO_ALERT_SMS_FROM", SHARED);
+    brand.listings = true;
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false });
+      await tx.insert(businessPublicProfiles).values({ businessId: business.businessId, published: true, ...TORONTO, publicEmail: "hello@javor.example" });
+      const phoneLine = `\\(416\\) 555-${business.ownNumber!.slice(-4)}\\.`;
+      for (const body of await bodies(business)) {
+        expect(body).toMatch(new RegExp(`\\. ${phoneLine} ${FOOTER_PATTERN}$`));
+        expect(body).not.toContain("Front St");
+      }
+      expect(await appointmentTextsGivePageAddress(tx, business.businessId)).toBe(false);
+      await tx.insert(infoPackageSettings).values({ businessId: business.businessId, senderName: "Javor", replyTo: "hello@javor.example", mailingAddress: "PO Box 12, Toronto ON M5W 1A2" });
+      for (const body of await bodies(business)) expect(body).toMatch(new RegExp(`\\. Mailing address: PO Box 12, Toronto ON M5W 1A2, ${phoneLine} ${FOOTER_PATTERN}$`));
+    });
+  });
+
+  it("says whether they give the page's address, for the note under its fields: until a mailing address is saved for packages", async () => {
+    await rollbackTest(async (tx) => {
+      const business = await seed(tx, { selfHosted: false });
+      expect(await appointmentTextsGivePageAddress(tx, business.businessId)).toBe(true);
+      await tx.insert(infoPackageSettings).values({ businessId: business.businessId, senderName: "Javor", replyTo: "hello@javor.example", mailingAddress: " " });
+      expect(await appointmentTextsGivePageAddress(tx, business.businessId)).toBe(true);
+      await tx.update(infoPackageSettings).set({ mailingAddress: "PO Box 12, Toronto ON M5W 1A2" }).where(eq(infoPackageSettings.businessId, business.businessId));
+      expect(await appointmentTextsGivePageAddress(tx, business.businessId)).toBe(false);
     });
   });
 

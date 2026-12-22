@@ -2,6 +2,7 @@ import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { parsePhoneNumberFromString } from "libphonenumber-js/min";
 
 import { businessPublicProfiles, businesses, infoPackageSettings, phoneNumbers, type DatabaseTransaction } from "@lobbystack/db";
+import { receptionistsAreListings, type InterfaceLocale } from "@lobbystack/shared";
 
 // Who an appointment text is from. Canada's anti-spam law (CASL s. 6(2) and
 // the CRTC's regulations, SOR/2012-36 s. 2) asks every commercial text, a
@@ -18,6 +19,9 @@ export type SenderIdentificationParts = {
   email: string | null;
   website: string | null;
 };
+
+/** What names the address as the sender's. It follows the appointment's time, where an address alone reads as where to go: the wrong place for a business with two clinics, or one that comes to its customers. */
+const MAILING_ADDRESS: Record<InterfaceLocale, string> = { en: "Mailing address", fr: "Adresse postale", es: "Dirección postal", sr: "Poštanska adresa" };
 
 // The GSM-7 alphabet's letters and signs, its escaped ones included. A text
 // with any other character goes in UCS-2, at 70 characters a segment instead
@@ -69,16 +73,17 @@ function oneLine(address: string): string {
 }
 
 /**
- * The line: the mailing address and one way to reach the business, its own
- * phone number first, then its public email, then its website, such as
- * "123 Main St, Vancouver, BC V6B 1A1, (604) 555-0100." Whatever of the two
- * there is when one is missing, and null with neither.
+ * The line: the mailing address, named as one in the text's language, and one
+ * way to reach the business, its own phone number first, then its public
+ * email, then its website, such as "Mailing address: 123 Main St, Vancouver,
+ * BC V6B 1A1, (604) 555-0100." Whatever of the two there is when one is
+ * missing, and null with neither.
  */
-export function senderIdentification(parts: SenderIdentificationParts): string | null {
+export function senderIdentification(parts: SenderIdentificationParts, locale: InterfaceLocale): string | null {
   const address = parts.address ? oneLine(parts.address) : "";
   const website = parts.website?.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, "") ?? "";
   const contact = parts.phone?.trim() ? formatPhoneForText(parts.phone.trim()) : parts.email?.trim() || website;
-  const line = [address, contact].filter(Boolean).join(", ").replace(/[\s.,;:]+$/, "");
+  const line = [address && `${MAILING_ADDRESS[locale]}: ${address}`, contact].filter(Boolean).join(", ").replace(/[\s.,;:]+$/, "");
   return line ? `${inGsm7(line)}.` : null;
 }
 
@@ -94,21 +99,40 @@ async function businessVoiceNumber(tx: DatabaseTransaction, businessId: string):
     .limit(1))[0]?.e164 ?? null;
 }
 
-/**
- * The line for a business's appointment texts. The address is the mailing
- * address saved in its sending settings for packages, which it typed for the
- * same law, or else its public page's address, published or not. The phone
- * is its own number; without one, its public email or website.
- */
-export async function loadSenderIdentificationInTransaction(tx: DatabaseTransaction, businessId: string): Promise<string | null> {
+/** The mailing address saved in a business's sending settings for packages, which it typed for the same law; null without one. */
+async function savedMailingAddress(tx: DatabaseTransaction, businessId: string): Promise<string | null> {
   const [settings] = await tx.select({ mailingAddress: infoPackageSettings.mailingAddress }).from(infoPackageSettings).where(eq(infoPackageSettings.businessId, businessId)).limit(1);
+  return settings?.mailingAddress.trim() ? settings.mailingAddress : null;
+}
+
+/**
+ * Whether a business's appointment texts give its public page's address, once
+ * it has one: until it saves a mailing address for packages, and never where
+ * receptionists are listings. There the page's address is a home for sale,
+ * not the sender's, and a buyer who booked a showing at another would go to
+ * it.
+ */
+export async function appointmentTextsGivePageAddress(tx: DatabaseTransaction, businessId: string): Promise<boolean> {
+  return !receptionistsAreListings() && (await savedMailingAddress(tx, businessId)) === null;
+}
+
+/**
+ * The line for a business's appointment texts, in the text's language. The
+ * address is the mailing address saved in its sending settings for packages,
+ * or else its public page's address, published or not, except where
+ * receptionists are listings (appointmentTextsGivePageAddress). The phone is
+ * its own number; without one, its public email or website.
+ */
+export async function loadSenderIdentificationInTransaction(tx: DatabaseTransaction, input: { businessId: string; locale: InterfaceLocale }): Promise<string | null> {
+  const { businessId } = input;
+  const saved = await savedMailingAddress(tx, businessId);
   const [profile] = await tx.select({ line1: businessPublicProfiles.addressLine1, line2: businessPublicProfiles.addressLine2, city: businessPublicProfiles.city, region: businessPublicProfiles.region, postalCode: businessPublicProfiles.postalCode, publicEmail: businessPublicProfiles.publicEmail })
     .from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
   const [business] = await tx.select({ websiteUrl: businesses.websiteUrl }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   return senderIdentification({
-    address: settings?.mailingAddress.trim() ? settings.mailingAddress : profile ? publicProfileAddress(profile) : null,
+    address: saved ?? (profile && !receptionistsAreListings() ? publicProfileAddress(profile) : null),
     phone: await businessVoiceNumber(tx, businessId),
     email: profile?.publicEmail ?? null,
     website: business?.websiteUrl ?? null,
-  });
+  }, input.locale);
 }

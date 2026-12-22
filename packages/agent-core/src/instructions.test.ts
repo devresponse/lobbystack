@@ -778,8 +778,24 @@ describe("a receptionist's location", () => {
     const live = buildLiveInstructions(frontDesk, callStart);
     expect(live).toContain("- The Business address line answers it, such as where the business is.");
     expect(live).toContain("When you give the address, say it as the Business address line has it, the unit before the street, and say a postal code one letter or digit at a time.");
+  });
+
+  it("has another receptionist look up its own place before it gives the business's address", () => {
+    // A branch whose address is only in a knowledge passage: the head office's must not send its callers there.
+    const branch = snapshotForReceptionist({ ...stored, receptionists: [stored.receptionists![0]!, receptionist(listingId, "Kitsilano office")] }, listingId);
+    for (const instructions of [buildAgentInstructions(branch, "web_chat"), buildAgentInstructions(branch, "voice"), buildLiveInstructions(branch, callStart), buildLiveInstructions(branch, callStart, "web_voice")]) {
+      expect(instructions).toContain("Business address (the business's main one; this receptionist's own place may be elsewhere, so look that up first): 1 Head Office Way, Toronto, ON M5V 2T6, Canada.");
+      // Nothing tells a call to answer from the line, or to say it word for word.
+      expect(instructions).not.toMatch(/Business address line/);
+    }
+  });
+
+  it("has the street looked up when the business's address has none", () => {
     const cityOnly = { ...frontDesk, location: { address: { line1: null, line2: null, city: "Toronto", region: "ON", postalCode: null, countryCode: "CA" }, fromBusiness: true as const } };
-    expect(buildAgentInstructions(cityOnly, "web_chat")).toContain("Business address: Toronto, ON, Canada.\n");
+    for (const instructions of [buildAgentInstructions(cityOnly, "web_chat"), buildLiveInstructions(cityOnly, callStart)]) {
+      expect(instructions).toContain("Business address: Toronto, ON, Canada. No street is set here, so look it up before you give one.");
+      expect(instructions).not.toMatch(/Business address line/);
+    }
   });
 
   it("says where the other receptionists are, never their summaries", () => {
@@ -873,14 +889,30 @@ describe("a listing", () => {
     expect(live.indexOf("You answer for one property: this listing.")).toBeLessThan(live.indexOf("Business facts:"));
   });
 
-  it("gives a listing without a location of its own no address, not the business's", () => {
+  // An agent made before listings had addresses may speak for one home, several, or none, as RealInfoBot's own assistants do.
+  it("keeps one without an address of its own answering as before, by the rules for whichever property comes up", () => {
+    const rules = [
+      "When someone asks about a property:",
+      "- Give a property's address only as those give it for that property, never another place's.",
+      "- Give a property's price only as its asking price, as those state it. Never estimate what the property is worth or would sell for, and never say or suggest what the seller would accept or how far the price could come down.",
+      "- Offers and negotiation are for the agent: when someone wants to make an offer on a property or to discuss its price or terms, say the agent handles that and offer to take their name and number so the agent can call them back.",
+      "- Never describe, rate or guess who lives in the area or who the property would suit, crime or safety, the area's demographics, religion or incomes, school rankings, property values or where they're heading, zoning, or future development, even when your facts mention them.",
+      "- Name a school catchment only when those name it, and say to confirm it with the school district.",
+      "- Call a number the MLS® number only when those call it that.",
+    ];
     for (const instructions of Object.values(prompts(bare))) {
+      for (const rule of rules) expect(instructions).toContain(rule);
+      // The business's address is never lent to it, and nothing bans an address its own FAQs give.
       expect(instructions).not.toContain("Location:");
       expect(instructions).not.toContain("1 Head Office Way");
       expect(instructions).not.toContain("V6B 1A1");
-      expect(instructions).toContain("No address is set for this listing, so never give one, and never give an address from anything else in these facts as its address.");
-      for (const rule of listingRules) expect(instructions).toContain(rule);
+      expect(instructions).not.toContain("never give one");
+      // It isn't known to be one property's, and prices that aren't a property's are its own to give.
+      for (const rule of ["You answer for one property", "Don't describe other properties", "- Give a price only as the asking price", "About this listing"]) expect(instructions).not.toContain(rule);
     }
+    const { chat, backend, live } = prompts(bare);
+    for (const instructions of [chat, backend]) expect(instructions).toContain("- Answer about it only from your business facts, an FAQ, a knowledge passage or a tool result.");
+    expect(live).toContain("- Answer about it only from the business facts below or a backend result.");
   });
 
   it("says the paused listing a sign, page or number named isn't taking questions, by its name and place", () => {

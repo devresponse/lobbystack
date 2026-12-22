@@ -60,7 +60,7 @@
     "ownerLabel": "Owner's name",
     "ownerHint": "The owner, or the person this business profile is for.",
     "addressLegend": "Business address",
-    "addressHint": "It stays private until you publish your business's public page.",
+    "addressHint": "Customers see it in appointment texts, and on your public page once you publish it.",
     "listingAddressLegend": "Listing address",
     "listingAddressHint": "The address of your first listing. Buyers will hear it in its chats and calls.",
     "streetLabel": "Street address",

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { auditLogs, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
+import { auditLogs, businessPublicProfiles, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
 
 import { completeUploadInTransaction } from "../storage";
 import { activePackage, as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
@@ -230,7 +230,11 @@ describe.skipIf(!client)("the info package library", () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const empty = await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, actor));
-      expect(empty).toMatchObject({ saved: false, senderName: "", suggested: { senderName: "Maple Strata" } });
+      expect(empty).toMatchObject({ saved: false, senderName: "", suggested: { senderName: "Maple Strata", mailingAddress: "" } });
+      await tx.insert(businessPublicProfiles).values({ businessId: maple.businessId, addressLine1: "123 Main St", city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" });
+      expect(await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, actor))).toMatchObject({ suggested: { mailingAddress: "123 Main St, Vancouver, BC V6B 1A1" } });
+      // Where receptionists are listings, the page's address is a home for sale, not the sender's.
+      expect(await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, { ...actor, listings: true }))).toMatchObject({ suggested: { senderName: "Maple Strata", mailingAddress: "" } });
       const saved = await owner(tx, maple, (actor) => saveInfoPackageSettingsInTransaction(tx, { ...actor, settings }));
       expect(saved).toMatchObject({ saved: true, ...settings, pausedAt: null });
     });

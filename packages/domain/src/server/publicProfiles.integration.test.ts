@@ -500,7 +500,7 @@ describe.skipIf(!client)("public profile pages", () => {
     });
   });
 
-  it("borrows no address where receptionists are listings: each page shows its listing's own address or none", async () => {
+  it("lends no listing the business page's address, which the business page keeps showing until its default listing has one", async () => {
     await rollbackTest(async (tx) => {
       const fixture = await seed(tx);
       await fixture.save(fixture.ownerId, fixture.settings());
@@ -516,8 +516,8 @@ describe.skipIf(!client)("public profile pages", () => {
         }
       };
 
-      // Neither listing has an address yet: the business page's is another place's, so neither page shows it.
-      expect(await address(null, true)).toBeNull();
+      // Neither listing has an address yet, as after an upgrade: the page the owner typed one for still shows it, and another listing's page borrows none.
+      expect(await address(null, true)).toMatchObject({ line1: "418 Larkspur Street" });
       expect(await address("other-road", true)).toBeNull();
       // Other brands still borrow it.
       expect(await address(null, false)).toMatchObject({ line1: "418 Larkspur Street" });

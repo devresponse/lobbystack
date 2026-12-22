@@ -14,7 +14,7 @@ This step starts your business's setup, right after you sign up. The name you en
 
 Use the name your customers know. Your AI receptionist knows your business by this name, the app shows it in the business menu and on your business's public page, and the greeting suggested for the receptionist on a later step uses it.
 
-Under the name, you can give the name of the business's owner, or of the person the business is for, and the business's street address, postal code and country. Only the name is required. The address becomes your business's public page address, which stays private until you publish the page.
+Under the name, you can give the name of the business's owner, or of the person the business is for, and the business's street address, postal code and country. Only the name is required. The address becomes your business's public page address, which the page shows once you publish it, and your business's mailing address in the appointment texts your customers get.
 
 You also come here to add another business to your account. **Create Business** in the business menu at the top of the sidebar opens this step with an empty name, and the new business goes through the same setup as your first one.
 
@@ -24,7 +24,7 @@ You also come here to add another business to your account. **Create Business** 
 - **Required fields line**: The line at the top says that a red asterisk marks a box you must fill in. On this step, only **Business name** has one.
 - **Business name**: The first box on this step, and the only one you must fill in. For a new business it's empty, with an example name as a hint. When the business already exists, for example when you come back to this step or your business started as a demo, it shows the current name.
 - **Owner's name**: Under the business name, the name of the business's owner, or of the person the business is for. When you come back to this step, it shows the name you gave.
-- **Business address**: Under the owner's name, the street address, the postal code and the country. It stays private until you publish your business's public page. When you come back to this step, it shows the address you gave. Where your receptionists are listings, it's headed **Listing address**: it's your first listing's address, which buyers hear in its chats and calls.
+- **Business address**: Under the owner's name, the street address, the postal code and the country. Customers see it in appointment texts, and on your business's public page once you publish it. When you come back to this step, it shows the address you gave. Where your receptionists are listings, it's headed **Listing address**: it's your first listing's address, which buyers hear in its chats and calls, and appointment texts leave it out.
 
 ## What you see on the setup step "First, what is the name of your business?" (continued)
 
@@ -41,7 +41,7 @@ You also come here to add another business to your account. **Create Business** 
 
 ## Business address, on the setup step "First, what is the name of your business?"
 
-It becomes the address on your business's public page, which stays private until you publish it. Where your receptionists are listings, it's headed **Listing address** and becomes your first listing's address too.
+It becomes the address on your business's public page, which visitors see once you publish it, and your mailing address in appointment texts, which customers see before that too. Where your receptionists are listings, it's headed **Listing address**, becomes your first listing's address too, and stays out of appointment texts.
 
 - **Street address** (Optional): The street and number of your business, such as `418 Main Street`.
 - **Postal code** (Optional): Your business's postal code or ZIP code.
@@ -75,23 +75,23 @@ It becomes the address on your business's public page, which stays private until
 
 ## Good to know about the setup step "First, what is the name of your business?"
 
-- The street address, postal code and country become your business's public page address. The page stays private until you publish it on the **Public profile** screen in **Settings**, where you can also add the city, the region and a second address line, and change the address later.
+- The street address, postal code and country become your business's public page address. The page stays private until you publish it on the **Public profile** screen in **Settings**, where you can also add the city, the region and a second address line, and change the address later. The texts that confirm, remind of or cancel an appointment give the address as your mailing address even before that, as Canada's anti-spam law asks, so leave it empty if you don't want customers to see it. Where your receptionists are listings, the texts don't give it.
 - Where your receptionists are listings, the address also becomes your first listing's, under **Edit details** on the **AI agents** screen, so buyers hear it in that listing's chats and calls. Coming back to this step to fix the address fixes the listing's too, until someone changes or adds anything to the listing's location there, such as its city, what it says about the listing or its listing details. In Canada, a unit written before the street number with a dash, such as `1504-100 Sample Street`, is read as unit 1504 at number 100.
 - The owner's name is kept with your business and shows only on this step.
-- The business takes its time zone from the device you create it on, or UTC when the app doesn't recognize the device's time zone. If it's wrong, change **Business timezone** on the **AI settings** screen, because the receptionist uses it for your opening hours and the appointment times it offers.
 
 ## Good to know about the setup step "First, what is the name of your business?" (continued)
 
+- The business takes its time zone from the device you create it on, or UTC when the app doesn't recognize the device's time zone. If it's wrong, change **Business timezone** on the **AI settings** screen, because the receptionist uses it for your opening hours and the appointment times it offers.
 - The address of your business's public page is made from the name you give the business when you create it, with a few random characters added when another business already uses that address. Renaming the business later doesn't change the address.
 - The greeting suggested on a later step uses the name the business had when you created it. Renaming the business afterwards doesn't change the greeting, so check it on the greeting step or on the **AI settings** screen.
 - Each account can own only a certain number of businesses, and the number can depend on the plans your businesses are on. When you reach it, **Create Business** in the business menu is turned off with a short explanation, and this step says so too.
 - While you're adding another business, the progress dots lead to the setup steps of the business you were working in, because the new one doesn't exist until you select **Continue**.
 - If you opened the app from a referral link, the person who shared it is credited with the business you create here, as long as you create it in the same browser.
-- If you claimed a demo that was made for your business, this step shows the demo's business name. Keep it or change it, then select **Continue**.
-- Setup has a plan step only where plans can be bought in the app. Where they can't, **Continue** opens the website step, and setup has seven dots instead of eight.
 
 ## Good to know about the setup step "First, what is the name of your business?" (continued)
 
+- If you claimed a demo that was made for your business, this step shows the demo's business name. Keep it or change it, then select **Continue**.
+- Setup has a plan step only where plans can be bought in the app. Where they can't, **Continue** opens the website step, and setup has seven dots instead of eight.
 - Coming back to this step never undoes your progress: the steps you've finished stay finished.
 - You can't skip ahead. Opening a later setup step before you reach it brings you back to the step your business is on.
 

@@ -46,6 +46,8 @@ export type PublicProfileSettingsResponse = {
   textNumber: string | null;
   /** The business's WhatsApp number, for a sign too, while the deployment answers WhatsApp; null otherwise. */
   whatsappNumber?: string | null;
+  /** Whether appointment texts give the address here as the business's mailing address, published or not. */
+  addressInTexts?: boolean;
 };
 
 type Form = {
@@ -286,10 +288,11 @@ function PublicProfileForm({ businessId, view: initialView, listings }: { busine
           </Field>
           <FieldSet className="grid gap-5 sm:col-span-2 sm:grid-cols-2">
             <FieldLegend className="sm:col-span-2" variant="label">{t("publicPage.details.address")}</FieldLegend>
-            {/* Where receptionists are listings, the page shows the default listing's own address or none, never this one. */}
+            {/* Where receptionists are listings, the page shows the default listing's own address once it has one. */}
             {listings
               ? <FieldDescription className="sm:col-span-2">{view.pageLocation ? t("publicPage.details.addressFromListing", { place: view.pageLocation.place, name: view.pageLocation.receptionistName }) : t("publicPage.details.addressNoListing")}</FieldDescription>
               : view.pageLocation ? <FieldDescription className="sm:col-span-2">{t("publicPage.details.addressFromReceptionist", { place: view.pageLocation.place, name: view.pageLocation.receptionistName })}</FieldDescription> : null}
+            {view.addressInTexts ? <FieldDescription className="sm:col-span-2">{t("publicPage.details.addressInTexts")}</FieldDescription> : null}
             {textField("line1", t("publicPage.details.line1"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line1", className: "sm:col-span-2" })}
             {textField("line2", t("publicPage.details.line2"), PUBLIC_PROFILE_LIMITS.addressLine, { autoComplete: "address-line2", className: "sm:col-span-2" })}
             {textField("city", t("publicPage.details.city"), PUBLIC_PROFILE_LIMITS.city, { autoComplete: "address-level2" })}

@@ -4,7 +4,8 @@ import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 
 import { apiOperations, offeredApiKeyScopes, zapierApiKeyScopes, zapierOperationIds } from "./operations";
-import { apiAppointmentSchema, apiCallSchema, apiContactSchema, apiKnowledgeEntrySchema, apiMessageSchema, apiServiceSchema, apiStaffSchema } from "./schemas";
+import { apiAppointmentSchema, apiCallSchema, apiKnowledgeEntrySchema, apiMessageSchema, apiServiceSchema, apiStaffSchema } from "./schemas";
+import { apiContactSchema } from "./contactSchemas";
 import { apiReceptionistProfileSchema } from "./receptionistSchemas";
 
 // The Zapier integration's samples, which people see while they build a Zap

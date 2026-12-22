@@ -1,4 +1,5 @@
 export * from "./constants";
+export * from "./contactSchemas";
 export * from "./schemas";
 export * from "./starterKnowledgeSchemas";
 export * from "./topUpSchemas";

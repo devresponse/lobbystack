@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { RECEPTIONIST_INSTRUCTIONS_MAX_LENGTH, RECEPTIONIST_TEXT_MAX_LENGTH } from "../receptionist";
 import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES } from "./constants";
-import { apiAppointmentCreateSchema, apiBillingCatalogLinkSchema, billingCatalogLinkRequest, apiAppointmentRescheduleSchema, apiBillingCodeCreateSchema, apiCheckoutCreateSchema, apiContactCreateSchema, apiContactPasscodesGenerateSchema, apiContactPasscodesUpdateSchema, apiKnowledgeEntryCreateSchema, apiKnowledgeUploadCreateSchema, apiPublicProfileUpdateSchema, apiReceptionistUpdateSchema, parseApiInput } from "./schemas";
+import { apiAppointmentCreateSchema, apiBillingCatalogLinkSchema, billingCatalogLinkRequest, apiAppointmentRescheduleSchema, apiBillingCodeCreateSchema, apiCheckoutCreateSchema, apiKnowledgeEntryCreateSchema, apiKnowledgeUploadCreateSchema, apiPublicProfileUpdateSchema, apiReceptionistUpdateSchema, parseApiInput } from "./schemas";
+import { apiContactCreateSchema, apiContactPasscodesGenerateSchema, apiContactPasscodesUpdateSchema } from "./contactSchemas";
 import { apiBillingTopUpCreateSchema, apiTopUpCheckoutCreateSchema } from "./topUpSchemas";
 
 // API and MCP clients get these details back as error.details, so a zod upgrade must not reword them.

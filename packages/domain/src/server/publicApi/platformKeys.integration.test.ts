@@ -9,7 +9,8 @@ import { apiBusinessSummarySchema } from "@lobbystack/shared";
 import { generateApiKey, resolveApiKey } from "./apiKeys";
 import { PublicApiError } from "./errors";
 import { runIdempotent } from "./idempotency";
-import { createBusinessForApi, createContactForApi, createKnowledgeEntryForApi, getPlatformMeForApi, listBusinessesForApi, platformBusinessId, resolveActingUserId, type ApiKeyCaller, type PlatformKeyCaller } from "./operations";
+import { createBusinessForApi, createKnowledgeEntryForApi, getPlatformMeForApi, listBusinessesForApi, platformBusinessId, resolveActingUserId, type ApiKeyCaller, type PlatformKeyCaller } from "./operations";
+import { createContactForApi } from "./contacts";
 import { generatePlatformKey, linkPlatformPartnerBusiness, requirePlatformBusinessAccess, resolvePlatformKey, resolvePlatformKeyOwner } from "./platformKeys";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.

@@ -245,8 +245,9 @@ function labelLocale(reply: string, history: ReadonlyArray<TextTurn>, businessLo
  * any reply, and a request for a person goes with the reply. The reply keeps
  * only the web addresses the business gave, in its snapshot or a tool's
  * result, starts a first reply with the AI label when the model didn't say
- * it's an AI, ends with the reminder question after a booking that asks it
- * and with the links of the packages it shared, and is cut to four segments.
+ * it's an AI, ends with the reminder question after a booking that asks it,
+ * where there is room, and with the links of the packages it shared, and is
+ * cut to four segments.
  */
 export async function writeTextReply(model: LanguageModel, input: TextReplyWritingInput, environment: AgentModelEnvironment = process.env): Promise<TextReplyWriting> {
   const startedAt = performance.now();

@@ -273,13 +273,14 @@ describe("writeTextReply", () => {
       expect(writing.outcome).toMatchObject({ sms: { text: "C'est réservé pour un examen général le mardi 6 octobre à 10 h. Pouvons-nous vous texter au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide." } });
     });
 
-    it("keeps the whole question when the reply is too long, and cuts the words instead", async () => {
-      const long = `You're booked for a General Checkup on Tuesday at 10. ${"Please bring your health card and arrive ten minutes early so we can update your file. ".repeat(8)}`;
-      const writing = await write(long);
-      const sms = writing.outcome.kind === "reply" ? writing.outcome.sms : undefined;
-      expect(sms).toMatchObject({ cut: true, asked: true });
-      expect(sms?.text.endsWith(` ${question}`)).toBe(true);
-      expect(sms?.segments).toBeLessThanOrEqual(4);
+    it("leaves the question out when the reply has no room for it whole, and cuts none of the words for it", async () => {
+      const long = `You're booked for a General Checkup on Tuesday at 10. ${"Please bring your health card and arrive ten minutes early so we can update your file. ".repeat(6)}`.trim();
+      expect((await write(long)).outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: long, cut: false }) });
+      expect((await write(long)).outcome).not.toHaveProperty("sms.asked");
+      // The words alone are too long: they are cut to fit by themselves.
+      const longer = await write(`${long} ${long}`);
+      expect(longer.outcome).toMatchObject({ sms: { cut: true, text: expect.stringMatching(/^You're booked for a General Checkup on Tuesday at 10\. .*update your file\.$/) } });
+      expect(longer.outcome).not.toHaveProperty("sms.asked");
     });
 
     it("asks nothing after a scheduler's booking, one under another number, one booked on an earlier text, or once the customer answered", async () => {

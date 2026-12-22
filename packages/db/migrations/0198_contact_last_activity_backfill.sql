@@ -1,8 +1,9 @@
 -- Fills in contacts.last_activity_at (0197) for the contacts that existed
 -- before it, from their calls, messages and appointments, through the indexes
--- 0195 and 0196 added. On a local copy with 255,000 contacts, 500,000 calls
--- and 1.5 million messages it took 6.7 seconds; a deployment's own contacts
--- take a fraction of that.
+-- 0195 and 0196 added. On a bench copy with 255,000 contacts, 510,000 calls,
+-- 1.5 million messages and 102,000 appointments it took 20 seconds, about 80
+-- microseconds a contact, and under a second below 12,000 contacts. A change
+-- to a contact it has reached waits until it commits.
 --
 -- Its own transaction, after 0197's, whose triggers keep every contact this
 -- reaches from then on. It never waits for a contact another transaction
@@ -12,7 +13,8 @@
 --
 -- It needs a role that sees every row, as 0073 does: under row-level security
 -- the update would match nothing, so any other role skips it with a notice,
--- and the worker's pass fills the times in, 1,000 contacts every five minutes.
+-- and the worker's pass fills the times in instead: batches of 1,000 for up
+-- to 15 seconds every five minutes, about 80,000 contacts a run on the bench.
 -- Production migrates as the table owner's superuser.
 
 SET LOCAL lock_timeout = '5s';

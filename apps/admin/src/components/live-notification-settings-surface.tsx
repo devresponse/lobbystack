@@ -20,7 +20,7 @@ type EventKey = "voiceMessage" | "pausedSms" | "surveyCohort" | "surveyBurst" | 
 type Preferences = { emailEnabled: boolean; smsEnabled: boolean; smsConsent: boolean; eventPreferences: Record<EventKey, { email: boolean; sms: boolean }>; dailySummaryEnabled: boolean; dailySummarySendTime: string | null; canUseSms: boolean; smsUnavailableReason: "phone_unverified" | "sender_missing" | null; callTranscript?: CallTranscriptState };
 // The email after each call goes by email only, and only when the business sends it to this person.
 const communicationEvents: EventKey[] = ["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "callTranscript"];
-// A reply the receptionist couldn't send to a text: shown only where AI_TEXT_REPLIES_ENABLED is on.
+// A reply the receptionist couldn't send to a text or on WhatsApp: shown only where the deployment answers either.
 const issueEvents: EventKey[] = ["smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"];
 // Info package emails paused or stopped by the plan's limit: shown only where PACKAGES_ENABLED is on.
 const packageEvents: EventKey[] = ["infoPackages"];

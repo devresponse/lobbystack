@@ -41,7 +41,7 @@ type Asking = { delivery: PackageDelivery; action: PackageDeliveryAction; open: 
 /** A row's action: one of the questions above, or a request's Send. */
 type RowAction = PackageDeliveryAction | "send";
 
-/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the tab names texts beside chats and calls. */
+/** `textReplies`: the deployment answers texts or WhatsApp messages (anyRepliesEnabled), so the tab names texts beside chats and calls. */
 export function LivePackageSentSurface({ textReplies = false }: { textReplies?: boolean }) {
   const { t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();

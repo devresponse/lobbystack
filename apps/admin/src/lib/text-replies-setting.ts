@@ -13,7 +13,7 @@ export function textRepliesEnabled(env: Environment = process.env): boolean {
   return isTextRepliesEnabled(env);
 }
 
-/** Whether the deployment answers texts or WhatsApp messages. Notifications shows the failed-reply alert, which both send, only then. */
+/** Whether the deployment answers texts or WhatsApp messages. Notifications shows the failed-reply alert, which both send, and the packages pages name texts, which WhatsApp chats count as there, only then. */
 export function anyRepliesEnabled(env: Environment = process.env): boolean {
   return isAnyChannelRepliesEnabled(env);
 }

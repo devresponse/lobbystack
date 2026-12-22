@@ -98,6 +98,8 @@ describe.skipIf(!client)("info packages in the v1 API", () => {
       expect(sent).toMatchObject({ package_id: movein, package_name: "Move-in package", email: "Sam.Lee@Example.com", first_name: "Sam", status: "queued", channel: "dashboard", request: "team", language: "en", call_id: call.callId, conversation_id: call.conversationId, contact_id: call.contactId, receptionist_id: maple.mainId, downloads: 0, link: "on", sent_at: null });
       const [record] = await tx.select({ actorUserId: auditLogs.actorUserId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, maple.businessId), eq(auditLogs.eventType, "api.info_package.sent")));
       expect(record).toEqual({ actorUserId: null, payload: { actor: "api_key", apiKeyId: caller.apiKeyId, deliveryId: sent.id } });
+      // The program gave the address, so it fills the caller's empty email.
+      expect((await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, call.contactId)))[0]?.email).toBe("Sam.Lee@Example.com");
 
       // The team may send the same package to the same address again the same day, as from the dashboard.
       const again = await api(tx, (context) => sendInfoPackageForApi(context, caller, movein, { email: "sam.lee@example.com" }));

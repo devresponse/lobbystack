@@ -46,6 +46,8 @@ export type InfoPackageSendRequest = {
   conversationId?: string | null | undefined;
   receptionistId?: string | null | undefined;
   contactId?: string | null | undefined;
+  /** The team or an API program gave the address, so it fills the contact's empty email. */
+  fillsContactEmail?: boolean | undefined;
   requestedByUserId?: string | null | undefined;
   /** The language of the email's fixed words; anything but an interface language means English. */
   locale?: string | null | undefined;
@@ -208,8 +210,8 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
     updatedAt: now,
   }).returning({ id: infoPackageDeliveries.id });
   if (!delivery) throw new Error("The package email could not be saved.");
-  // An address given in a conversation fills the contact's empty email, and never replaces one, so a misheard address can't take a good one's place.
-  if (input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
+  // An address given to the receptionist never goes on the contact: it promised to use it only to send the package. The team's fills an empty email, and never replaces one.
+  if (input.fillsContactEmail && input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
   await enqueueOutbox(tx, { topic: "package.send", businessId: input.businessId, aggregateType: "info_package_delivery", aggregateId: delivery.id, dedupeKey: `package-send:${delivery.id}`, payload: { deliveryId: delivery.id } });
   if (input.requestedByUserId) {
     await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.requestedByUserId, eventType: input.request === "test" ? "info_package.test_sent" : input.auditEventType ?? "info_package.sent_again", entityType: "info_package", entityId: input.packageId, payload: { deliveryId: delivery.id } });

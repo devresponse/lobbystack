@@ -107,7 +107,7 @@ async function deliveryCount(tx: DatabaseTransaction, businessId: string): Promi
 }
 
 describe.skipIf(!client)("asking for a package email", () => {
-  it("saves the email with its job, fills the contact's empty address and never replaces one", async () => {
+  it("saves the email with its job, and keeps an address given for the package off the contact", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
@@ -125,12 +125,11 @@ describe.skipIf(!client)("asking for a package email", () => {
       expect(delivery!.retentionUntil.getTime() - delivery!.createdAt.getTime()).toBe(365 * DAY_MS);
       const jobs = await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "package.send")));
       expect(jobs).toEqual([expect.objectContaining({ aggregateType: "info_package_delivery", aggregateId: deliveryId, dedupeKey: `package-send:${deliveryId}`, payload: { deliveryId } })]);
-      const [filled] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, first.contactId));
-      expect(filled?.email).toBe("Jane@Example.com");
-      const second = await chat(tx, maple, { email: "jane.doe@work.example" });
-      queued(await send(tx, maple, asked(maple, packageId, second, "jane@example.org")));
-      const [kept] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, second.contactId));
-      expect(kept?.email).toBe("jane.doe@work.example");
+      // The receptionist promised the address serves only to send the package, so the team's Send again keeps it off the contact too.
+      const contactEmail = async () => (await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, first.contactId)))[0]?.email;
+      expect(await contactEmail()).toBeNull();
+      queued(await owner(tx, maple, (actor) => resendInfoPackageDeliveryInTransaction(tx, { ...actor, deliveryId })));
+      expect(await contactEmail()).toBeNull();
     });
   });
 

@@ -8,6 +8,7 @@ import { failure } from "../requestHelpers";
 import { loadInfoPackageLimits } from "./limits";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
 import { loadSnapshotInfoPackages } from "./snapshot";
+import { infoPackageAddressHash } from "./tokens";
 
 // Requests that weren't sent, and the team's sends by hand
 // (docs/features/info-packages.md#requests-that-werent-sent). A call's summary
@@ -147,6 +148,8 @@ export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction
       conversationId: request.conversationId,
       receptionistId: request.receptionistId,
       contactId: request.contactId,
+      // The address heard on the call was given to the receptionist: only another one is the team's own.
+      fillsContactEmail: !request.recipientEmail || infoPackageAddressHash(input.email) !== infoPackageAddressHash(request.recipientEmail),
       requestedByUserId: input.actorUserId,
       locale: request.locale,
       auditEventType: "info_package.request_sent",
@@ -181,6 +184,7 @@ export async function sendInfoPackageByHandInTransaction(tx: DatabaseTransaction
     conversationId: call?.conversationId ?? null,
     receptionistId: call?.receptionistId ?? null,
     contactId,
+    fillsContactEmail: true,
     requestedByUserId: input.actorUserId,
     // The call's language first: it is the one the person spoke.
     locale: infoPackageEmailLocale(call?.locale ?? contact?.locale, business?.locale),

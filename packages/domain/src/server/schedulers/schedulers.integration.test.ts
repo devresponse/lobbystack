@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
@@ -14,6 +14,7 @@ import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
 import { createAppointmentForApi, getAvailabilityForApi } from "../publicApi/operations";
 import { bookForCaller, findOpenings } from "../receptionistActions";
+import { acceptInvitation } from "../tenancy";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
 import { rescheduleSchedulerCopy } from "./reschedule";
@@ -471,6 +472,49 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(ended).toMatchObject({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, encryptedWebhookSecret: null, webhookId: null });
       expect(await tx.select().from(schedulerServiceLinks).where(eq(schedulerServiceLinks.businessId, businessId))).toEqual([]);
       expect(await listSchedulerConnections(app, { userId, businessId })).toEqual([]);
+    });
+  });
+
+  it("disconnects the calendars and schedulers of whoever hands the business over, and no one else's", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, fake, app, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      await tx.insert(schedulerConnections).values({ businessId, provider: "calendly", connectedByUserId: userId, externalAccountId: "account-1", encryptedAccessToken: "sealed:access", encryptedRefreshToken: "sealed:refresh" });
+      await tx.insert(calendarConnections).values((["google", "microsoft"] as const).map((provider) => ({ businessId, ownerUserId: userId, provider, externalAccountId: `${provider}-${businessId}`, encryptedAccessToken: "access", encryptedRefreshToken: "refresh", status: "connected" as const })));
+      const account = async () => {
+        const id = randomUUID();
+        await tx.insert(users).values({ id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid` });
+        return id;
+      };
+      const handOver = async (sender: string) => {
+        const owner = await account();
+        const email = `${owner}@example.invalid`;
+        const tokenHash = randomUUID();
+        await tx.insert(businessInvitations).values({ businessId, invitedByUserId: sender, email, normalizedEmail: email, role: "business_owner", tokenHash, transfersOwnership: true, expiresAt: new Date(Date.now() + 86_400_000) });
+        return (await acceptInvitation(app, { userId: owner, tokenHash, email, emailVerified: true })).turnedOff;
+      };
+      const connections = async () => [
+        ...await tx.select({ status: schedulerConnections.status, token: schedulerConnections.encryptedRefreshToken }).from(schedulerConnections).where(eq(schedulerConnections.businessId, businessId)),
+        ...await tx.select({ status: calendarConnections.status, token: calendarConnections.encryptedRefreshToken }).from(calendarConnections).where(eq(calendarConnections.businessId, businessId)),
+      ];
+      const partner = await account();
+      await tx.insert(businessMemberships).values({ businessId, userId: partner, role: "business_owner" });
+      expect(await handOver(partner)).toEqual({ webhookEndpoints: 0, calendarConnections: 0 });
+      expect((await connections()).map((connection) => connection.status)).toEqual(["connected", "connected", "connected", "connected"]);
+
+      expect(await handOver(userId)).toEqual({ webhookEndpoints: 0, calendarConnections: 4 });
+      expect(await connections()).toEqual(Array.from({ length: 4 }, () => ({ status: "disconnected", token: null })));
+      const audits = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), like(auditLogs.eventType, "%_connection.disconnected")));
+      expect(audits.map((audit) => `${audit.eventType} ${JSON.stringify(audit.payload)}`).sort()).toEqual([
+        'calendar_connection.disconnected {"reason":"handover","provider":"google"}',
+        'calendar_connection.disconnected {"reason":"handover","provider":"microsoft"}',
+        'scheduler_connection.disconnected {"reason":"handover","provider":"calcom"}',
+        'scheduler_connection.disconnected {"reason":"handover","provider":"calendly"}',
+      ]);
+      // The service books here again, and the caller's details go nowhere else.
+      expect(await book(at(2, 10))).not.toHaveProperty("bookedIn");
+      expect(fake.calls("book")).toEqual([]);
     });
   });
 

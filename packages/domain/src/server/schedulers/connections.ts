@@ -74,13 +74,13 @@ export async function listSchedulerConnections(context: DomainContext, input: { 
  * its bookings stay, as LobbyStack's history. Returns the connection it
  * ended, or undefined when it was already gone.
  */
-async function disconnectSchedulerInTransaction(tx: DatabaseTransaction, input: { businessId: string; connectionId: string; userId: string }) {
+export async function disconnectSchedulerInTransaction(tx: DatabaseTransaction, input: { businessId: string; connectionId: string; userId: string; reason?: "handover" }) {
   const connection = await liveConnectionInTransaction(tx, input, true);
   if (!connection) return undefined;
   await tx.update(schedulerConnections).set({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, tokenExpiresAt: null, encryptedWebhookSecret: null, webhookId: null, updatedAt: new Date() })
     .where(and(eq(schedulerConnections.id, connection.id), eq(schedulerConnections.businessId, input.businessId)));
   await tx.delete(schedulerServiceLinks).where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, connection.id)));
-  await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.disconnected", entityType: "scheduler_connection", entityId: connection.id, payload: { provider: connection.provider } });
+  await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.disconnected", entityType: "scheduler_connection", entityId: connection.id, payload: { provider: connection.provider, ...(input.reason ? { reason: input.reason } : {}) } });
   await refreshSnapshotInTransaction(tx, input.businessId, connection.id, "scheduler_disconnected");
   return connection;
 }

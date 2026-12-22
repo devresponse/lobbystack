@@ -8357,7 +8357,7 @@
       "delete": {
         "operationId": "releasePhoneNumber",
         "summary": "Release a number",
-        "description": "Gives the number back to the carrier, which can't be undone: calls and texts to it stop reaching the receptionist. Returns the number at once with release_scheduled_at set; its status then moves to releasing and released, after which the business can claim a new number. A replaced number still in its 30-day window is released at once. A number already being released is returned as it is, and one whose replacement is still being set up is a 409.",
+        "description": "Gives the number back to the carrier, which can't be undone: calls, texts and WhatsApp messages to it stop reaching the receptionist. Returns the number at once with release_scheduled_at set; its status then moves to releasing and released, after which the business can claim a new number. A replaced number still in its 30-day window is released at once. A number already being released is returned as it is, and one whose replacement is still being set up is a 409.",
         "tags": [
           "Phone numbers"
         ],
@@ -8482,7 +8482,7 @@
       "post": {
         "operationId": "replacePhoneNumber",
         "summary": "Replace a number",
-        "description": "Claims a replacement offer, from POST /phone-numbers/search with replaces, for this number. The old number keeps working until 30 days after the new one goes live, then is released. A business can replace its number once, so a second replacement is a 409. Idempotency-Key is required, and the limits of POST /phone-numbers/claims apply.",
+        "description": "Claims a replacement offer, from POST /phone-numbers/search with replaces, for this number. The old number keeps working until 30 days after the new one goes live, then is released, and is no longer the business's WhatsApp number if it was. A business can replace its number once, so a second replacement is a 409. Idempotency-Key is required, and the limits of POST /phone-numbers/claims apply.",
         "tags": [
           "Phone numbers"
         ],
@@ -39432,7 +39432,7 @@
               "text",
               "dashboard"
             ],
-            "description": "Where it was asked for: call, chat, text for a text conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
+            "description": "Where it was asked for: call, chat, text for a text or WhatsApp conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
           },
           "request": {
             "type": "string",
@@ -41840,7 +41840,7 @@
                   "text",
                   "dashboard"
                 ],
-                "description": "Where it was asked for: call, chat, text for a text conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
+                "description": "Where it was asked for: call, chat, text for a text or WhatsApp conversation the receptionist answers, or dashboard for the team's own sends, the API's included."
               },
               "request": {
                 "type": "string",

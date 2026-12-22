@@ -112,9 +112,9 @@ export type MonthActivity = {
 
 /**
  * What happened each month, oldest first, for the last `months` months up to
- * this one: across the deployment, or for one business. Texts are SMS messages
- * either way; chats are website chat conversations started; bookings are
- * appointments made.
+ * this one: across the deployment, or for one business. Texts are SMS and
+ * WhatsApp messages either way; chats are website chat conversations started;
+ * bookings are appointments made.
  */
 export async function monthlyActivity(db: Queryable, { months = 12, businessId = null }: { months?: number; businessId?: string | null } = {}): Promise<MonthActivity[]> {
   const rows = await all<{ month: string; new_businesses: number; new_accounts: number; calls: number; minutes: number; texts: number; chats: number; bookings: number }>(db, `

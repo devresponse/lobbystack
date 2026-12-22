@@ -25,5 +25,6 @@ Stage 1 of [WhatsApp](../features/whatsapp.md), built on `develop/WhatsApp` on 2
 - **RealInfoBot's listings on WhatsApp,** which the maintainer put off on 2026-12-22. The code already sends a chat with a listing's code to that listing.
 - **Customers outside Canada and the US,** whom the team answers today. Meta's fee for a reply depends on the customer's country.
 - **Customers who hide their number,** also the team's today, since nothing says which country they write from.
+- **The message a customer replies to.** Twilio names it (`OriginalRepliedMessageSid`), and nothing keeps it today, so a reply such as "this one, please" reaches the receptionist and the team without its quote. Putting the quoted words before the message would fix both.
 - **Business verification for a number of stage 1:** without it a WhatsApp Business account holds two senders at most.
 - **Calls over WhatsApp:** Twilio can take them, but can't pass one on to a phone number, so the receptionist couldn't transfer it.

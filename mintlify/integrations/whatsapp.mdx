@@ -69,12 +69,16 @@ This part is for whoever runs your deployment. To try WhatsApp before you regist
     The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <business_id>` says which number a business has, and `pnpm whatsapp-sender unlink --business <business_id>` takes it away.
   </Step>
   <Step title="Send its messages to LobbyStack">
-    Set the sender's webhook for incoming messages to `https://your-address/api/webhooks/twilio/whatsapp`, with `POST`. Use the same domain as in `TWILIO_SMS_WEBHOOK_URL`.
+    Set the sender's webhook for incoming messages to `https://your-address/api/webhooks/twilio/whatsapp`, with `POST`, and its fallback to the same address, so a message whose first request fails gets a second try. Use the same domain as in `TWILIO_SMS_WEBHOOK_URL`.
   </Step>
   <Step title="Turn it on">
     Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin of the business turns on **Answer WhatsApp**.
   </Step>
 </Steps>
+
+<Note>
+  Meta locks a WhatsApp number that gets no messages for about 30 days, and it then has to be registered again. Write to yours from your own phone at least once a month.
+</Note>
 
 <Warning>
   Before you turn replies on, add a line to your privacy policy saying that an AI provider answers WhatsApp messages. Twilio charges for each message in both directions, and Meta charges for replies past its free monthly ones.

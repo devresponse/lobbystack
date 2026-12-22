@@ -69,12 +69,16 @@ Esta parte es para quien administra su implementación. Para probar WhatsApp ant
     El ID del negocio está en **Configuración** > **Claves de API**. `pnpm whatsapp-sender show --business <business_id>` indica qué número tiene un negocio, y `pnpm whatsapp-sender unlink --business <business_id>` se lo quita.
   </Step>
   <Step title="Envíe sus mensajes a LobbyStack">
-    Configure el webhook de mensajes entrantes del remitente como `https://su-direccion/api/webhooks/twilio/whatsapp`, con `POST`. Use el mismo dominio que en `TWILIO_SMS_WEBHOOK_URL`.
+    Configure el webhook de mensajes entrantes del remitente como `https://su-direccion/api/webhooks/twilio/whatsapp`, con `POST`, y ponga la misma dirección como URL de respaldo: así, un mensaje cuya primera solicitud falla tiene una segunda oportunidad. Use el mismo dominio que en `TWILIO_SMS_WEBHOOK_URL`.
   </Step>
   <Step title="Active las respuestas">
     Defina `AI_WHATSAPP_REPLIES_ENABLED=true` en el servicio de administración y en el worker. Después, un propietario o administrador del negocio activa **Responder en WhatsApp**.
   </Step>
 </Steps>
+
+<Note>
+  Meta bloquea un número de WhatsApp que no recibe mensajes durante unos 30 días, y entonces hay que registrarlo de nuevo. Escriba al suyo desde su propio teléfono al menos una vez al mes.
+</Note>
 
 <Warning>
   Antes de activar las respuestas, añada a su política de privacidad una línea que diga que un proveedor de IA responde a los mensajes de WhatsApp. Twilio cobra cada mensaje, en ambos sentidos, y Meta cobra las respuestas que superan las gratuitas de cada mes.

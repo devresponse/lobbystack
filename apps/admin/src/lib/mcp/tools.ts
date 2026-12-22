@@ -329,7 +329,7 @@ export const mcpTools: McpTool[] = [
       whatsapp_mode: z.enum(textReplyModes).optional().describe("always to have the receptionists answer WhatsApp messages, off to leave every one to the team."),
       receptionists: z.array(z.object({
         receptionist_id: uuid("receptionist").describe("The receptionist, from get_text_reply_settings or list_receptionists."),
-        answers: z.boolean().describe("true to have it answer its texts while mode is always, false to leave them to the team."),
+        answers: z.boolean().describe("true to have it answer its texts while mode is always, and its WhatsApp messages while whatsapp_mode is, false to leave both to the team."),
       })).min(1).max(MAX_RECEPTIONISTS_PER_REQUEST).optional().describe("Receptionists to switch on or off, each named once; the others stay as they are."),
     }),
     outputSchema: contractSchema(apiTextReplySettingsUpdatedSchema),

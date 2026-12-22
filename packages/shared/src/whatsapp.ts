@@ -8,9 +8,6 @@ const E164 = /^\+[1-9]\d{1,14}$/;
 /** A customer who hides their number: two letters, a dot, and their ID for this business's WhatsApp account. */
 const USER_ID = /^[A-Z]{2}\.[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
 
-/** The longest address Twilio sends, its prefix included. */
-export const WHATSAPP_ADDRESS_MAX_CHARACTERS = 140;
-
 /** The longest message Twilio takes; a longer one is refused with error 21617. */
 export const WHATSAPP_MESSAGE_MAX_CHARACTERS = 1_600;
 

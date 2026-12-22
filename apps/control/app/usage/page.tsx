@@ -101,8 +101,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
         )}
         <p className="note">
           Billed voice minutes, alert texts, transfers and chat units are what billing counted against each plan; a dash means billing kept no count that month. AI replies are the
-          SMS segments of the receptionist&apos;s replies to texts, which stop at the plan&apos;s allowance and are never billed past it. Stopped means a plan&apos;s limit ran out and
-          something was turned away, or the receptionist stopped answering texts.
+          SMS segments of the receptionist&apos;s replies to texts, and one for each on WhatsApp, which stop at the plan&apos;s allowance and are never billed past it. Stopped means a
+          plan&apos;s limit ran out and something was turned away, or the receptionist stopped answering texts and WhatsApp messages.
         </p>
       </Panel>
     </>

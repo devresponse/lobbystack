@@ -13,6 +13,7 @@ import { initializeTelemetry, shutdownTelemetry } from "@lobbystack/telemetry/no
 import { createDatabaseClient, databaseHealthCheck } from "./client";
 import { CONTROL_ROLE, controlRoleFailures } from "./control-role";
 import { switchOn } from "./command-switch";
+import { applyInTransaction, failureReason } from "./migrations/apply";
 import { readMigrationChecksums } from "./migrations/checksums";
 import {
   concurrentIndexName,
@@ -476,18 +477,7 @@ async function applyRawMigration(
     console.log(`Applied migration ${fileName}.`);
     return;
   }
-  // Apply the file and record it in one transaction so a failure never marks a
-  // migration as done. Postgres treats a multi-statement simple query as a
-  // single implicit transaction, so this preserves the previous atomicity while
-  // making it explicit for the journal write.
-  await client.db.transaction(async (tx) => {
-    await tx.execute(sql.raw(contents));
-    await tx.execute(sql`
-      insert into public.__lobbystack_migrations (name, checksum)
-      values (${fileName}, ${checksum})
-      on conflict (name) do update set checksum = excluded.checksum, applied_at = now()
-    `);
-  });
+  await applyInTransaction(client.db, { fileName, contents, checksum });
   applied.set(fileName, checksum);
   console.log(`Applied migration ${fileName}.`);
 }
@@ -770,5 +760,7 @@ async function verifyRlsBehavior(client: ReturnType<typeof createDatabaseClient>
 
 void main().catch((error) => {
   console.error(error instanceof Error ? error.message : String(error));
+  const reason = failureReason(error);
+  if (reason) console.error(`Reason: ${reason}`);
   process.exitCode = 1;
 });

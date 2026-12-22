@@ -686,6 +686,10 @@ async function verifyRlsBehavior(client: ReturnType<typeof createDatabaseClient>
         (${ids.business_a}::uuid, 'RLS Service A', ${`rls-service-a-${ids.business_a}`}, 30),
         (${ids.business_b}::uuid, 'RLS Service B', ${`rls-service-b-${ids.business_b}`}, 30)
     `);
+    await tx.execute(sql`
+      insert into public.contacts (business_id, name)
+      values (${ids.business_b}::uuid, 'RLS Contact B')
+    `);
 
     try {
       await tx.execute(sql.raw("set local role lobbystack_app"));
@@ -702,6 +706,25 @@ async function verifyRlsBehavior(client: ReturnType<typeof createDatabaseClient>
       const unauthorizedBusiness = (await tx.execute<{ count: string }>(sql`select count(*)::text as count from public.businesses`)).rows[0]?.count;
       if (unauthorizedBusiness !== "0") {
         throw new Error(`RLS cross-tenant check failed (unauthorized business count=${unauthorizedBusiness}).`);
+      }
+      // The tenant tables check membership of the business in context once a
+      // statement (migration 0200): a business the person isn't a member of
+      // shows none of its rows and takes no new ones.
+      const nonMemberServices = (await tx.execute<{ count: string }>(sql`select count(*)::text as count from public.services`)).rows[0]?.count;
+      const nonMemberContacts = (await tx.execute<{ count: string }>(sql`select count(*)::text as count from public.contacts`)).rows[0]?.count;
+      if (nonMemberServices !== "0" || nonMemberContacts !== "0") {
+        throw new Error(`RLS non-member check failed (services=${nonMemberServices ?? "missing"}, contacts=${nonMemberContacts ?? "missing"}).`);
+      }
+      await tx.execute(sql`savepoint non_member_write`);
+      let nonMemberWriteError: unknown;
+      try {
+        await tx.execute(sql`insert into public.contacts (business_id, name) values (${ids.business_b}::uuid, 'RLS planted contact')`);
+      } catch (error) {
+        nonMemberWriteError = error;
+      }
+      await tx.execute(sql`rollback to savepoint non_member_write`);
+      if (sqlState(nonMemberWriteError) !== "42501") {
+        throw new Error(`RLS non-member write check failed (${nonMemberWriteError === undefined ? "the insert ran" : `SQLSTATE ${sqlState(nonMemberWriteError) ?? "unknown"}`}).`);
       }
 
       await tx.execute(sql`select set_config('app.actor_type', 'worker', true)`);

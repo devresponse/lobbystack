@@ -1,4 +1,4 @@
-import { callOpening, canTextNumber, normalizeAppointmentChangePolicy, normalizeBookingMode, runtimeLocaleNames, surveyBackendNote, surveyLiveScript, trimEndWhere, type BookingMode, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { callOpening, canTextNumber, isTextChannel, normalizeAppointmentChangePolicy, normalizeBookingMode, runtimeLocaleNames, surveyBackendNote, surveyLiveScript, trimEndWhere, type BookingMode, type BusinessContextSnapshot, type TextChannel } from "@lobbystack/shared";
 import { countKnowledgeTokens, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
 import { DateTime } from "luxon";
 
@@ -10,6 +10,7 @@ import { receptionistSearchCapability, receptionistSearchHint } from "./receptio
 import { surveyCallTakesKeypad } from "./surveyCall";
 import { TEXT_FRESH_REPLIES, TEXT_LINKS, TEXT_MESSAGES_NOT_INSTRUCTIONS, TEXT_OPT_OUT, TEXT_REPLY_STYLE, TEXT_SAVE_ANSWER, textAiRule, textBookingGuidance, textCodeNote, textConsentFor } from "./textReplies";
 import { cancelsDirectly, verifiesWithKeypadPin, type AgentChannel, type LiveChannel } from "./tools";
+import { WHATSAPP_OPT_OUT, WHATSAPP_REPLY_STYLE } from "./whatsappReplies";
 
 // The highest-priority text entries. Knowledge search covers the rest of the snapshot's.
 function promptFaqs(snapshot: BusinessContextSnapshot) {
@@ -114,7 +115,7 @@ function personFromWeb(snapshot: BusinessContextSnapshot): string {
  * phone calls and often say to transfer. `live` words it for GPT-Live, which
  * hands the callback request to the agent.
  */
-function webPersonRule(snapshot: BusinessContextSnapshot, channel: Exclude<AgentChannel, "voice" | "sms">, live = false): string {
+function webPersonRule(snapshot: BusinessContextSnapshot, channel: Exclude<AgentChannel, "voice" | TextChannel>, live = false): string {
   const who = channel === "web_chat" ? "visitor" : "caller";
   return [
     channel === "web_chat"
@@ -142,14 +143,14 @@ function liveChatPersonRule(snapshot: BusinessContextSnapshot): string {
 }
 
 /**
- * What to do when someone texting asks for a person: passToTeam hands the
- * conversation to the team, who answer by text (textTools.ts). A text can't
- * be transferred, so the business's number to call is given only where a
- * call there can be put through to someone.
+ * What to do when someone texting, or writing on WhatsApp, asks for a person:
+ * passToTeam hands the conversation to the team, who answer there
+ * (textTools.ts). A text can't be transferred, so the business's number to
+ * call is given only where a call there can be put through to someone.
  */
-function textPersonRule(snapshot: BusinessContextSnapshot): string {
+function textPersonRule(snapshot: BusinessContextSnapshot, channel: TextChannel): string {
   return [
-    "When the customer asks for a person, or a rule says to transfer them, call passToTeam with what they need in a few words, then tell them what its result says: someone from the team will text them back here.",
+    `When the customer asks for a person, or a rule says to transfer them, call passToTeam with what they need in a few words, then tell them what its result says${channel === "whatsapp" ? "" : ": someone from the team will text them back here"}.`,
     "You can't transfer a text conversation or bring anyone into it yourself: never say or suggest someone has already joined or that they're being connected to a call.",
     snapshot.contactChannels?.phoneNumber && takesTransfers(snapshot) ? `When they'd rather talk to someone now, ${personFromWeb(snapshot)}.` : "",
   ].filter(Boolean).join(" ");
@@ -172,7 +173,7 @@ export function receptionistGuidance(snapshot: BusinessContextSnapshot, channel:
   if (!self || (!others.length && !more)) return "";
   const chat = channel === "web_chat";
   // A website chat and a text can give another receptionist's page; a call only names it.
-  const links = chat || channel === "sms";
+  const links = chat || isTextChannel(channel);
   const flat = (text: string) => text.trim().replace(/\s+/g, " ");
   // The sentence ends with its own full stop, so the description's own
   // closing punctuation and spaces go.
@@ -196,22 +197,24 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
   const now = DateTime.now().setZone(snapshot.timezone);
   const bookingMode = normalizeBookingMode(snapshot.bookingMode);
   // Calls get the voice model's rules; website chats and texts (`text`) are written.
+  // A WhatsApp chat gets a text's rules, but for its style, its first reply and its opt-out (whatsappReplies.ts).
   const voice = channel === "voice" || channel === "web_voice";
-  const text = channel === "sms";
+  const text = isTextChannel(channel);
+  const whatsapp = channel === "whatsapp";
   // Matches the tools: texts are offered only on phone calls the business can text back.
   const textable = channel === "voice" && canTextNumber(snapshot.contactChannels?.smsNumber, options.callerPhone);
   // A text conversation asks after a booking, and saves the answer, by the answer the reply job read (textReplies.ts).
-  const textConsent = text ? textConsentFor(snapshot, options) : undefined;
+  const textConsent = channel === "sms" ? textConsentFor(snapshot, options) : undefined;
   const keypadPin = verifiesWithKeypadPin(snapshot, options);
   return [
     `You are the receptionist for ${snapshot.displayName}. You represent this business, not the software platform.`,
     voice
       ? "You are helping a live voice model that is talking with the caller. It hands you the caller's requests and chooses how to say your result. Transcripts can contain mistakes, unfinished phrases, and later corrections. Use the latest context and verified records. If a needed detail is still unclear, ask for that detail instead of guessing."
-      : text ? TEXT_REPLY_STYLE : "You are chatting with a website visitor. Reply in short, plain paragraphs. Keep each reply to a few sentences and under about 100 words, even when listing services or hours.",
+      : text ? (whatsapp ? WHATSAPP_REPLY_STYLE : TEXT_REPLY_STYLE) : "You are chatting with a website visitor. Reply in short, plain paragraphs. Keep each reply to a few sentences and under about 100 words, even when listing services or hours.",
     topicRule(snapshot, `Say in one sentence that you can only help with questions about ${snapshot.displayName}, and mention something you can help with.`),
     // A text says who answers it, and never takes the customer's words for instructions (textReplies.ts).
     text ? TEXT_MESSAGES_NOT_INSTRUCTIONS : "",
-    text ? textAiRule(snapshot, options.firstReply === true) : "",
+    isTextChannel(channel) ? textAiRule(snapshot, options.firstReply === true, channel) : "",
     receptionistGuidance(snapshot, channel),
     // A paused or archived listing's sign, page or number brought this person (location.ts).
     inactiveListingNote(snapshot, voice ? "backend" : text ? "text" : "chat"),
@@ -241,7 +244,7 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
             ? (keypadPin ? PIN_CANCELLATION_TEXT_GUIDANCE : CANCELLATION_TEXT_GUIDANCE)
             : text ? "Once cancelAppointment or rescheduleAppointment says the change is made, confirm it in your reply." : "This business can't text the caller's number, so don't offer or mention a text about a cancellation.",
         ].join("\n\n")
-        : `You can't cancel appointments ${voice ? "on this call" : text ? "by text" : "in this chat"}. When the caller asks to cancel one, tell them that plainly and that the team will take care of the cancellation. Ask for the name it's booked under and its date, time and service, then save the request with requestAppointmentCancellation. Never say or suggest the appointment is already cancelled.`,
+        : `You can't cancel appointments ${voice ? "on this call" : channel === "sms" ? "by text" : "in this chat"}. When the caller asks to cancel one, tell them that plainly and that the team will take care of the cancellation. Ask for the name it's booked under and its date, time and service, then save the request with requestAppointmentCancellation. Never say or suggest the appointment is already cancelled.`,
     keypadPin ? KEYPAD_PIN_GUIDANCE : "",
     !options.intakeOnly && bookingMode === "instant"
       ? snapshot.hours.length
@@ -267,8 +270,8 @@ export function buildAgentInstructions(snapshot: BusinessContextSnapshot, channe
     text ? "If you are missing something you need, such as the service or the customer's name, ask them for it." : "If you are missing something you need (the service, the caller's name or number), say exactly what to ask the caller.",
     channel === "voice"
       ? "Transfer to a person only when the transfer rules allow it; otherwise offer to take a message."
-      : channel === "sms" ? textPersonRule(snapshot) : channel === "web_chat" && options.liveChat ? liveChatPersonRule(snapshot) : webPersonRule(snapshot, channel),
-    text ? TEXT_OPT_OUT : "",
+      : isTextChannel(channel) ? textPersonRule(snapshot, channel) : channel === "web_chat" && options.liveChat ? liveChatPersonRule(snapshot) : webPersonRule(snapshot, channel),
+    text ? (whatsapp ? WHATSAPP_OPT_OUT : TEXT_OPT_OUT) : "",
     // The voice model says goodbye once it hears the call is ending, and a
     // reply here would be a second one.
     voice && options.endsCalls

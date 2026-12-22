@@ -36,7 +36,7 @@ The dialog that opens from **Get number** or **Request change**. It starts with 
 
 Shown under each number when the business has several AI agents.
 
-- **Answered by**: The receptionist that answers calls to this number. New text conversations on it are listed under that receptionist on the **Messages** screen, and where your receptionist answers texts, that receptionist answers them. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. The choice saves as soon as you make it, and a message confirms who answers the number now.
+- **Answered by**: The receptionist that answers calls to this number. New text conversations on it, and WhatsApp chats when the number is on WhatsApp too, are listed under that receptionist on the **Messages** screen, and where your receptionist answers them, that receptionist does. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. The choice saves as soon as you make it, and a message confirms who answers the number now.
 
 ## How to get a phone number, on the Phone Number screen
 
@@ -69,6 +69,7 @@ Shown under each number when the business has several AI agents.
 
 - A business can change its number once. After that, **Request change** is greyed out.
 - After a change, the previous number keeps taking calls and texts for 30 days. Then it's released and stops working for your business.
+- A number your business has on WhatsApp stays there after a change, until it's released. The new number isn't on WhatsApp, so ask the people who run the app to connect it before then.
 - A list of numbers is good for 5 minutes. The numbers aren't held for you, so someone else can take one in the meantime. If you wait longer before you pick one, select **Search** first.
 - Setting up a number usually takes a moment. While a number you picked is being set up, **Get number** or **Request change** is greyed out for you, and the screen shows the number as soon as it's ready.
 - To stop numbers from being used up, each person can try 3 numbers an hour, failed tries included, and get 2 numbers in 24 hours and 5 in 30 days, across all of their businesses. Searching many times in a few minutes asks you to wait a few minutes.

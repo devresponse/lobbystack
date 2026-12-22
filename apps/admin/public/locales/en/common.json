@@ -27,6 +27,7 @@
     "phoneCall": "Phone call",
     "webCall": "Web call",
     "sms": "SMS",
+    "whatsapp": "WhatsApp",
     "webChat": "Website chat",
     "dashboard": "Dashboard",
     "api": "API"
@@ -35,6 +36,7 @@
     "phoneCaller": "Phone caller",
     "webCaller": "Web caller",
     "websiteVisitor": "Website visitor",
+    "whatsappCustomer": "WhatsApp customer",
     "unknown": "Unknown contact"
   },
   "labels": {

@@ -29,7 +29,7 @@ import { ReceptionistSelect } from "@/components/receptionists/receptionist-sele
 // the time zone, and under them opening hours and appointment changes. The
 // dropdown keeps its choice in the address (?receptionist=<id>), so the AI
 // agents page links to one, and the default receptionist has no id there.
-// Where the deployment answers texts, Answer texts joins the shared settings
+// Where the deployment answers texts, or WhatsApp, Answer texts joins the shared settings
 // and the SMS instructions each receptionist's own; with one receptionist
 // both make a Texts section under the defaults.
 //
@@ -43,6 +43,8 @@ type AgentBasicSettingsPageProps = {
   canManageTenant: boolean;
   /** Whether the deployment answers texts (AI_TEXT_REPLIES_ENABLED), which the server reads. */
   textReplies?: boolean;
+  /** Whether it answers WhatsApp messages (AI_WHATSAPP_REPLIES_ENABLED). */
+  whatsappReplies?: boolean;
 };
 
 /**
@@ -94,7 +96,7 @@ function useTranslationSetting(businessId: string) {
   return { loading: !businessId || query.isLoading, saved: query.data && isTranslationLocale(query.data.locale) ? query.data.locale : undefined, save };
 }
 
-export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplies = false }: AgentBasicSettingsPageProps) {
+export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplies = false, whatsappReplies = false }: AgentBasicSettingsPageProps) {
   const { t } = useTranslation(["agent", "common", "settings"]);
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
@@ -177,7 +179,7 @@ export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplie
   const saveOwn: SaveSetting = (change, setting, options) => saveProfile("own", change, setting, options);
   const shared = { profile, canManage: canManageTenant, loading, save: saveShared };
   const own = { profile, canManage: canManageTenant, loading, save: saveOwn };
-  const texts = useTextSettings({ enabled: textReplies, businessId, settingsOf, receptionistId, canManage: canManageTenant, own });
+  const texts = useTextSettings({ enabled: textReplies, whatsapp: whatsappReplies, businessId, settingsOf, receptionistId, canManage: canManageTenant, own });
 
   // Switching business or receptionist keeps the page mounted. The keys
   // start each shared setting afresh for another business, and each
@@ -292,7 +294,7 @@ export function AgentBasicSettingsPage({ businessId, canManageTenant, textReplie
   );
 }
 
-export function LiveAgentBasicSettingsSurface({ textReplies = false }: { textReplies?: boolean }) {
+export function LiveAgentBasicSettingsSurface(replies: Pick<AgentBasicSettingsPageProps, "textReplies" | "whatsappReplies">) {
   const { business } = useActiveBusiness();
-  return <AgentBasicSettingsPage businessId={business?.businessId ?? ""} canManageTenant={Boolean(business && ["business_owner", "business_admin"].includes(business.role))} textReplies={textReplies} />;
+  return <AgentBasicSettingsPage businessId={business?.businessId ?? ""} canManageTenant={Boolean(business && ["business_owner", "business_admin"].includes(business.role))} {...replies} />;
 }

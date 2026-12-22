@@ -44,6 +44,19 @@ describe("twilio message status helpers", () => {
     expect(shouldApplyMessageStatusTransition("sending", "queued")).toBe(false);
   });
 
+  it("marks a WhatsApp message read, whichever of Twilio's callbacks comes first", () => {
+    expect(mapTwilioStatusToMessageStatus("read")).toBe("read");
+    expect(shouldApplyMessageStatusTransition("sending", "read")).toBe(true);
+    expect(shouldApplyMessageStatusTransition("sent", "read")).toBe(true);
+    expect(shouldApplyMessageStatusTransition("delivered", "read")).toBe(true);
+    expect(shouldApplyMessageStatusTransition("read", "delivered")).toBe(false);
+    expect(shouldApplyMessageStatusTransition("read", "read")).toBe(false);
+    expect(shouldApplyMessageStatusTransition("failed", "read")).toBe(false);
+    expect(shouldApplyMessageStatusTransition("undelivered", "read")).toBe(false);
+    // It was priced once it was delivered.
+    expect(isTerminalTwilioMessageStatus("read")).toBe(false);
+  });
+
   it("keeps notification terminal states from regressing", () => {
     expect(shouldApplyNotificationStatusTransition("pending", "sent")).toBe(true);
     expect(shouldApplyNotificationStatusTransition("sent", "delivered")).toBe(true);

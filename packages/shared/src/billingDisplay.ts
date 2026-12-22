@@ -18,7 +18,7 @@ import { normalizeInterfaceLocale, type InterfaceLocale } from "./locales";
 /**
  * The allowances a card bullet or a comparison row can name, as billing.json
  * names them. aiSmsSegments, the segments of the receptionist's replies to
- * texts, shows only where the deployment answers texts (AI_TEXT_REPLIES_ENABLED).
+ * texts and on WhatsApp, shows only where the deployment answers either.
  */
 export const planDisplayAllowances = ["voiceMinutes", "receptionists", "businessNumbers", "alertSmsSegments", "outboundCallAttempts", "chatAiUnits", "knowledgeStorage", "aiSmsSegments"] as const;
 export type PlanDisplayAllowance = (typeof planDisplayAllowances)[number];

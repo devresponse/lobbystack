@@ -49,6 +49,31 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
 }
 
 describe.skipIf(!testUrl)("reliability against dedicated PostgreSQL roles", () => {
+  // AUDIT-016's retry, with the error as it really arrives: raised by PostgreSQL, wrapped by Drizzle.
+  it("runs a transaction again when PostgreSQL ends it in a deadlock", async () => {
+    const [one, two] = [randomUUID(), randomUUID()];
+    await client!.db.insert(businesses).values([one, two].map((id) => ({ id, slug: id, name: "Deadlock", timezone: "UTC", businessType: "test", telemetryEnabled: false })));
+    try {
+      const attempts = { first: 0, second: 0 };
+      let bothHoldOne = () => {};
+      const met = new Promise<void>((resolve) => { bothHoldOne = resolve; });
+      const lock = async (tx: DatabaseTransaction, id: string) => await tx.select({ id: businesses.id }).from(businesses).where(eq(businesses.id, id)).for("update");
+      const run = async (name: "first" | "second", ids: [string, string]) => await withBusinessTransaction(client!.db, { actorType: "worker" }, async (tx) => {
+        attempts[name] += 1;
+        await lock(tx, ids[0]);
+        // Each waits for the other to hold its first row, so the second lock closes the circle.
+        if (attempts.first === 1 && attempts.second === 1) bothHoldOne();
+        await met;
+        await lock(tx, ids[1]);
+        return name;
+      });
+      expect(await Promise.all([run("first", [one, two]), run("second", [two, one])])).toEqual(["first", "second"]);
+      expect(attempts.first + attempts.second).toBe(3);
+    } finally {
+      await client!.db.delete(businesses).where(inArray(businesses.id, [one, two]));
+    }
+  }, 20_000);
+
   it("creates concurrent same-name businesses without partial records", async () => {
     const ids = [randomUUID(), randomUUID()];
     const name = `Concurrent ${randomUUID()}`;

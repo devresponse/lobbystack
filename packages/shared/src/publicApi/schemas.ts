@@ -6,12 +6,13 @@ import { callTranscriptContentChoices, callTranscriptRecipientChoices } from "..
 import { interfaceLocales, runtimeLocales } from "../locales";
 import { PUBLIC_PROFILE_LIMITS, PUBLIC_PROFILE_WIDGET_MODES, publicProfileTextFields } from "../publicProfile";
 import { knowledgeAudiences, MAX_ARTICLES_PER_AUDIENCE_CHANGE, MAX_RECEPTIONISTS_PER_REQUEST, WEBSITE_RULE_PATH_MAX_LENGTH } from "../receptionists";
-import { appointmentChangeVerificationModes, bookingModes, CONTACT_PASSCODE_DEFAULT_LENGTH, CONTACT_PASSCODE_LOCK_ATTEMPTS, CONTACT_PASSCODE_MAX_LENGTH, CONTACT_PASSCODE_MIN_LENGTH, isContactPasscode, isGuessableContactPasscode, RECEPTIONIST_INSTRUCTIONS_MAX_LENGTH, RECEPTIONIST_TEXT_MAX_LENGTH, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_MAX, transferModes } from "../receptionist";
+import { appointmentChangeVerificationModes, bookingModes, RECEPTIONIST_INSTRUCTIONS_MAX_LENGTH, RECEPTIONIST_TEXT_MAX_LENGTH, RULE_CONTENT_CALL_MAX_LENGTH, RULE_TITLE_MAX_LENGTH, RULES_MAX, transferModes } from "../receptionist";
 import { widgetPositions } from "../widget";
-import { CONTACT_PASSCODES_MAX_PER_REQUEST, KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
+import { KNOWLEDGE_UPLOAD_MAX_BYTES, PUBLIC_API_VERSION, WEBHOOK_TEST_EVENT_TYPE, apiKeyScopes, webhookEventTypes, weekdays } from "./constants";
+import { apiContactSchema } from "./contactSchemas";
 import { apiInfoPackageEmailSchema } from "./packageSchemas";
 import { apiTextSchema } from "./textSchemas";
-import { id, nullableTimestamp, timestamp } from "./primitives";
+import { e164, id, nullableTimestamp, timestamp } from "./primitives";
 import { apiSurveyResponseCohortAssignedSchema, apiSurveyResponseSchema } from "./surveySchemas";
 import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingTopUpSchema, requireTopUpGives } from "./topUpSchemas";
 
@@ -24,13 +25,10 @@ import { apiBillingCodeTopUpCreateSchema, apiBillingCodeTopUpSchema, apiBillingT
 const withSeconds = z.iso.datetime({ offset: true });
 const withoutSeconds = z.iso.datetime({ offset: true, precision: -1 });
 const inputTimestamp = z.stringFormat("datetime", (value) => withSeconds.safeParse(value).success || withoutSeconds.safeParse(value).success).describe("ISO 8601 timestamp with a Z or numeric offset.");
-const e164 = z.string().regex(/^\+[1-9]\d{6,14}$/, "Use E.164 format, for example +14165550134.").describe("Phone number in E.164 format.");
 const clock = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$|^24:00$/, "Use 24-hour HH:MM.").describe("Local time as 24-hour HH:MM.");
 // A business's caller language is the language calls open in.
 const locale = z.enum(runtimeLocales);
 const localeChoices = `${runtimeLocales.slice(0, -1).join(", ")} or ${runtimeLocales.at(-1)}`;
-// A contact's language picks the copy of the reminders and confirmations they receive.
-const contactLocale = z.enum(interfaceLocales).describe("Language for the contact's reminders and confirmations: en, fr, es or sr.");
 
 export const apiErrorCodes = [
   "invalid_request",
@@ -645,7 +643,7 @@ export const apiBillingPlanSchema = z.object({
     knowledge_storage_bytes: nullableCount.describe("Knowledge storage limit in bytes."),
     business_numbers: nullableCount.describe("Business phone numbers included."),
     receptionists: nullableCount.describe("Receptionists active at once, the default included. Null means custom: the deployment's cap, MAX_RECEPTIONISTS_PER_BUSINESS."),
-    ai_sms_segments: nullableCount.describe("SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. Past them the receptionist stops answering texts and the team answers until the allowance resets; nothing is billed past them."),
+    ai_sms_segments: nullableCount.describe("SMS segments of the receptionist's replies to texts included a month, where text_replies_enabled is true. A reply on WhatsApp takes one. Past them the receptionist stops answering texts and WhatsApp messages and the team answers until the allowance resets; nothing is billed past them."),
   }).describe("What the plan includes. Null means custom."),
   overage_rates: z.object({
     voice_minute_cents: nullableCount,
@@ -660,7 +658,7 @@ export const apiBillingPlansSchema = z.object({
   currency: z.string().describe("The prices' currency, three lowercase letters."),
   source: z.enum(["catalog", "built_in"]).describe("catalog once the deployment applied a billing.json; built_in before that: the plans the running code carries, its brand's billing.json, or for a brand without one the code's own plans in US dollars."),
   plans: z.array(apiBillingPlanSchema).describe("Free, Starter, Pro and Enterprise, by sort."),
-  text_replies_enabled: z.boolean().describe("true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED), so included.ai_sms_segments applies."),
+  text_replies_enabled: z.boolean().describe("true where this deployment lets receptionists answer texts (AI_TEXT_REPLIES_ENABLED) or WhatsApp messages (AI_WHATSAPP_REPLIES_ENABLED), so included.ai_sms_segments applies."),
 }).describe("The standard plans this deployment offers, with their allowances and prices.");
 
 const phoneNumberCountries = ["US", "CA", "GB", "AU"] as const;
@@ -857,11 +855,11 @@ export const apiCalendarConnectLinkSchema = z.object({
 // The alerts the dashboard's notification settings show, by their API names.
 const notificationEventDescriptions = {
   voice_message: "A caller left a message during a call.",
-  text_message: "A customer texted the business number.",
+  text_message: "A customer texted the business number, or wrote to it on WhatsApp.",
   customer_sms_failed: "A confirmation or reminder text to a customer failed or wasn't delivered.",
   calendar_sync: "An appointment couldn't sync to the connected calendar.",
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
-  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings).",
+  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text or WhatsApp message, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts or WhatsApp messages (GET /text-reply-settings).",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
   survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
@@ -1087,8 +1085,8 @@ export const apiCallDetailSchema = apiCallSchema.extend({
 // AI debug traces (ADR 0009): what the receptionist's models were given and did.
 export const apiAiTraceSchema = z.object({
   id,
-  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
-  channel: z.string().describe("web_chat, web_voice, voice or sms."),
+  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms or whatsapp, to a text or a WhatsApp message. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
+  channel: z.string().describe("web_chat, web_voice, voice, sms or whatsapp."),
   call_id: id.nullable(),
   conversation_id: id.nullable(),
   message_id: id.nullable().describe("The reply message, for a website chat's or a text's reply."),
@@ -1119,67 +1117,6 @@ export const apiAiTraceDetailSchema = apiAiTraceSchema.extend({
   snapshot: z.string().nullable().describe("The business snapshot the turn used, as JSON."),
 });
 
-const smsConsentStatuses = ["subscribed", "declined", "opted_out"] as const;
-
-export const apiContactSchema = z.object({
-  id,
-  name: z.string().nullable(),
-  phone: z.string().nullable(),
-  email: z.string().nullable(),
-  locale: z.string().nullable().describe("Language for the contact's reminders and confirmations: en, fr, es or sr. null: the business's default language when it's one of these, else en."),
-  timezone: z.string().nullable(),
-  passcode: z.object({
-    set_at: timestamp,
-    locked: z.boolean().describe(`true after ${CONTACT_PASSCODE_LOCK_ATTEMPTS} wrong PINs in a row, even across calls. A locked PIN works again only once a new one is set.`),
-  }).nullable().describe("The contact's keypad PIN, which callers type to change appointments when verification_mode is passcode_required: whether there is one, never the PIN itself. null: the contact has no PIN."),
-  sms_consent: z.object({
-    status: z.enum(smsConsentStatuses).describe("subscribed: agreed to appointment texts, or texted START after opting out. declined: was asked and said no. opted_out: texted STOP or another opt-out word, such as UNSUBSCRIBE or ARRÊT, or asked the receptionist by text to stop the texts."),
-    updated_at: nullableTimestamp.describe("When the answer was last recorded."),
-  }).nullable().describe("The contact's answer about appointment texts. Only a subscribed contact gets the texts the business starts, such as reminders. null: never asked."),
-  blocked_at: nullableTimestamp.describe("When the contact was blocked, from the dashboard or by the receptionist after an abusive call. Calls from a blocked contact are hung up at once, and it gets no texts, whatever sms_consent says. null: not blocked."),
-  created_at: timestamp,
-  updated_at: timestamp,
-});
-
-export const apiContactCreateSchema = z.strictObject({
-  name: z.string().trim().min(1).max(200).optional(),
-  phone: e164.optional(),
-  email: z.email().max(320).optional(),
-  locale: contactLocale.optional(),
-  timezone: z.string().trim().min(1).max(80).optional(),
-}).refine((value) => Boolean(value.phone || value.email), { error: "Provide a phone or an email.", path: ["phone"] });
-
-export const apiContactUpdateSchema = z.strictObject({
-  name: z.string().trim().min(1).max(200).nullable().optional(),
-  phone: e164.optional(),
-  email: z.email().max(320).nullable().optional(),
-  locale: contactLocale.nullable().optional(),
-  timezone: z.string().trim().min(1).max(80).nullable().optional(),
-});
-
-const contactPasscode = z.string()
-  .regex(new RegExp(`^\\d{${CONTACT_PASSCODE_MIN_LENGTH},${CONTACT_PASSCODE_MAX_LENGTH}}$`), `Use ${CONTACT_PASSCODE_MIN_LENGTH} to ${CONTACT_PASSCODE_MAX_LENGTH} digits.`)
-  .refine((value) => !isContactPasscode(value) || !isGuessableContactPasscode(value), "Too easy to guess: avoid one digit repeated or digits in a row, such as 1111 or 1234.");
-
-export const apiContactPasscodesUpdateSchema = z.strictObject({
-  passcodes: z.array(z.strictObject({
-    contact_id: id,
-    passcode: contactPasscode.nullable().describe(`The new PIN: ${CONTACT_PASSCODE_MIN_LENGTH} to ${CONTACT_PASSCODE_MAX_LENGTH} digits, not one digit repeated or digits in a row such as 1111 or 1234. null removes the contact's PIN.`),
-  })).min(1).max(CONTACT_PASSCODES_MAX_PER_REQUEST).describe(`Each item has a contact_id and its passcode: the new PIN, or null to remove the PIN. 1 to ${CONTACT_PASSCODES_MAX_PER_REQUEST} contacts, each once.`),
-});
-
-export const apiContactPasscodesGenerateSchema = z.strictObject({
-  contact_ids: z.array(id).min(1).max(CONTACT_PASSCODES_MAX_PER_REQUEST).optional().describe(`1 to ${CONTACT_PASSCODES_MAX_PER_REQUEST} contacts to give a new PIN, each once, replacing any PIN they have. Leave it out to give one to contacts that have a phone number and no PIN.`),
-  length: z.number().int().min(CONTACT_PASSCODE_MIN_LENGTH).max(CONTACT_PASSCODE_MAX_LENGTH).optional().describe(`Digits in each PIN, ${CONTACT_PASSCODE_MIN_LENGTH} to ${CONTACT_PASSCODE_MAX_LENGTH}. Defaults to ${CONTACT_PASSCODE_DEFAULT_LENGTH}.`),
-});
-
-export const apiGeneratedContactPasscodesSchema = z.object({
-  contacts: z.array(apiContactSchema.extend({
-    new_passcode: z.string().describe("The PIN just set. Only a hash of it is kept, so this is the only time it's shown: give it to the contact."),
-  })).describe("The contacts that got a new PIN."),
-  remaining: z.number().int().describe("Contacts that have a phone number and still no PIN. Without contact_ids, send the request again until this is 0."),
-});
-
 export const apiAppointmentSchema = z.object({
   id,
   status: z.enum(["confirmed", "cancelled"]),
@@ -1193,7 +1130,7 @@ export const apiAppointmentSchema = z.object({
   contact_id: id,
   contact_name: z.string().nullable(),
   contact_phone: z.string().nullable(),
-  source: z.string().describe("Where the booking came from: voice (a phone call), web_voice (a call from the website), web_chat (the website chat), sms (a text) or api. A booking made before this field existed may show another value."),
+  source: z.string().describe("Where the booking came from: voice (a phone call), web_voice (a call from the website), web_chat (the website chat), sms (a text), whatsapp or api. A booking made before this field existed may show another value."),
   calendar_sync_status: z.enum(["pending", "synced", "failed", "not_required"]),
   created_at: timestamp,
   updated_at: timestamp,
@@ -1232,7 +1169,7 @@ export const apiMessageSchema = z.object({
   callback_phone: z.string().nullable(),
   urgency: z.enum(["low", "normal", "urgent"]).nullable(),
   callback_window: z.string().nullable(),
-  channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).nullable(),
+  channel: z.enum(["voice", "web_voice", "web_chat", "sms", "whatsapp"]).nullable(),
   call_id: id.nullable(),
   request: z.enum(messageRequests).nullable().describe("appointment_cancellation: the caller asked to cancel an appointment. null: an ordinary message."),
   appointment_id: id.nullable().describe("For a cancellation request, the appointment the receptionist matched. The message closes by itself once that appointment is cancelled. null when it couldn't tell which one."),
@@ -1355,7 +1292,7 @@ export const apiUnansweredQuestionSchema = z.object({
   times_asked: z.number().int().describe("How many times it was asked: case, punctuation and spacing don't make it another question."),
   first_asked_at: timestamp,
   last_asked_at: timestamp,
-  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."),
+  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms", "whatsapp"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts. whatsapp: a WhatsApp message to it, once the receptionist answers those."),
   last_call_id: id.nullable().describe("The call it was last asked on, for GET /calls/{call_id}, while the business keeps it."),
   last_conversation_id: id.nullable().describe("The chat or text conversation it was last asked in, while the business keeps it."),
   asked_of: z.array(z.object({
@@ -1639,12 +1576,6 @@ export type ApiCallDetail = z.infer<typeof apiCallDetailSchema>;
 export type ApiAiTrace = z.infer<typeof apiAiTraceSchema>;
 export type ApiAiTraceStep = z.infer<typeof apiAiTraceStepSchema>;
 export type ApiAiTraceDetail = z.infer<typeof apiAiTraceDetailSchema>;
-export type ApiContact = z.infer<typeof apiContactSchema>;
-export type ApiContactCreate = z.infer<typeof apiContactCreateSchema>;
-export type ApiContactUpdate = z.infer<typeof apiContactUpdateSchema>;
-export type ApiContactPasscodesUpdate = z.infer<typeof apiContactPasscodesUpdateSchema>;
-export type ApiContactPasscodesGenerate = z.infer<typeof apiContactPasscodesGenerateSchema>;
-export type ApiGeneratedContactPasscodes = z.infer<typeof apiGeneratedContactPasscodesSchema>;
 export type ApiAppointment = z.infer<typeof apiAppointmentSchema>;
 export type ApiAppointmentCreate = z.infer<typeof apiAppointmentCreateSchema>;
 export type ApiAvailabilitySlot = z.infer<typeof apiAvailabilitySlotSchema>;

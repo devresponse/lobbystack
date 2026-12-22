@@ -9,7 +9,7 @@ import {
   verifyCallerForChange,
   type SmsConsentOnFile,
 } from "@lobbystack/domain";
-import { normalizeAppointmentChangePolicy, type AppointmentChangePolicy, type BookingMode } from "@lobbystack/shared";
+import { isTextChannel, normalizeAppointmentChangePolicy, type AppointmentChangePolicy, type BookingMode } from "@lobbystack/shared";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
@@ -68,7 +68,7 @@ export function createAppointmentChangeTools(context: AgentToolContext, shared: 
   const callerPhone = context.callerPhone;
   const passcodeRequired = changePolicy.verificationMode === "passcode_required";
   const collectPasscode = context.callControl?.collectPasscode?.bind(context.callControl);
-  const verifiesHere = channel !== "sms" || textsVerifyChanges(changePolicy);
+  const verifiesHere = !isTextChannel(channel) || textsVerifyChanges(changePolicy);
   if (callerPhone && changePolicy.enabled && changePolicy.verificationMode !== "operator_only" && (!passcodeRequired || collectPasscode) && verifiesHere && bookingMode !== "off") {
     tools.lookupAppointmentForChange = tool({
       description: "Check whether this caller's number has upcoming appointments before cancelling or rescheduling. It does not reveal appointment details.",
@@ -107,7 +107,7 @@ export function createAppointmentChangeTools(context: AgentToolContext, shared: 
           return started ? { ok: true, waitingForKeypad: true } : { ok: false, reason: "The call can't take a PIN right now, so the change can't be verified." };
         },
       });
-    } else if (channel !== "sms") {
+    } else if (!isTextChannel(channel)) {
       // A text verifies only where no code is asked for (textsVerifyChanges), so it never sends one.
       tools.sendAppointmentChangeOtp = tool({
         description: "Text the caller a one-time code when verifyAppointmentForChange says a code is required.",

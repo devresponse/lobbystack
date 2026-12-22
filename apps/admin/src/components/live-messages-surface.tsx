@@ -5,11 +5,11 @@ import { useActiveBusiness, type Business } from "@/hooks/use-active-business";
 import { subscribeRealtimeQuery } from "@/lib/realtime-query";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { Archive, ArchiveRestore, ArrowLeft, Bot, CircleAlert, Paperclip, SearchIcon, SendHorizontal, User } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Bot, CircleAlert, MessageCircle, Paperclip, SearchIcon, SendHorizontal, User } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from "@tanstack/react-query";
-import { isTextPicture, MESSAGE_TRANSLATION_WAIT_MS, type SmsFailureReason, type SmsHoldReason, type TranslationLocale } from "@lobbystack/shared";
+import { isTextChannel, isTextPicture, MESSAGE_TRANSLATION_WAIT_MS, WHATSAPP_MESSAGE_MAX_CHARACTERS, WHATSAPP_WINDOW_MS, type SmsFailureReason, type SmsHoldReason, type TranslationLocale } from "@lobbystack/shared";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { receptionistQuery, useReceptionistChoices, useReceptionistFilter } from "@/components/receptionists/receptionist-choices";
@@ -35,14 +35,15 @@ const PAGE_SIZE = 50;
 // media, in a thread, is the type of each picture or file a text came with, and mediaType, in the list, the latest
 // message's first one's (docs/features/sms.md#see-the-pictures-people-text).
 type Message = { id: string; conversationId: string; contactName: string | null; contactPhone: string | null; visitorName: string | null; visitorEmail: string | null; channel: string | null; conversationStatus?: string | null; automationState: string | null; teamRequestedAt?: string | null; archivedAt?: string | null; receptionistId?: string | null; receptionistName?: string | null; messageChannel?: string | null; body: string; direction: string; status: string; failureReason?: SmsFailureReason | null; translation?: string | null; translationLocale?: string | null; sourceLocale?: string | null; translationPending?: boolean; aiGenerated?: boolean; media?: Array<{ contentType: string }>; mediaType?: string | null; createdAt: string };
-type MessagesPage = { messages: Message[]; hasNext: boolean };
+// whatsapp: the business has a WhatsApp number, so its chats have a filter.
+type MessagesPage = { messages: Message[]; hasNext: boolean; whatsapp?: boolean };
 // translation is the business's translation language, and whether Translate is worth offering for the conversation.
 // textReplies: a text conversation the receptionist answers now, so the team takes it over and gives it back.
 type Thread = { messages: Message[]; newerConversationId?: string | null; smsReplyHold?: SmsHoldReason | null; translation?: { locale: TranslationLocale; requestable: boolean }; textReplies?: boolean };
 
-/** A website visitor, or someone texting, asked for a person and nobody from the team has joined or texted yet. */
+/** A website visitor, or someone texting or on WhatsApp, asked for a person and nobody from the team has joined or written yet. */
 function waitingForTeam(message: Message): boolean {
-  return (message.channel === "web_chat" || message.channel === "sms") && message.automationState === "human_handoff" && Boolean(message.teamRequestedAt);
+  return (message.channel === "web_chat" || isTextChannel(message.channel)) && message.automationState === "human_handoff" && Boolean(message.teamRequestedAt);
 }
 
 /** A website chat that closed: the visitor's widget no longer shows it, so it takes no replies. */
@@ -54,23 +55,52 @@ function errorCode(error: unknown): string | undefined {
   return typeof error === "object" && error !== null && typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : undefined;
 }
 
-/** How the delivery of a text the team sent went, by its status, as keys in the messages namespace. */
-const textStatusKeys: Record<string, string> = { queued: "page.statusSending", sending: "page.statusSending", sent: "page.statusSent", delivered: "page.statusDelivered", undelivered: "page.statusUndelivered", failed: "page.deliveryFailed" };
+/** How the delivery of a text the team sent went, by its status, as keys in the messages namespace. Only WhatsApp says one was read. */
+const textStatusKeys: Record<string, string> = { queued: "page.statusSending", sending: "page.statusSending", sent: "page.statusSent", delivered: "page.statusDelivered", read: "page.statusRead", undelivered: "page.statusUndelivered", failed: "page.deliveryFailed" };
 
 /** Why a text can't reach a contact, why one failed before it went out, or that a carrier filtered it, as keys in the messages namespace. */
-const smsHoldKeys: Record<SmsFailureReason, string> = { no_phone: "page.smsHold.noPhone", blocked: "page.smsHold.blocked", opted_out: "page.smsHold.optedOut", no_consent: "page.smsHold.noConsent", no_sender: "page.smsHold.noSender", rejected: "page.smsHold.rejected", region_blocked: "page.smsHold.regionBlocked", unsent: "page.smsHold.unsent", filtered: "page.smsHold.filtered" };
+const smsHoldKeys: Record<SmsFailureReason, string> = { no_phone: "page.smsHold.noPhone", blocked: "page.smsHold.blocked", opted_out: "page.smsHold.optedOut", no_consent: "page.smsHold.noConsent", no_sender: "page.smsHold.noSender", rejected: "page.smsHold.rejected", region_blocked: "page.smsHold.regionBlocked", unsent: "page.smsHold.unsent", filtered: "page.smsHold.filtered", window_closed: "page.smsHold.windowClosed" };
 
-/** Why the server refused a reply, as a key: the chat closed, or the text can't reach the contact ("sms_opted_out"). */
-function refusalKey(error: unknown): string | undefined {
+/** The same on WhatsApp, where the words differ. */
+const whatsappHoldKeys: Partial<Record<SmsFailureReason, string>> = { no_phone: "page.whatsappHold.noPhone", blocked: "page.whatsappHold.blocked", opted_out: "page.whatsappHold.optedOut", no_sender: "page.whatsappHold.noSender", rejected: "page.whatsappHold.rejected", unsent: "page.whatsappHold.unsent" };
+
+function holdKey(reason: SmsFailureReason, channel: string | null | undefined): string {
+  return (channel === "whatsapp" ? whatsappHoldKeys[reason] : undefined) ?? smsHoldKeys[reason];
+}
+
+/** Why the server refused a reply, as a key: the chat closed, or the message can't reach the contact ("sms_opted_out"). */
+function refusalKey(error: unknown, channel?: string): string | undefined {
   const code = errorCode(error);
   if (code === "chat_closed") return "page.closedReplyRefused";
   const reason = code?.startsWith("sms_") ? code.slice("sms_".length) : "";
-  return Object.hasOwn(smsHoldKeys, reason) ? smsHoldKeys[reason as SmsFailureReason] : undefined;
+  return Object.hasOwn(smsHoldKeys, reason) ? holdKey(reason as SmsFailureReason, channel) : undefined;
+}
+
+/** What the open conversation says, by how the team answers in it, as keys in the messages namespace. */
+const waitingKeys = { web_chat: "page.waitingDescription", sms: "page.textWaitingDescription", whatsapp: "page.whatsappWaitingDescription" } as const;
+const composerKeys = { web_chat: "page.composerPlaceholderWeb", sms: "page.composerPlaceholderSms", whatsapp: "page.composerPlaceholderWhatsapp" } as const;
+
+/**
+ * Until when the team may write in an open WhatsApp chat: 24 hours after the customer's last message
+ * (docs/features/whatsapp.md#the-24-hour-window). The chat loads again as they end, and then takes no reply. On a clock
+ * that runs ahead the server still has it open then (loadedAt: its last answer), so it loads until the server doesn't.
+ */
+function useWhatsAppWindowEnd(businessId: string | undefined, conversationId: string | null, messages: Message[], loadedAt: number): Date | null {
+  const queryClient = useQueryClient();
+  const last = messages.findLast((message) => message.direction === "inbound" && message.messageChannel === "whatsapp");
+  const endsAt = last ? Date.parse(last.createdAt) + WHATSAPP_WINDOW_MS : null;
+  useEffect(() => {
+    if (!endsAt) return;
+    const left = endsAt - Date.now();
+    const timer = window.setTimeout(() => void queryClient.invalidateQueries({ queryKey: ["messages", businessId, "thread", conversationId] }), left > 0 ? left + 1_000 : 30_000);
+    return () => window.clearTimeout(timer);
+  }, [businessId, conversationId, endsAt, loadedAt, queryClient]);
+  return endsAt ? new Date(endsAt) : null;
 }
 
 function initials(name: string | null, fallback: string): string {
   if (!name) return fallback.slice(0, 2).toUpperCase();
-  return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
+  return name.split(/\s+/).slice(0, 2).map((part) => [...part][0]?.toUpperCase() ?? "").join("");
 }
 
 function conversationName(message: Message, locale: string, t: (key: string) => string): string {
@@ -81,12 +111,15 @@ function conversationSubtitle(message: Message, t: (key: string) => string): str
   if (message.channel === "web_chat") {
     return message.visitorEmail ?? message.contactName ?? message.visitorName ?? t("page.noChannel");
   }
+  // A customer who hides their number has only the channel to show.
+  if (message.channel === "whatsapp") return [t("common:channels.whatsapp"), message.contactPhone].filter(Boolean).join(" · ");
   return message.contactPhone ?? message.contactName ?? t("page.noChannel");
 }
 
-/** A conversation as the list shows it, from its latest message. */
+/** A conversation as the list shows it, from its latest message. Its channel is how the team answers in it: a call's goes by text. */
 function conversationOf(latest: Message, locale: string, t: (key: string) => string) {
-  return { id: latest.conversationId, latest, displayName: conversationName(latest, locale, t), channel: latest.channel === "web_chat" ? "web_chat" : "sms" };
+  const channel: keyof typeof composerKeys = latest.channel === "web_chat" || latest.channel === "whatsapp" ? latest.channel : "sms";
+  return { id: latest.conversationId, latest, displayName: conversationName(latest, locale, t), channel };
 }
 
 const DAY_MS = 86_400_000;
@@ -112,6 +145,14 @@ function messageTime(value: string, locale: string, now = new Date()): string {
   return formatDateTime(date, locale, { ...(date.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }), month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
+/** A file that is sound, which on WhatsApp is a voice note. */
+const isAudio = (contentType: string) => contentType.startsWith("audio/");
+
+/** How the list names a message that came with a file and no words, by the file's type, as a key in the messages namespace. */
+function attachmentKey(contentType: string): string {
+  return isTextPicture(contentType) ? "page.attachmentPreviewPhoto" : isAudio(contentType) ? "page.attachmentPreviewAudio" : "page.attachmentPreviewDocument";
+}
+
 /** A picture a customer texted, which opens full size in a new tab, or a line saying it can't be shown when it doesn't load. */
 function TextPicture({ href, label, t }: { href: string; label: string; t: (key: string) => string }) {
   const [failed, setFailed] = useState(false);
@@ -129,7 +170,7 @@ function TextPicture({ href, label, t }: { href: string; label: string; t: (key:
 function TextFiles({ businessId, message, t }: { businessId: string; message: Message; t: (key: string, options?: Record<string, unknown>) => string }) {
   return <div className="ph-no-capture mb-2 flex flex-wrap gap-2">{(message.media ?? []).map((file, index) => {
     const href = `/api/messages/${encodeURIComponent(message.id)}/media/${index}?businessId=${encodeURIComponent(businessId)}`;
-    return isTextPicture(file.contentType) ? <TextPicture href={href} key={index} label={t("page.media.picture", { number: index + 1 })} t={t} /> : <a className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium underline-offset-4 hover:underline" download href={href} key={index}><Paperclip className="size-4" />{t("page.media.file", { number: index + 1 })}</a>;
+    return isTextPicture(file.contentType) ? <TextPicture href={href} key={index} label={t("page.media.picture", { number: index + 1 })} t={t} /> : <a className="inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium underline-offset-4 hover:underline" download href={href} key={index}><Paperclip className="size-4" />{t(isAudio(file.contentType) ? "page.media.audio" : "page.media.file", { number: index + 1 })}</a>;
   })}</div>;
 }
 
@@ -140,11 +181,13 @@ function TextFiles({ businessId, message, t }: { businessId: string; message: Me
  */
 function MessageBubble({ message, businessId, locale, t, showTranslation, showPending }: { message: Message; businessId: string | undefined; locale: string; t: (key: string, options?: Record<string, unknown>) => string; showTranslation: boolean; showPending: boolean }) {
   const outbound = message.direction === "outbound";
-  const statusKey = outbound && message.messageChannel === "sms" ? textStatusKeys[message.status] : undefined;
+  const statusKey = outbound && isTextChannel(message.messageChannel) ? textStatusKeys[message.status] : undefined;
   const failed = message.status === "failed" || message.status === "undelivered";
   const translation = !showTranslation ? null : message.translation ? <TranslationBubble language={message.translationLocale} text={message.translation} tone={outbound ? "primary" : "muted"} /> : showPending && message.translationPending ? <TranslationPending /> : null;
   const files = businessId && message.media?.length ? <TextFiles businessId={businessId} message={message} t={t} /> : null;
-  return <div className={cn("flex flex-col gap-1", outbound ? "items-end" : "items-start")}><div className={cn("max-w-[80%] rounded-2xl px-4 py-3 text-sm", outbound ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground")}>{files}{message.body || !files ? <p className="ph-mask whitespace-pre-wrap" dir="auto">{message.body}</p> : null}<p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] opacity-70"><span>{messageTime(message.createdAt, locale)}</span>{outbound && message.aiGenerated ? <span className="inline-flex items-center gap-1"><Bot className="size-3" />{t("page.aiWritten")}</span> : null}{statusKey ? <span className="inline-flex items-center gap-1">{failed ? <CircleAlert className="size-3" /> : null}{t(statusKey)}</span> : null}</p>{message.failureReason ? <p className="mt-1 text-[11px]">{t(smsHoldKeys[message.failureReason])}</p> : null}</div>{translation}</div>;
+  // WhatsApp passes some messages on without their words, such as those of someone who has disappearing messages on.
+  const words = message.body || files || message.messageChannel !== "whatsapp" ? message.body : t("page.whatsappBlank");
+  return <div className={cn("flex flex-col gap-1", outbound ? "items-end" : "items-start")}><div className={cn("max-w-[80%] rounded-2xl px-4 py-3 text-sm", outbound ? "rounded-br-sm bg-primary text-primary-foreground" : "rounded-bl-sm bg-muted text-foreground")}>{files}{words || !files ? <p className="ph-mask whitespace-pre-wrap" dir="auto">{words}</p> : null}<p className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] opacity-70"><span>{messageTime(message.createdAt, locale)}</span>{outbound && message.aiGenerated ? <span className="inline-flex items-center gap-1"><Bot className="size-3" />{t("page.aiWritten")}</span> : null}{statusKey ? <span className="inline-flex items-center gap-1">{failed ? <CircleAlert className="size-3" /> : null}{t(statusKey)}</span> : null}</p>{message.failureReason ? <p className="mt-1 text-[11px]">{t(holdKey(message.failureReason, message.messageChannel))}</p> : null}</div>{translation}</div>;
 }
 
 /**
@@ -207,7 +250,7 @@ export function LiveMessagesSurface() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   // A channel, or Archived: the archived conversations of every channel, which the others leave out.
-  const [listFilter, setListFilter] = useState<"all" | "web_chat" | "sms" | "archived">("all");
+  const [listFilter, setListFilter] = useState<"all" | "web_chat" | "sms" | "whatsapp" | "archived">("all");
   const [archiveOpen, setArchiveOpen] = useState(false);
   const { business } = useActiveBusiness();
   // Archiving hides a conversation from the whole team, so the server lets only owners and admins do it.
@@ -249,7 +292,7 @@ export function LiveMessagesSurface() {
       await queryClient.invalidateQueries({ queryKey: ["messages", business?.businessId] });
     },
     onError: (error) => {
-      toast.error(t(refusalKey(error) ?? "page.sendFailed"));
+      toast.error(t(refusalKey(error, selected?.channel) ?? "page.sendFailed"));
       refreshAfterRefusal(error);
     },
   });
@@ -304,6 +347,11 @@ export function LiveMessagesSurface() {
   // Replies outside website chats go by text, voice messages included: why a text can't reach this contact, if it can't.
   const selectedSmsHold = selected && selected.channel !== "web_chat" ? thread.data?.smsReplyHold ?? null : null;
   const replyBlocked = selectedClosed || selectedSmsHold !== null;
+  const windowEnd = useWhatsAppWindowEnd(business?.businessId, selectedId, selected?.channel === "whatsapp" && !selectedSmsHold ? selectedMessages : [], thread.dataUpdatedAt);
+  // Twilio refuses a longer text or WhatsApp message.
+  const tooLong = selected !== null && selected.channel !== "web_chat" && draft.trim().length > WHATSAPP_MESSAGE_MAX_CHARACTERS;
+  // The WhatsApp filter shows once the business has a number there.
+  const hasWhatsApp = latestMessages.data?.pages[0]?.whatsapp === true;
 
   function openConversation(conversationId: string, channel: string) {
     if (business) telemetry.track("web.messages.thread_opened", { businessId: business.businessId, conversationId, channel });
@@ -312,7 +360,7 @@ export function LiveMessagesSurface() {
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (draft.trim() && !replyBlocked) send.mutate();
+    if (draft.trim() && !replyBlocked && !tooLong) send.mutate();
   }
 
   // On phones the page has no top padding (layout/main.tsx); pt-2 keeps the list and the open chat off the sidebar button.
@@ -322,19 +370,19 @@ export function LiveMessagesSurface() {
         <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-3 bg-background px-4 pb-2 sm:static sm:z-auto sm:mx-0 sm:p-0">
           <PageHeader className="py-0" title={t("page.title")} />
           <div className="flex flex-wrap items-center gap-1">
-            {(["all", "web_chat", "sms", "archived"] as const).map((key) => <Button key={key} size="sm" variant={listFilter === key ? "secondary" : "ghost"} className="px-2.5 text-xs" onClick={() => setListFilter(key)}>{key === "all" ? t("page.filterAll") : key === "web_chat" ? t("page.filterWeb") : key === "sms" ? t("page.filterSms") : t("page.filterArchived")}</Button>)}
+            {(["all", "web_chat", "sms", ...(hasWhatsApp ? ["whatsapp"] as const : []), "archived"] as const).map((key) => <Button key={key} size="sm" variant={listFilter === key ? "secondary" : "ghost"} className="px-2.5 text-xs" onClick={() => setListFilter(key)}>{key === "all" ? t("page.filterAll") : key === "web_chat" ? t("page.filterWeb") : key === "sms" ? t("page.filterSms") : key === "whatsapp" ? t("common:channels.whatsapp") : t("page.filterArchived")}</Button>)}
           </div>
           <ReceptionistFilter businessId={business?.businessId} className="w-full" size="sm" />
           <div className="relative"><SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" /><Input aria-label={t("page.searchPlaceholder")} className="pl-10" onChange={(event) => setSearch(event.target.value)} placeholder={t("page.searchPlaceholder")} value={search} /></div>
         </div>
         <div className="-mx-3 no-scrollbar h-full overflow-y-auto p-3">
-          {conversations.map((conversation) => <div key={conversation.id}><button className={cn("group flex w-full rounded-md px-2 py-2 text-start text-sm hover:bg-accent hover:text-accent-foreground", selectedId === conversation.id && "bg-muted")} onClick={() => openConversation(conversation.id, conversation.channel)} type="button"><div className="flex w-full gap-2"><Avatar><AvatarFallback className="ph-mask">{initials(conversation.latest.visitorName ?? conversation.latest.contactName, conversation.displayName)}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2"><span className="ph-mask truncate font-semibold">{conversation.displayName}</span><span className="text-[11px] text-muted-foreground">{listTime(conversation.latest.createdAt, i18n.language, t)}</span></div><span className="ph-mask line-clamp-2 text-muted-foreground">{conversation.latest.body || (conversation.latest.mediaType ? t(isTextPicture(conversation.latest.mediaType) ? "page.attachmentPreviewPhoto" : "page.attachmentPreviewDocument") : t("page.emptyPreview"))}</span>{several && !receptionistId && conversation.latest.receptionistName ? <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{conversation.latest.receptionistName}</span> : null}{closedChat(conversation.latest) ? <span className="mt-1 inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("page.closedBadge")}</span> : waitingForTeam(conversation.latest) ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"><User className="size-3" />{t("page.waitingBadge")}</span> : null}</div>{conversation.channel === "web_chat" ? <span className="mt-0.5 flex size-4 items-center justify-center rounded-full bg-primary/10 text-primary" title="Web chat"><Bot className="size-3" /></span> : null}</div></button><Separator className="my-1" /></div>)}
+          {conversations.map((conversation) => <div key={conversation.id}><button className={cn("group flex w-full rounded-md px-2 py-2 text-start text-sm hover:bg-accent hover:text-accent-foreground", selectedId === conversation.id && "bg-muted")} onClick={() => openConversation(conversation.id, conversation.channel)} type="button"><div className="flex w-full gap-2"><Avatar><AvatarFallback className="ph-mask">{initials(conversation.latest.visitorName ?? conversation.latest.contactName, conversation.displayName)}</AvatarFallback></Avatar><div className="min-w-0 flex-1"><div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2"><span className="ph-mask truncate font-semibold">{conversation.displayName}</span><span className="text-[11px] text-muted-foreground">{listTime(conversation.latest.createdAt, i18n.language, t)}</span></div><span className="ph-mask line-clamp-2 text-muted-foreground">{conversation.latest.body || (conversation.latest.mediaType ? t(attachmentKey(conversation.latest.mediaType)) : t(conversation.channel === "whatsapp" ? "page.whatsappBlank" : "page.emptyPreview"))}</span>{several && !receptionistId && conversation.latest.receptionistName ? <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{conversation.latest.receptionistName}</span> : null}{closedChat(conversation.latest) ? <span className="mt-1 inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("page.closedBadge")}</span> : waitingForTeam(conversation.latest) ? <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"><User className="size-3" />{t("page.waitingBadge")}</span> : null}</div>{conversation.channel === "web_chat" ? <span className="mt-0.5 flex size-4 items-center justify-center rounded-full bg-primary/10 text-primary" title="Web chat"><Bot className="size-3" /></span> : conversation.channel === "whatsapp" ? <span className="mt-0.5 flex size-4 items-center justify-center rounded-full bg-primary/10 text-primary" title={t("common:channels.whatsapp")}><MessageCircle className="size-3" /></span> : null}</div></button><Separator className="my-1" /></div>)}
           {archivedList && latestMessages.isSuccess && !latestMessages.isPlaceholderData && conversations.length === 0 ? <p className="px-2 py-6 text-center text-sm text-muted-foreground">{t("page.archive.empty")}</p> : null}
           {latestMessages.hasNextPage ? <Button className="w-full" loading={latestMessages.isFetchingNextPage} onClick={() => void latestMessages.fetchNextPage()} size="sm" variant="ghost">{t("page.loadMore")}</Button> : null}
         </div>
       </div>
       <div className={cn("hidden min-w-0 w-full flex-1 flex-col border bg-background sm:flex sm:rounded-md", selected && "flex")}>
-        {selected ? <><div className="flex flex-wrap items-center gap-3 border-b p-4"><Button className="sm:hidden" onClick={() => setSelectedId(null)} size="icon-sm" variant="ghost"><ArrowLeft /></Button><Avatar><AvatarFallback className="ph-mask">{initials(selected.latest.visitorName ?? selected.latest.contactName, selected.displayName)}</AvatarFallback></Avatar><div className="min-w-0"><p className="ph-mask truncate font-semibold">{selected.displayName}</p><p className="ph-mask truncate text-sm text-muted-foreground">{conversationSubtitle(selected.latest, t)}</p>{several && selected.latest.receptionistName ? <p className="truncate text-xs text-muted-foreground">{t("receptionists:record.line", { name: selected.latest.receptionistName })}</p> : null}</div><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{selectedClosed ? <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{t("page.closedBadge")}</span> : <AutomationControls latest={selected.latest} onChange={(state) => toggleAutomation.mutate(state)} pending={toggleAutomation.isPending} t={t} textReplies={textReplies} />}{canArchive ? selectedArchivedAt ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate({ conversationId: selected.id, archived: false })} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("page.archive.restore")}</Button> : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("page.archive.action")}</Button> : null}</div></div>{selectedArchivedAt ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.archive.archivedOn", { date: formatDateTime(selectedArchivedAt, i18n.language, { year: "numeric", month: "short", day: "numeric" }) })}</p> : null}<div role="status">{selectedClosed ? <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted px-4 py-2 text-xs text-muted-foreground"><p>{t(newerConversationId ? "page.closedNewerDescription" : "page.closedDescription")}</p>{newerConversationId ? <Button onClick={() => openConversation(newerConversationId, "web_chat")} size="sm" variant="outline">{t("page.openNewerChat")}</Button> : null}</div> : selectedWaiting && !(selected.latest.channel === "sms" && selectedSmsHold) ? <p className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-800">{t(selected.latest.channel === "sms" ? "page.textWaitingDescription" : "page.waitingDescription")}</p> : selectedSmsHold ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t(smsHoldKeys[selectedSmsHold])}</p> : selectedTextTeam ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.textTeamDescription")}</p> : null}</div><TranslationBar className="border-b px-4 py-2" {...translations.bar} /><div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">{selectedMessages.map((message) => <MessageBubble businessId={business?.businessId} key={message.id} locale={i18n.language} message={message} showPending={translations.showPending} showTranslation={translations.shown} t={(key, options) => t(key, options ?? {})} />)}</div><form className="flex gap-2 border-t p-4" onSubmit={submit}><Input className="h-11" disabled={replyBlocked} onChange={(event) => setDraft(event.target.value)} placeholder={selectedClosed ? t("page.closedComposerPlaceholder") : selectedSmsHold ? t("page.smsHoldPlaceholder") : selected.channel === "web_chat" ? t("page.composerPlaceholderWeb") : t("page.composerPlaceholderSms")} value={draft} /><Button aria-label={t("page.send")} disabled={!draft.trim() || replyBlocked} loading={send.isPending} size="icon-lg" type="submit"><SendHorizontal /></Button></form></> : <div className="m-auto p-8 text-center text-sm text-muted-foreground">{t("page.selectConversation")}</div>}
+        {selected ? <><div className="flex flex-wrap items-center gap-3 border-b p-4"><Button className="sm:hidden" onClick={() => setSelectedId(null)} size="icon-sm" variant="ghost"><ArrowLeft /></Button><Avatar><AvatarFallback className="ph-mask">{initials(selected.latest.visitorName ?? selected.latest.contactName, selected.displayName)}</AvatarFallback></Avatar><div className="min-w-0"><p className="ph-mask truncate font-semibold">{selected.displayName}</p><p className="ph-mask truncate text-sm text-muted-foreground">{conversationSubtitle(selected.latest, t)}</p>{several && selected.latest.receptionistName ? <p className="truncate text-xs text-muted-foreground">{t("receptionists:record.line", { name: selected.latest.receptionistName })}</p> : null}</div><div className="ml-auto flex flex-wrap items-center justify-end gap-2">{selectedClosed ? <span className="inline-flex items-center rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">{t("page.closedBadge")}</span> : <AutomationControls latest={selected.latest} onChange={(state) => toggleAutomation.mutate(state)} pending={toggleAutomation.isPending} t={t} textReplies={textReplies} />}{canArchive ? selectedArchivedAt ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate({ conversationId: selected.id, archived: false })} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("page.archive.restore")}</Button> : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("page.archive.action")}</Button> : null}</div></div>{selectedArchivedAt ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.archive.archivedOn", { date: formatDateTime(selectedArchivedAt, i18n.language, { year: "numeric", month: "short", day: "numeric" }) })}</p> : null}<div role="status">{selectedClosed ? <div className="flex flex-wrap items-center justify-between gap-2 border-b bg-muted px-4 py-2 text-xs text-muted-foreground"><p>{t(newerConversationId ? "page.closedNewerDescription" : "page.closedDescription")}</p>{newerConversationId ? <Button onClick={() => openConversation(newerConversationId, "web_chat")} size="sm" variant="outline">{t("page.openNewerChat")}</Button> : null}</div> : selectedWaiting && !selectedSmsHold ? <p className="border-b bg-amber-50 px-4 py-2 text-xs text-amber-800">{t(waitingKeys[selected.channel])}</p> : selectedSmsHold ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t(holdKey(selectedSmsHold, selected.channel))}</p> : selectedTextTeam ? <p className="border-b bg-muted px-4 py-2 text-xs text-muted-foreground">{t("page.textTeamDescription")}</p> : null}</div>{windowEnd ? <p className="border-b px-4 py-2 text-xs text-muted-foreground">{t("page.whatsappWindow", { time: formatDateTime(windowEnd, i18n.language, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) })}</p> : null}<TranslationBar className="border-b px-4 py-2" {...translations.bar} /><div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">{selectedMessages.map((message) => <MessageBubble businessId={business?.businessId} key={message.id} locale={i18n.language} message={message} showPending={translations.showPending} showTranslation={translations.shown} t={(key, options) => t(key, options ?? {})} />)}</div>{tooLong ? <p className="border-t px-4 py-2 text-xs text-muted-foreground" role="alert">{t("page.replyTooLong", { max: WHATSAPP_MESSAGE_MAX_CHARACTERS })}</p> : null}<form className="flex gap-2 border-t p-4" onSubmit={submit}><Input aria-invalid={tooLong ? true : undefined} className="h-11" disabled={replyBlocked} onChange={(event) => setDraft(event.target.value)} placeholder={selectedClosed ? t("page.closedComposerPlaceholder") : selectedSmsHold ? t(selected.channel === "whatsapp" ? "page.whatsappHoldPlaceholder" : "page.smsHoldPlaceholder") : t(composerKeys[selected.channel])} value={draft} /><Button aria-label={t("page.send")} disabled={!draft.trim() || replyBlocked || tooLong} loading={send.isPending} size="icon-lg" type="submit"><SendHorizontal /></Button></form></> : <div className="m-auto p-8 text-center text-sm text-muted-foreground">{t("page.selectConversation")}</div>}
       </div>
       <ConfirmActionDialog cancelLabel={t("page.archive.cancel")} confirmLabel={t("page.archive.confirm")} description={t("page.archive.description")} onConfirm={async () => { if (selected) await setArchived.mutateAsync({ conversationId: selected.id, archived: true }); }} onOpenChange={(open) => { if (!setArchived.isPending) setArchiveOpen(open); }} open={archiveOpen} pending={setArchived.isPending} title={t("page.archive.title")} />
     </section>

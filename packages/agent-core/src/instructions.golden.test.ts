@@ -8,11 +8,11 @@ import { buildAgentInstructions, buildLiveInstructions } from "./instructions";
 // The prompts, byte for byte, for five receptionists: one alone without a
 // location, one with its own location among fourteen others, the same one as
 // a listing, that listing with its typed details, and a store with opening
-// hours of its own, for chats, texts, the call backend and GPT-Live on a phone
-// and in a browser. A change to any prompt builder shows here as a diff of the
-// files in __golden__, so a change meant for one kind of receptionist can't
-// reach another's prompt unseen. Run vitest with -u to accept a change, then
-// read the diff.
+// hours of its own, for chats, texts, WhatsApp, the call backend and GPT-Live
+// on a phone and in a browser. A change to any prompt builder shows here as a
+// diff of the files in __golden__, so a change meant for one kind of
+// receptionist can't reach another's prompt unseen. Run vitest with -u to
+// accept a change, then read the diff.
 
 const callStart = DateTime.fromISO("2026-10-01T18:30:00.000Z");
 const callerPhone = "+14165550134";
@@ -93,6 +93,10 @@ describe("prompts, byte for byte", () => {
     it(`keeps the ${name} receptionist's text prompt`, async () => {
       // A new texter, whose answer about texts about appointments the reply job reads as not asked.
       await expect(buildAgentInstructions(view, "sms", { callerPhone, firstReply: true, textConsent: "not_asked" })).toMatchFileSnapshot(`__golden__/${name}.text.txt`);
+    });
+
+    it(`keeps the ${name} receptionist's WhatsApp prompt`, async () => {
+      await expect(buildAgentInstructions(view, "whatsapp", { callerPhone, firstReply: true })).toMatchFileSnapshot(`__golden__/${name}.whatsapp.txt`);
     });
 
     it(`keeps the ${name} receptionist's call backend prompt`, async () => {

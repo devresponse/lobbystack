@@ -7,9 +7,11 @@
     "emptyPreview": "Još nema poruka.",
     "attachmentPreviewPhoto": "Prilog: fotografija",
     "attachmentPreviewDocument": "Prilog: dokument",
+    "attachmentPreviewAudio": "Prilog: glasovna beleška",
     "media": {
-      "picture": "Slika {{number}} poslata SMS-om",
+      "picture": "Slika {{number}} od klijenta",
       "file": "Preuzmite fajl {{number}}",
+      "audio": "Preuzmite glasovnu belešku {{number}}",
       "unavailable": "Ova slika ne može da se prikaže ovde."
     },
     "loadMore": "Učitaj još",
@@ -24,6 +26,7 @@
     "blockedComposerHint": "Odblokirajte kontakt u odeljku Kontakti pre slanja novog SMS odgovora.",
     "composerPlaceholder": "Unesite poruku...",
     "composerPlaceholderSms": "Odgovorite putem SMS-a...",
+    "composerPlaceholderWhatsapp": "Odgovorite na WhatsApp-u...",
     "composerPlaceholderWeb": "Odgovorite putem veba...",
     "automationAiActive": "AI aktivan",
     "automationHumanHandoff": "Pauziraj AI",
@@ -47,6 +50,7 @@
     "textWaitingTitle": "Klijent čeka",
     "waitingDescription": "Ovaj posetilac je tražio da razgovara sa osobom. Odgovorite ili pritisnite Pridruži se razgovoru u roku od 3 minuta, inače recepcioner preuzima razgovor i nudi povratni poziv.",
     "textWaitingDescription": "Ovaj klijent je SMS porukom tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
+    "whatsappWaitingDescription": "Ovaj klijent je na WhatsApp-u tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
     "textTeamDescription": "Vaš tim vodi ovaj razgovor. Recepcioner ponovo odgovara kada neko pritisne Nastavi AI, ili kada klijent pošalje poruku posle 12 sati bez poruke vašeg tima ovde.",
     "joinChat": "Pridruži se razgovoru",
     "closedBadge": "Zatvoren",
@@ -58,6 +62,7 @@
     "closedTakeOverRefused": "Ovaj razgovor je zatvoren, pa ne može da se preuzme.",
     "send": "Pošalji",
     "sendFailed": "Nije moguće poslati Vašu poruku.",
+    "replyTooLong": "Vaša poruka može da ima najviše {{max}} karaktera. Skratite je da biste je poslali.",
     "uploadFailed": "Nije moguće otpremiti prilog.",
     "maxAttachments": "Najveći broj priloga koji možete poslati odjednom: {{count}}.",
     "partialAttachmentsAdded": "Dodato je samo prvih nekoliko priloga (najviše {{count}}).",
@@ -65,6 +70,7 @@
     "statusSending": "Šalje se",
     "statusSent": "Poslato",
     "statusDelivered": "Isporučeno",
+    "statusRead": "Pročitano",
     "statusUndelivered": "Nije isporučeno",
     "smsHoldPlaceholder": "Ovom kontaktu ne možete poslati SMS.",
     "smsHold": {
@@ -76,7 +82,19 @@
       "rejected": "Ovaj broj ne može da prima SMS poruke.",
       "regionBlocked": "Broj Vašeg preduzeća nema dozvolu da šalje SMS poruke u ovu zemlju.",
       "unsent": "SMS poruka nije mogla da se pošalje.",
-      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta."
+      "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta.",
+      "windowClosed": "Ovaj kontakt je poslednji put pisao pre više od 24 sata. WhatsApp Vam dozvoljava da mu odgovorite tek kada Vam ponovo piše."
+    },
+    "whatsappWindow": "WhatsApp Vam dozvoljava da ovde pišete do {{time}}, i još 24 sata posle svake nove poruke ovog kontakta.",
+    "whatsappBlank": "Ova poruka je stigla prazna. WhatsApp ne prosleđuje tekst kada je klijent uključio poruke koje nestaju.",
+    "whatsappHoldPlaceholder": "Ovom kontaktu ne možete pisati na WhatsApp-u.",
+    "whatsappHold": {
+      "noPhone": "Ovaj razgovor nema kontakt kome se može pisati na WhatsApp-u.",
+      "blocked": "Ovaj kontakt je blokiran, pa ne prima WhatsApp poruke.",
+      "optedOut": "Ovaj kontakt je tražio da više ne prima WhatsApp poruke. Moći ćete ponovo da mu pišete kada Vam se javi.",
+      "noSender": "WhatsApp broj na koji je ovaj kontakt pisao nije povezan, pa ne možete da mu odgovorite.",
+      "rejected": "Ovaj broj ne može da prima WhatsApp poruke.",
+      "unsent": "WhatsApp poruka nije mogla da se pošalje."
     },
     "archive": {
       "action": "Arhiviraj",

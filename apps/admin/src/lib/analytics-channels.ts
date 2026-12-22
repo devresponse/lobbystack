@@ -1,7 +1,16 @@
 /** Channel buckets returned by the analytics API, in display order. */
-export const ANALYTICS_CHANNELS = ["phone_call", "web_call", "sms", "web_chat", "other"] as const;
+export const ANALYTICS_CHANNELS = ["phone_call", "web_call", "sms", "whatsapp", "web_chat", "other"] as const;
 export type AnalyticsChannel = (typeof ANALYTICS_CHANNELS)[number];
 export type AnalyticsChannelCounts = Record<AnalyticsChannel, number>;
+
+/**
+ * The channels the card lists. Other only holds channels the dashboard can't
+ * label, and most businesses have no WhatsApp number, so both stay hidden
+ * while they're empty.
+ */
+export function shownAnalyticsChannels(counts: Partial<AnalyticsChannelCounts> | null | undefined): AnalyticsChannel[] {
+  return ANALYTICS_CHANNELS.filter((channel) => (channel !== "other" && channel !== "whatsapp") || (counts?.[channel] ?? 0) > 0);
+}
 
 /**
  * Whole-number percentages for each channel. Rounding uses the largest

@@ -158,31 +158,31 @@ Appears in the **Upgrade plan** dialog, under a promo code's offer or under **Bu
 
 ## Good to know about the Plan screen (continued)
 
-- Where the app lets your receptionist answer texts, plans and packs also include replies to texts, counted in text segments: the plan and pack cards in **Upgrade plan** and **What's included** show them as **AI reply SMS segments**. Replies stop at that allowance and are never billed past it, top-ups don't add any, and a plan that includes none doesn't list them.
+- Where the app lets your receptionist answer texts, plans and packs also include replies to texts, counted in text segments, where a reply on WhatsApp counts as one: the plan and pack cards in **Upgrade plan** and **What's included** show them as **AI reply SMS segments**. Replies stop at that allowance and are never billed past it, top-ups don't add any, and a plan that includes none doesn't list them.
 - On a plan that bills pay-as-you-go usage, what a top-up covers isn't billed and doesn't count toward the **Monthly spending cap**. Website chats past the allowance cost nothing on those plans, so they don't use a top-up.
 - A top-up code can be added once by each business, and once by each person, so the same person can't add it to several businesses. What a top-up still holds when it ends is lost.
 - On a plan with custom pricing, which has no limits, top-ups aren't used while you're on it, and the screen says so. They count again if the business moves to a plan with allowances before they end.
 - Top-ups are sold on the free plan and on prepaid packs. Plans that bill pay-as-you-go usage carry on past their allowance and bill it instead, so they don't sell top-ups, and neither does a plan with custom pricing.
-- A bought top-up is paid once, never renews and lasts from your payment. Your plan stays as it is, and a top-up you hold stays when the plan or pack changes. Top-ups aren't added automatically when an allowance runs out.
 
 ## Good to know about the Plan screen (continued)
 
+- A bought top-up is paid once, never renews and lasts from your payment. Your plan stays as it is, and a top-up you hold stays when the plan or pack changes. Top-ups aren't added automatically when an allowance runs out.
 - If a top-up's payment is refunded, the top-up loses the refunded share of what it gave, out of what it still holds, and a full refund takes it back. While a dispute over the payment is open, the top-up is on hold: it counts again if the payment stands and is taken back if the money is returned. For a refund, contact support.
 - A discount code for a prepaid pack goes on the secure payment page, where that page has a field for one. **Have a promo code?** takes only codes for plans, so it says a pack's code isn't valid.
 - A prepaid pack is paid once, never renews and has no pay-as-you-go usage. Each use draws on the pack that ends first, and what a pack still holds when it ends is lost.
 - While a pack is the plan, the owners get an email when a fifth of the minutes is left, when none is left, and 30 and 7 days before a pack ends.
-- When the last pack ends, the business goes back to the free plan, and receptionists beyond what it includes are paused. If that plan includes no phone number, the number stops answering calls and texts right away and is released 30 days after the last pack ended, unless you buy another pack or start a plan that includes a number before then, which brings it back. The **Phone Number** screen shows the date.
 
 ## Good to know about the Plan screen (continued)
 
+- When the last pack ends, the business goes back to the free plan, and receptionists beyond what it includes are paused. If that plan includes no phone number, the number stops answering calls and texts right away and is released 30 days after the last pack ended, unless you buy another pack or start a plan that includes a number before then, which brings it back. The **Phone Number** screen shows the date.
 - Buying a pack while you pay for a monthly plan ends that plan right away. The rest of its month isn't refunded, its usage so far is still billed, and a promo code it used is lost for good. Starting a plan while you hold packs ends the packs and the minutes left on them.
 - Packs can't be bought on a yearly plan, while a payment is past due or while your bank still needs you to confirm a payment. Set a yearly plan to end at its renewal and buy the pack once it has ended. Settle a past due payment under **Manage subscription**, or complete the payment your bank is waiting for, then buy the pack.
 - When you move between a pack and a subscription, what's left of the old one is gone and the new allowances count from the moment of the switch.
 - If the new plan includes fewer receptionists than are active, the newest extra ones are paused and the default one keeps answering, also for the paused ones' numbers and links. Nothing is deleted, and you can choose which to keep on the **AI agents** screen.
-- If the new plan includes less knowledge storage than the business uses, nothing is deleted, but new documents and website pages can't be added until it's under the limit. Text entries don't count toward knowledge storage, so they can still be added.
 
 ## Good to know about the Plan screen (continued)
 
+- If the new plan includes less knowledge storage than the business uses, nothing is deleted, but new documents and website pages can't be added until it's under the limit. Text entries don't count toward knowledge storage, so they can still be added.
 - The spending cap counts only what pay-as-you-go usage costs, and starts again each month. When it's reached, anything still within its allowance and website chats keep working, while use that would cost more is paused. A cap of `0` allows no pay-as-you-go usage at all.
 - **At least** before the spend means some calls or texts are still being counted, so the figure isn't final yet.
 - While a purchase or plan change is being set up for the business, another one can be refused with a message to try again in a minute.

@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   getBusinessPublicProfileSettings: vi.fn(),
   updateBusinessPublicProfile: vi.fn(),
   textReplyNumberInTransaction: vi.fn(),
+  onlineWhatsAppNumberInTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", () => ({
@@ -20,6 +21,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   getBusinessPublicProfileSettings: mocks.getBusinessPublicProfileSettings,
   updateBusinessPublicProfile: mocks.updateBusinessPublicProfile,
   textReplyNumberInTransaction: mocks.textReplyNumberInTransaction,
+  onlineWhatsAppNumberInTransaction: mocks.onlineWhatsAppNumberInTransaction,
 }));
 
 import { GET, PUT } from "./route";
@@ -60,7 +62,7 @@ const put = (body: unknown) => new Request("https://app.example.com/api/business
 it("gives every member the settings and the page's address, and says who can change them", async () => {
   mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
   const admin = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
-  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true, textNumber: null });
+  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true, textNumber: null, whatsappNumber: null });
   expect(mocks.getBusinessPublicProfileSettings).toHaveBeenCalledWith(tx, { businessId: "business" });
 
   mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
@@ -84,6 +86,18 @@ it("gives the number the receptionist answers texts at, for a QR sign to invite 
   // No number the receptionist answers texts at, such as one outside Canada: nothing to print.
   mocks.textReplyNumberInTransaction.mockResolvedValue(null);
   expect(await (await GET(new Request("https://app.example.com/api/business-profile?businessId=business"))).json()).toMatchObject({ textNumber: null });
+});
+
+it("gives the business's WhatsApp number, for a sign to print beside it, only while the deployment answers WhatsApp", async () => {
+  mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
+  mocks.onlineWhatsAppNumberInTransaction.mockResolvedValue("+16045550100");
+  const get = async () => await (await GET(new Request("https://app.example.com/api/business-profile?businessId=business"))).json();
+  expect(await get()).toMatchObject({ whatsappNumber: null });
+  expect(mocks.onlineWhatsAppNumberInTransaction).not.toHaveBeenCalled();
+
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+  expect(await get()).toMatchObject({ textNumber: null, whatsappNumber: "+16045550100" });
+  expect(mocks.onlineWhatsAppNumberInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
 });
 
 it("saves the settings as an owner or admin", async () => {

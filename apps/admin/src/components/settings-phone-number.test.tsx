@@ -64,6 +64,12 @@ describe("phone-number replacement permissions", () => {
     setup("starter", "viewer");
     expect(screen.queryByRole("button", { name: "phoneNumber.actions.requestChange" })).toBeNull();
   });
+  it.each([["its current number", "+14165550100", true], ["another number", "+14165550177", false], ["none", null, false]])("says that the new number won't be on WhatsApp before a change, to a business with %s there", async (_there, whatsappNumber, says) => {
+    const { client } = setup("starter");
+    client.setQueryData(["phone-numbers", "business"], (numbers: object) => ({ ...numbers, whatsappNumber }));
+    await userEvent.click(screen.getByRole("button", { name: "phoneNumber.actions.requestChange" }));
+    expect((await screen.findByText(/phoneNumber\.dialog\.description/)).textContent!.includes("phoneNumber.dialog.whatsapp")).toBe(says);
+  });
   it("opens the original chooser and loads more replacement inventory", async () => {
     const { fetchMock } = setup("starter");
     await userEvent.click(screen.getByRole("button", { name: "phoneNumber.actions.requestChange" }));

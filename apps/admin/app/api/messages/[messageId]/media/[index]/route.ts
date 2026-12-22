@@ -25,6 +25,9 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
   "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/heic": "heic", "image/heif": "heif", "image/bmp": "bmp",
   "video/mp4": "mp4", "video/3gpp": "3gp", "video/quicktime": "mov", "audio/mpeg": "mp3", "audio/mp4": "m4a", "audio/amr": "amr", "audio/ogg": "ogg",
   "text/vcard": "vcf", "text/x-vcard": "vcf", "text/calendar": "ics", "application/pdf": "pdf",
+  "application/msword": "doc", "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
 };
 
 function fileName(kind: "picture" | "file", index: number, contentType: string): string {

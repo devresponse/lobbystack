@@ -30,6 +30,7 @@
     "text": "Pošaljite SMS",
     "textTo": "Pošaljite SMS na {{phone}}",
     "textCode": "Pošaljite {{code}} SMS-om na {{phone}}",
+    "whatsapp": "Pišite nam preko WhatsApp-a",
     "directions": "Uputstva za put",
     "website": "Veb-sajt",
     "share": "Podeli",
@@ -109,6 +110,8 @@
   "footer": {
     "disclosure": "Na pozive i poruke za {{name}} odgovara AI recepcioner.",
     "disclosureTexts": "Na pozive, poruke i SMS-ove za {{name}} odgovara AI recepcioner.",
+    "disclosureWhatsapp": "Na pozive, poruke i WhatsApp poruke za {{name}} odgovara AI recepcioner.",
+    "disclosureTextsWhatsapp": "Na pozive, poruke, SMS-ove i WhatsApp poruke za {{name}} odgovara AI recepcioner.",
     "personAnyTime": "U svakom trenutku možete tražiti da razgovarate sa osobom.",
     "personDuringHours": "Tokom radnog vremena možete tražiti da razgovarate sa osobom.",
     "answeredBy": "Odgovara",

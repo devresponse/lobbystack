@@ -41,6 +41,13 @@ describe("parseBody and parseQuery", () => {
     await expect(response?.json()).resolves.toEqual({ error: "Invalid JSON body.", code: "invalid_json" });
   });
 
+  it("reads a body again, for a route whose transaction runs again after a deadlock", async () => {
+    const request = body({ name: "Haircut" });
+    await parseBody(request, schema);
+
+    await expect(parseBody(request, schema)).resolves.toEqual({ name: "Haircut" });
+  });
+
   it("reads the query string, where an empty parameter means absent", () => {
     const query = (search: string) => parseQuery(new Request(`http://localhost:3000/api/thing${search}`), schema.partial());
 

@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import { auditLogs, enqueueOutbox, textReplySettings, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextReplyMode } from "@lobbystack/shared";
+import { isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextChannel, type TextReplyMode } from "@lobbystack/shared";
 
 import { businessSmsNumber } from "../smsSender";
 import { isCanadianLocalNumber } from "./numbers";
@@ -12,9 +12,9 @@ import { isCanadianLocalNumber } from "./numbers";
 // the deployment's AI_TEXT_REPLIES_ENABLED is on too and nobody switched off
 // that receptionist's texts (receptionists.ts).
 
-/** The business's Answer texts setting; off when it never saved one. */
-export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<TextReplyMode> {
-  const [row] = await tx.select({ mode: textReplySettings.mode }).from(textReplySettings).where(eq(textReplySettings.businessId, input.businessId)).limit(1);
+/** The business's Answer texts setting, or its Answer WhatsApp one; off when it never saved it. */
+export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string; channel?: TextChannel | undefined }): Promise<TextReplyMode> {
+  const [row] = await tx.select({ mode: input.channel === "whatsapp" ? textReplySettings.whatsappMode : textReplySettings.mode }).from(textReplySettings).where(eq(textReplySettings.businessId, input.businessId)).limit(1);
   return row && isTextReplyMode(row.mode) ? row.mode : "off";
 }
 
@@ -44,26 +44,29 @@ export async function textsFromCanadianNumberInTransaction(tx: DatabaseTransacti
  * they had taken it over then: every text conversation was the
  * receptionist's on paper while nothing answered, and the receptionist
  * mustn't answer alongside someone who is. Returns the setting and how many
- * conversations stayed with the team.
+ * conversations stayed with the team. For the channel "whatsapp" it saves
+ * Answer WhatsApp instead, which leaves Answer texts as it is.
  */
-export async function saveTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string; mode: TextReplyMode; audit: { actorUserId?: string | null | undefined; payload?: Record<string, unknown> | undefined } }): Promise<{ mode: TextReplyMode; keptWithTeam: number }> {
+export async function saveTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string; mode: TextReplyMode; channel?: TextChannel | undefined; audit: { actorUserId?: string | null | undefined; payload?: Record<string, unknown> | undefined } }): Promise<{ mode: TextReplyMode; keptWithTeam: number }> {
   const before = await loadTextReplyModeInTransaction(tx, input);
   if (before === input.mode) return { mode: before, keptWithTeam: 0 };
   const actorUserId = input.audit.actorUserId ?? null;
   const now = new Date();
-  await tx.insert(textReplySettings).values({ businessId: input.businessId, mode: input.mode, updatedByUserId: actorUserId, updatedAt: now })
-    .onConflictDoUpdate({ target: textReplySettings.businessId, set: { mode: input.mode, updatedByUserId: actorUserId, updatedAt: now } });
-  const keptWithTeam = before === "off" ? await keepTeamTextsInTransaction(tx, { businessId: input.businessId, now }) : [];
-  await tx.insert(auditLogs).values({ businessId: input.businessId, ...(actorUserId ? { actorUserId } : {}), eventType: "text_reply_settings.updated", entityType: "business", entityId: input.businessId, payload: { mode: input.mode, previous: before, ...(keptWithTeam.length ? { keptWithTeam: keptWithTeam.length } : {}), ...input.audit.payload } });
+  const saved = { ...(input.channel === "whatsapp" ? { whatsappMode: input.mode } : { mode: input.mode }), updatedByUserId: actorUserId, updatedAt: now };
+  await tx.insert(textReplySettings).values({ businessId: input.businessId, ...saved }).onConflictDoUpdate({ target: textReplySettings.businessId, set: saved });
+  const keptWithTeam = before === "off" ? await keepTeamTextsInTransaction(tx, { businessId: input.businessId, now, channel: input.channel }) : [];
+  await tx.insert(auditLogs).values({ businessId: input.businessId, ...(actorUserId ? { actorUserId } : {}), eventType: "text_reply_settings.updated", entityType: "business", entityId: input.businessId, payload: { ...(input.channel === "whatsapp" ? { channel: input.channel } : {}), mode: input.mode, previous: before, ...(keptWithTeam.length ? { keptWithTeam: keptWithTeam.length } : {}), ...input.audit.payload } });
   return { mode: input.mode, keptWithTeam: keptWithTeam.length };
 }
 
 /**
  * Hands the team the open text conversations it wrote in during the last 12
  * hours, paused at its last message there and by its author: all of the
- * business's, or those one receptionist answers.
+ * business's, or those one receptionist answers. The WhatsApp chats for the
+ * channel "whatsapp".
  */
-export async function keepTeamTextsInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date; receptionistId?: string }): Promise<string[]> {
+export async function keepTeamTextsInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date; receptionistId?: string; channel?: TextChannel | undefined }): Promise<string[]> {
+  const channel = input.channel ?? "sms";
   const since = new Date(input.now.getTime() - TEXT_TEAM_QUIET_MS);
   const answeredBy = input.receptionistId ? sql`and app.effective_receptionist(conversation.business_id, conversation.receptionist_id) = ${input.receptionistId}::uuid` : sql``;
   const result = await tx.execute<{ id: string }>(sql`
@@ -72,10 +75,10 @@ export async function keepTeamTextsInTransaction(tx: DatabaseTransaction, input:
     from (
       select distinct on (message.conversation_id) message.conversation_id, message.created_at, message.sent_by_user_id
       from public.messages message
-      where message.business_id = ${input.businessId}::uuid and message.channel = 'sms' and message.direction = 'outbound' and message.sent_by_user_id is not null and message.created_at > ${since}
+      where message.business_id = ${input.businessId}::uuid and message.channel = ${channel} and message.direction = 'outbound' and message.sent_by_user_id is not null and message.created_at > ${since}
       order by message.conversation_id, message.created_at desc
     ) last
-    where conversation.id = last.conversation_id and conversation.business_id = ${input.businessId}::uuid and conversation.channel = 'sms' and conversation.status = 'open' and conversation.automation_state = 'ai_active' ${answeredBy}
+    where conversation.id = last.conversation_id and conversation.business_id = ${input.businessId}::uuid and conversation.channel = ${channel} and conversation.status = 'open' and conversation.automation_state = 'ai_active' ${answeredBy}
     returning conversation.id`);
   for (const { id } of result.rows) {
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: id, dedupeKey: `conversation:${id}:automation:human_handoff:${input.now.getTime()}`, payload: { type: "conversation.updated", entityId: id } });

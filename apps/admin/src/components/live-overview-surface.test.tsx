@@ -52,6 +52,12 @@ describe("dashboard voice follow-up parity", () => {
     expect(screen.getByText(/Please call back.*Alex/)).toBeTruthy();
   });
 });
+describe("recent calls on Home", () => {
+  it("show the first letters of a name that starts with an emoji whole, as many WhatsApp profiles' names do", async () => {
+    await setup("en", null, { recentCalls: [{ id: "call", contactName: "👑 Kim", contactPhone: "+14165550199", contactEmail: null, transport: "phone", startedAt: "2026-09-04T14:30:00Z", durationSeconds: 20, status: "completed" }] });
+    expect(screen.getByText("👑K")).toBeTruthy();
+  });
+});
 describe("dashboard unanswered questions", () => {
   it.each(["en", "fr"] as const)("links open questions to the Questions page in %s", async locale => {
     const i18n = await setup(locale, null, { role: "business_admin", unansweredCount: 3 });

@@ -1,12 +1,13 @@
 import type { SmsConsentOnFile, TextCode } from "@lobbystack/domain";
-import { isBusinessOpen } from "@lobbystack/shared";
+import { isBusinessOpen, isTextChannel } from "@lobbystack/shared";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
 
 import { textConsentFor } from "./textReplies";
 import type { AgentToolContext } from "./tools";
 
-// The tools only a text conversation has (docs/roadmap/sms-ai-replies.md).
+// The tools only a text conversation has (docs/roadmap/sms-ai-replies.md), and
+// a WhatsApp one, whose opt-out stops WhatsApp messages only.
 // None changes anything while the model runs: each tells the reply job what
 // the customer asked for, and the job acts on it once the model is done. It
 // opts the number out and sends the one confirmation in place of a reply,
@@ -37,10 +38,12 @@ export type TextReplyHooks = {
  */
 export function createTextTools(context: Pick<AgentToolContext, "snapshot" | "channel" | "textReply" | "callerPhone" | "intakeOnly">): ToolSet {
   const hooks = context.textReply;
-  if (context.channel !== "sms" || !hooks) return {};
+  if (!isTextChannel(context.channel) || !hooks) return {};
   const { snapshot } = context;
-  // Only START undoes an opt-out, so the tool isn't offered after one.
-  const consent = textConsentFor(snapshot, { callerPhone: context.callerPhone, intakeOnly: context.intakeOnly, textConsent: hooks.textConsent });
+  const whatsapp = context.channel === "whatsapp";
+  const answers = whatsapp ? "write to them here" : "text them back here";
+  // Only START undoes an opt-out, so the tool isn't offered after one. A WhatsApp chat asks nothing about texts.
+  const consent = whatsapp ? undefined : textConsentFor(snapshot, { callerPhone: context.callerPhone, intakeOnly: context.intakeOnly, textConsent: hooks.textConsent });
   const textPreference = consent && consent !== "opted_out" ? hooks.textPreference : undefined;
   return {
     ...(textPreference ? {
@@ -59,25 +62,25 @@ export function createTextTools(context: Pick<AgentToolContext, "snapshot" | "ch
       }),
     } : {}),
     optOutOfTexts: tool({
-      description: "Stop every text from the business to this customer, when they ask for that in any words or language, such as \"please stop texting me\". A confirmation goes out by itself, so don't write a reply after it.",
+      description: `Stop every ${whatsapp ? "WhatsApp message" : "text"} from the business to this customer, when they ask for that in any words or language, such as "please stop ${whatsapp ? "messaging" : "texting"} me". A confirmation goes out by itself, so don't write a reply after it.`,
       inputSchema: z.object({ language: z.enum(["en", "fr"]).optional().describe("fr when the customer writes in French, so the confirmation is in French; en otherwise.") }),
       execute: async ({ language }) => {
         hooks.optOut(language ?? "en");
-        return { ok: true, status: "The customer won't get texts from the business any more. A confirmation goes out by itself, so don't write a reply." };
+        return { ok: true, status: `The customer won't get ${whatsapp ? "WhatsApp messages" : "texts"} from the business any more. A confirmation goes out by itself, so don't write a reply.` };
       },
     }),
     passToTeam: tool({
-      description: "Ask someone from the team to answer this conversation, when the customer asks for a person or a rule says to transfer them. The team gets an alert and answers here by text.",
+      description: `Ask someone from the team to answer this conversation, when the customer asks for a person or a rule says to transfer them. The team gets an alert and answers here by ${whatsapp ? "WhatsApp" : "text"}.`,
       inputSchema: z.object({ reason: z.string().max(200).optional().describe("What the customer needs, in a few words, for the team's alert.") }),
       execute: async ({ reason }) => {
         hooks.passToTeam(reason?.trim() || undefined);
-        // Outside the business's opening hours the team answers once it's open.
+        // Outside the business's opening hours the team answers once it's open. WhatsApp's 24 hours may be over before it does, until the customer writes again.
         const closed = snapshot.hours.length > 0 && !isBusinessOpen(snapshot);
         return {
           ok: true,
           status: closed
-            ? "The team was told. It's outside opening hours, so tell the customer someone from the team will text them back here once the business is open."
-            : "The team was told. Tell the customer someone from the team will text them back here soon.",
+            ? `The team was told. It's outside opening hours, so tell the customer someone from the team will ${whatsapp ? "get back to them once the business is open, and that they can write here again then" : `${answers} once the business is open`}.`
+            : `The team was told. Tell the customer someone from the team will ${answers} soon${whatsapp ? ", and that they can write here again if they don't hear back" : ""}.`,
         };
       },
     }),

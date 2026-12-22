@@ -197,6 +197,7 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
   // Null until the owner types, so the message follows the sign's language.
   const [typed, setTyped] = useState<string | null>(null);
   const [inviteTexts, setInviteTexts] = useState(false);
+  const [inviteWhatsApp, setInviteWhatsApp] = useState(false);
   const [busy, setBusy] = useState<"png" | "svg" | null>(null);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const signT = useSignTranslation(language);
@@ -229,7 +230,8 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
   const words = signWords({ link, personal, atStreet, chat, t: signT });
   const message = typed ?? words.message;
   const textNumber = signTextNumber(view, link);
-  const textLine = textNumber && inviteTexts ? signTextLine({ code: link?.code ?? null, number: textNumber, t: signT }) : undefined;
+  const whatsappNumber = signTextNumber(view, link, "whatsapp");
+  const textLine = signTextLine({ code: link?.code ?? null, number: inviteTexts ? textNumber : null, whatsappNumber: inviteWhatsApp ? whatsappNumber : null, t: signT });
   const sheet = QR_SIGN_SHEETS[size];
   const content: QrSignContent | null = drawing
     ? { businessName: view.businessName, message, scanLine: words.scanLine, textLine, credit: words.credit, url: signUrl, drawing, appName: branding.appName, logoSrc, logoNeedsTile, t: signT }
@@ -350,6 +352,7 @@ function QrCodeStudio({ view, businessId, canManage, listings }: { view: PublicP
               </Field>
 
               {textNumber ? <InviteTexts checked={inviteTexts} id={`${id}-texts`} number={textNumber} onChange={setInviteTexts} withCode={Boolean(link)} /> : null}
+              {whatsappNumber ? <InviteTexts channel="whatsapp" checked={inviteWhatsApp} id={`${id}-whatsapp`} number={whatsappNumber} onChange={setInviteWhatsApp} withCode={Boolean(link)} /> : null}
 
               <FieldSet className="gap-0">
                 <FieldLegend variant="label">{t("qrCode.size.label")}</FieldLegend>

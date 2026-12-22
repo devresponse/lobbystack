@@ -241,6 +241,10 @@ The shared number answers only STOP, START and HELP and their French forms, ARRÃ
 
 LobbyStack writes the texting addresses onto each number it buys, from the worker's `APP_BASE_URL`, and since fork PR #181 the texting address as the number's fallback too. A number bought before that has no fallback until you set **Primary handler fails** as in step 20. You only give the admin and the worker the same addresses, below, so the admin accepts what Twilio sends.
 
+**Optional: WhatsApp**
+
+On `develop/WhatsApp`, the receptionist can also answer WhatsApp messages to a number of this subaccount. Do it once calls and texts work: register the number as a WhatsApp sender, then link it to its business ([WhatsApp](../../features/whatsapp.md#set-it-up), [7.21](part-7-operations.md#connect-a-whatsapp-number)).
+
 **What goes where**
 
 | Value | Looks like | Variable | Service |

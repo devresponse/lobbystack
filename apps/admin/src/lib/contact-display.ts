@@ -1,7 +1,7 @@
 import { formatPhoneNumberDisplay } from "./phone";
 
 /** Channels a contact can use to reach the business, in display order. */
-export const CONTACT_CHANNELS = ["phone_call", "web_call", "sms", "web_chat"] as const;
+export const CONTACT_CHANNELS = ["phone_call", "web_call", "sms", "whatsapp", "web_chat"] as const;
 export type ContactChannel = (typeof CONTACT_CHANNELS)[number];
 
 /** Every channel the dashboard can label, including where staff or integrations booked. */
@@ -15,7 +15,7 @@ type Translate = (key: string) => string;
  * `twilio_media_stream` from the retired voice gateway, `sip`, and `phone` or
  * `pstn` from older imports);
  * conversations, messages, and appointment sources store `voice`, `sms`,
- * `web_chat`, `web_voice`, `dashboard`, `operator`, or `api`.
+ * `whatsapp`, `web_chat`, `web_voice`, `dashboard`, `operator`, or `api`.
  */
 const CHANNEL_ALIASES: Record<string, DisplayChannel> = {
   voice: "phone_call",
@@ -29,6 +29,7 @@ const CHANNEL_ALIASES: Record<string, DisplayChannel> = {
   web_voice: "web_call",
   web_call: "web_call",
   sms: "sms",
+  whatsapp: "whatsapp",
   web_chat: "web_chat",
   widget: "web_chat",
   dashboard: "dashboard",
@@ -40,6 +41,7 @@ const CHANNEL_LABEL_KEYS: Record<DisplayChannel, string> = {
   phone_call: "common:channels.phoneCall",
   web_call: "common:channels.webCall",
   sms: "common:channels.sms",
+  whatsapp: "common:channels.whatsapp",
   web_chat: "common:channels.webChat",
   dashboard: "common:channels.dashboard",
   api: "common:channels.api",
@@ -97,6 +99,7 @@ export function getContactDisplayName(contact: ContactIdentity, locale: string, 
   if (channels.includes("web_chat")) return t("common:contactFallback.websiteVisitor");
   if (channels.includes("web_call")) return t("common:contactFallback.webCaller");
   if (channels.includes("phone_call")) return t("common:contactFallback.phoneCaller");
+  if (channels.includes("whatsapp")) return t("common:contactFallback.whatsappCustomer");
   return t("common:contactFallback.unknown");
 }
 

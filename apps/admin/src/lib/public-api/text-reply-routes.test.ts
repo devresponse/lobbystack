@@ -32,12 +32,13 @@ const patch = (body: unknown) => new Request("https://app.example.com/api/v1/tex
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "");
   domain.resolveApiKey.mockResolvedValue({ businessId, apiKeyId, scopes: ["business:read", "business:write"] });
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("v1 Answer texts", () => {
-  it("answers 404 at both while the deployment doesn't answer texts, and reads nothing", async () => {
+  it("answers 404 at both while the deployment answers neither texts nor WhatsApp, and reads nothing", async () => {
     vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
     for (const response of [await textReplyRoutes.getTextReplySettings(get()), await textReplyRoutes.updateTextReplySettings(patch({ mode: "always" }))]) {
       expect(response.status).toBe(404);
@@ -45,6 +46,20 @@ describe("v1 Answer texts", () => {
     }
     expect(domain.getTextReplySettingsForApi).not.toHaveBeenCalled();
     expect(domain.updateTextReplySettingsForApi).not.toHaveBeenCalled();
+  });
+
+  it("reads and changes Answer WhatsApp where the deployment answers only WhatsApp", async () => {
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+    const settings = { mode: "off", canadian_number: true, whatsapp_mode: "off", whatsapp_number: "+16045550100", receptionists: [] };
+    domain.getTextReplySettingsForApi.mockResolvedValue(settings);
+    expect(await (await textReplyRoutes.getTextReplySettings(get())).json()).toEqual({ data: settings });
+
+    domain.updateTextReplySettingsForApi.mockResolvedValue({ ...settings, whatsapp_mode: "always", kept_with_team: 0 });
+    expect((await textReplyRoutes.updateTextReplySettings(patch({ whatsapp_mode: "always" }))).status).toBe(200);
+    expect(domain.updateTextReplySettingsForApi).toHaveBeenCalledWith(expect.anything(), caller, { whatsapp_mode: "always" });
+    expect((await textReplyRoutes.updateTextReplySettings(patch({ whatsapp_mode: "outside_hours" }))).status).toBe(400);
+    expect(domain.updateTextReplySettingsForApi).toHaveBeenCalledTimes(1);
   });
 
   it("needs business:read to read and business:write to change", async () => {

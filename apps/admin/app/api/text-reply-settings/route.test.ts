@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   textsFromCanadianNumberInTransaction: vi.fn(),
   listTextReplyReceptionistsInTransaction: vi.fn(),
   saveTextReplyReceptionistInTransaction: vi.fn(),
+  onlineWhatsAppNumberInTransaction: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", () => ({
@@ -25,6 +26,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   textsFromCanadianNumberInTransaction: mocks.textsFromCanadianNumberInTransaction,
   listTextReplyReceptionistsInTransaction: mocks.listTextReplyReceptionistsInTransaction,
   saveTextReplyReceptionistInTransaction: mocks.saveTextReplyReceptionistInTransaction,
+  onlineWhatsAppNumberInTransaction: mocks.onlineWhatsAppNumberInTransaction,
 }));
 
 import { GET, PUT } from "./route";
@@ -36,6 +38,7 @@ const kitsilano = { receptionistId: "22222222-2222-4222-8222-222222222222", name
 
 beforeEach(() => {
   vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "false");
   mocks.withOperatorTransaction.mockImplementation(async (_request, callback) => callback({ session: { user: { id: "operator" } }, businessId: "business", tx }));
   mocks.loadTextReplyModeInTransaction.mockResolvedValue("off");
   mocks.textsFromCanadianNumberInTransaction.mockResolvedValue(true);
@@ -53,13 +56,13 @@ const put = (body: unknown) => new Request(url, { method: "PUT", body: JSON.stri
 
 it("gives every member the business's Answer texts setting and each receptionist's, and says who can change them", async () => {
   mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
-  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "off", canEdit: true, canadianNumber: true, receptionists: [frontDesk, kitsilano] });
+  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "off", canEdit: true, canadianNumber: true, whatsapp: null, receptionists: [frontDesk, kitsilano] });
   expect(mocks.loadTextReplyModeInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
   expect(mocks.listTextReplyReceptionistsInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
 
   mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });
   mocks.loadTextReplyModeInTransaction.mockResolvedValue("always");
-  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "always", canEdit: false, canadianNumber: true, receptionists: [frontDesk, kitsilano] });
+  expect(await (await GET(new Request(url))).json()).toEqual({ mode: "always", canEdit: false, canadianNumber: true, whatsapp: null, receptionists: [frontDesk, kitsilano] });
 });
 
 it("says when the business doesn't text from a Canadian local number, which the receptionist answers only on for now", async () => {
@@ -124,4 +127,50 @@ it("answers 404, reading and saving nothing, while the deployment's switch is of
     expect((await PUT(put({ receptionistId: kitsilano.receptionistId, answers: true }))).status).toBe(404);
   }
   expect(mocks.withOperatorTransaction).not.toHaveBeenCalled();
+});
+
+// Answer WhatsApp (docs/features/whatsapp.md) lives at the same address, behind its own switch.
+
+it("gives Answer WhatsApp with the business's WhatsApp number, once one is online and the deployment answers there", async () => {
+  mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
+  mocks.loadTextReplyModeInTransaction.mockImplementation(async (_tx, { channel }) => (channel === "whatsapp" ? "always" : "off"));
+  mocks.onlineWhatsAppNumberInTransaction.mockResolvedValue("+16045550100");
+  // The deployment answers only texts: nothing about WhatsApp is read.
+  expect(await (await GET(new Request(url))).json()).toMatchObject({ mode: "off", whatsapp: null });
+  expect(mocks.onlineWhatsAppNumberInTransaction).not.toHaveBeenCalled();
+
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+  expect(await (await GET(new Request(url))).json()).toMatchObject({ mode: "off", whatsapp: { mode: "always", number: "+16045550100" } });
+  expect(mocks.onlineWhatsAppNumberInTransaction).toHaveBeenCalledWith(tx, { businessId: "business" });
+
+  mocks.onlineWhatsAppNumberInTransaction.mockResolvedValue(null);
+  expect(await (await GET(new Request(url))).json()).toMatchObject({ whatsapp: null });
+});
+
+it("saves Answer WhatsApp apart from Answer texts, as an owner or admin", async () => {
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+  const on = await PUT(put({ channel: "whatsapp", mode: "always" }));
+  expect(await on.json()).toEqual({ mode: "always", keptWithTeam: 2, canEdit: true });
+  expect(mocks.withOperatorTransaction).toHaveBeenCalledWith(expect.any(Request), expect.any(Function), { minimumRole: "business_admin" });
+  expect(mocks.saveTextReplyModeInTransaction).toHaveBeenCalledWith(tx, { businessId: "business", mode: "always", channel: "whatsapp", audit: { actorUserId: "operator" } });
+
+  for (const body of [{ channel: "email", mode: "always" }, { channel: "whatsapp" }, { channel: "whatsapp", receptionistId: kitsilano.receptionistId, answers: true }]) {
+    expect((await PUT(put(body))).status, JSON.stringify(body)).toBe(400);
+  }
+  expect(mocks.saveTextReplyModeInTransaction).toHaveBeenCalledTimes(1);
+});
+
+it("changes only the channels the deployment answers, and a receptionist's own switch with either", async () => {
+  mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
+  // Texts alone.
+  expect((await PUT(put({ channel: "whatsapp", mode: "always" }))).status).toBe(404);
+  // WhatsApp alone.
+  vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "false");
+  vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+  mocks.onlineWhatsAppNumberInTransaction.mockResolvedValue("+16045550100");
+  expect((await GET(new Request(url))).status).toBe(200);
+  expect((await PUT(put({ mode: "always" }))).status).toBe(404);
+  expect(mocks.saveTextReplyModeInTransaction).not.toHaveBeenCalled();
+  expect((await PUT(put({ channel: "whatsapp", mode: "always" }))).status).toBe(200);
+  expect((await PUT(put({ receptionistId: kitsilano.receptionistId, answers: true }))).status).toBe(200);
 });

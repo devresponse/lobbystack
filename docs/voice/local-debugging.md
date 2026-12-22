@@ -124,13 +124,14 @@ Use a phone call when you need the SIP path, caller ID, keypad PINs or transfers
 
 ### What needs a public URL
 
-Only the admin app receives requests from outside, and only on three routes:
+Only the admin app receives requests from outside, and only on these routes:
 
 | Sender | Route on the admin | When |
 | --- | --- | --- |
 | OpenAI | `POST /api/webhooks/openai/live` | A phone call arrives (`live.transport.incoming`) |
 | Twilio | `POST /api/webhooks/twilio/sms` | Someone texts the number |
 | Twilio | `POST /api/webhooks/twilio/status` | Delivery updates for texts the worker sends |
+| Twilio | `POST /api/webhooks/twilio/whatsapp` | Someone writes on WhatsApp, on `develop/WhatsApp`. To try it, add the path to the traffic policy below, and point [Twilio's sandbox](../features/whatsapp.md#try-it-on-twilios-sandbox-first) at it |
 
 The worker only makes outbound connections: its sideband WebSocket to OpenAI and Twilio's API. The tunnel only needs the admin's port, `ADMIN_PORT` (13000 in `.env.example`). Keep the worker's port private, because its attach endpoint is there.
 

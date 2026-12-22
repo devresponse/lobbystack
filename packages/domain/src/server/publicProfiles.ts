@@ -2,7 +2,7 @@ import { and, asc, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { auditLogs, businesses, businessHours, businessMemberships, businessPublicProfiles, closures, enqueueOutbox, phoneNumbers, receptionistProfiles, services, widgetKeys, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReceptionistHandle, listingDetailsOf, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type OnboardingAddress, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale, type SnapshotListingDetails } from "@lobbystack/shared";
+import { isReceptionistHandle, listingDetailsOf, locationAddress, locationPlace, normalizeBookingMode, receptionistsAreListings, normalizeInterfaceLocale, normalizePageUrl, normalizeTransferMode, publicProfileDescriptionFrom, type BookingMode, type HoursWindow, type InterfaceLocale, type OnboardingAddress, type PublicProfileAddress, type PublicProfileSettings, type PublicProfileWidgetMode, type ReceptionistLocationFields, type ServiceNameLocale, type SnapshotListingDetails, type TextChannel } from "@lobbystack/shared";
 
 import { requireBusinessAdmin } from "../authz";
 import { checkAvailability } from "./booking";
@@ -85,6 +85,8 @@ export type PublicBusinessProfile = {
    * owner hides the phone number.
    */
   text: PageTextInvite | null;
+  /** What its link to WhatsApp opens a chat with, by the same rules on WhatsApp (docs/features/whatsapp.md). */
+  whatsapp: PageTextInvite | null;
   email: string | null;
   websiteUrl: string | null;
   /** The weekly hours, empty when none are set. */
@@ -173,8 +175,9 @@ export type PublicProfileRows = {
   closures: Array<{ startsAt: Date; endsAt: Date; reason: string }>;
   services: Array<{ id: string; name: string; localizedNames: Record<string, string> | null; description: string | null; durationMinutes: number }>;
   phone: string | null;
-  /** What the page invites texts with, before the owner's choice to hide the number. */
+  /** What the page invites texts, and WhatsApp messages, with, before the owner's choice to hide the number. */
   text: PageTextInvite | null;
+  whatsapp: PageTextInvite | null;
   widgetKey: { keyValue: string | null; status: string } | null;
 };
 
@@ -210,6 +213,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     listing: own ? listingDetailsOf(own) ?? null : null,
     phone: profile.showPhone ? rows.phone : null,
     text: profile.showPhone ? rows.text : null,
+    whatsapp: profile.showPhone ? rows.whatsapp : null,
     email: profile.publicEmail,
     websiteUrl: normalizePageUrl(rows.business.websiteUrl),
     hours: profile.showHours ? rows.hours : null,
@@ -282,7 +286,9 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   // The receptionist's own number, newest first as the business snapshot chooses it.
   const numbers = await tx.select({ e164: phoneNumbers.e164, receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
   const phone = pageNumber(numbers, receptionists, pageReceptionistId);
-  const text = answering ? await pageTextInviteInTransaction(tx, { businessId, receptionistId: answering.id, businessPage: !pageReceptionistId }) : null;
+  const invite = async (channel: TextChannel) => answering ? await pageTextInviteInTransaction(tx, { businessId, receptionistId: answering.id, businessPage: !pageReceptionistId, channel }) : null;
+  const text = await invite("sms");
+  const whatsapp = await invite("whatsapp");
   // A page that was never saved previews with the defaults its settings tab
   // offers, and with the address the first onboarding step kept, if any.
   const profileRow = profile?.settingsSaved ? profile : { ...(profile ?? defaultProfileRow(businessId)), description: summaryDescription(business), widgetKeyId: (await profileWidgetKeyOptions(tx, businessId))[0]?.id ?? null };
@@ -290,7 +296,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
     ? (await tx.select({ keyValue: widgetKeys.keyValue, status: widgetKeys.status }).from(widgetKeys).where(and(eq(widgetKeys.id, profileRow.widgetKeyId), eq(widgetKeys.businessId, businessId))).limit(1))[0] ?? null
     : null;
   const { summary: _summary, summarySource: _summarySource, ...businessRow } = business;
-  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, text, widgetKey };
+  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, text, whatsapp, widgetKey };
 }
 
 /** The business behind a published page's slug, or null for every other slug. */

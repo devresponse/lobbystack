@@ -29,7 +29,7 @@ Home updates by itself while it is open. A new call, message, booking or cancell
 
 ## What you see on the Home screen (continued)
 
-- **Action required**: What still needs a person, newest first, with a count beside the title. When there are open questions, owners and admins first see a line such as **3 questions your receptionist couldn't answer**; select it to answer them on the **Questions** screen. Below come up to six items: **Callback** for a message the receptionist took for your team, such as a callback or appointment request, **Cancellation** for a caller who asked to cancel an appointment, and **Handoff** for a conversation handed to your team, such as a chat a team member took over, a website visitor waiting for a person or, where your receptionist answers texts, a text conversation your team took over or a customer who asked by text for a person. **Urgent** marks a request the caller said was urgent. Each item's title sums up the request and names the customer, and below it come the number to call back, when the caller left one, and when the item came in. A **Cancellation** names the appointment when the request matched one, with **Approve cancellation** for owners, admins and schedulers, or says that no upcoming appointment matches the request or that the appointment is already cancelled. The title of an item that came from a call opens that call's page. When nothing is waiting, the section says **No action required**.
+- **Action required**: What still needs a person, newest first, with a count beside the title. When there are open questions, owners and admins first see a line such as **3 questions your receptionist couldn't answer**; select it to answer them on the **Questions** screen. Below come up to six items: **Callback** for a message the receptionist took for your team, such as a callback or appointment request, **Cancellation** for a caller who asked to cancel an appointment, and **Handoff** for a conversation handed to your team, such as a chat a team member took over, a website visitor waiting for a person or, where your receptionist answers texts or WhatsApp messages, a conversation there your team took over or a customer who asked there for a person. **Urgent** marks a request the caller said was urgent. Each item's title sums up the request and names the customer, and below it come the number to call back, when the caller left one, and when the item came in. A **Cancellation** names the appointment when the request matched one, with **Approve cancellation** for owners, admins and schedulers, or says that no upcoming appointment matches the request or that the appointment is already cancelled. The title of an item that came from a call opens that call's page. When nothing is waiting, the section says **No action required**.
 
 ## What you see on the Home screen (continued)
 
@@ -86,7 +86,7 @@ Home updates by itself while it is open. A new call, message, booking or cancell
 - The numbers at the top compare the last 30 days with the 30 days before them, which the screen calls last month. When the 30 days before had no calls or no bookings, that number's change shows as **+100.0% from last month**.
 - **Action required** lists at most six items at a time, newest first. Its count is the number of items listed, plus one for the line counting unanswered questions when it shows. Older items appear as newer ones are dealt with.
 - A message the receptionist took for your team on a call is one item, however many messages the caller left. Each request to cancel an appointment is an item of its own.
-- A **Handoff** leaves the list when someone selects **Resume AI** for the conversation on the **Messages** screen, when the conversation is closed or archived, or when the receptionist takes the conversation back: a website chat, for example, when nobody from the team joined within 3 minutes, and a text conversation when the customer texts after your team has said nothing there for 12 hours.
+- A **Handoff** leaves the list when someone selects **Resume AI** for the conversation on the **Messages** screen, when the conversation is closed or archived, or when the receptionist takes the conversation back: a website chat, for example, when nobody from the team joined within 3 minutes, and a text or WhatsApp conversation when the customer writes after your team has said nothing there for 12 hours.
 
 ## Good to know about the Home screen (continued)
 
@@ -96,7 +96,7 @@ Home updates by itself while it is open. A new call, message, booking or cancell
 
 ## An item in Action required doesn't open anything when I select it. Why? (Home screen)
 
-Only an item that came from a call opens that call's page, where you can mark it done. A **Handoff** is a conversation, so open it on the **Messages** screen. A message the receptionist took in a website chat isn't linked to a call, so its title doesn't open anything either.
+Only an item that came from a call opens that call's page, where you can mark it done. A **Handoff** is a conversation, so open it on the **Messages** screen. A message the receptionist took in a website chat, by text or on WhatsApp isn't linked to a call, so its title doesn't open anything either.
 
 ## An item in Action required only says it expired. What happened? (Home screen)
 

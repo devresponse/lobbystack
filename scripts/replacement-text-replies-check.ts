@@ -186,7 +186,7 @@ async function main(): Promise<void> {
     const overCap = scriptedWriter([{ text: "Sure." }]);
     await runJob(capped, overCap);
     assert((await runOf(capped))?.reason === "cap_conversation_hour" && overCap.calls() === 0, "The conversation's hourly cap didn't hold.");
-    assert(await alerted(`pausedSms:cap:${busyConversation.id}:${businessToday()}`), "The team wasn't told the cap paused the conversation.");
+    assert(await alerted(`pausedSms:cap:cap_conversation_hour:${busyConversation.id}:${businessToday()}`), "The team wasn't told the cap paused the conversation.");
 
     // Another business's texts are untouched: the stopper's STOP to this business doesn't stop the other's texts, its text queues its own job, and a job naming it under this business does nothing.
     const elsewhere = await text(stopper, "Do you have openings today?", { business: otherBusinessId, to: otherNumber });

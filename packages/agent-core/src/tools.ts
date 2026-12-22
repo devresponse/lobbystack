@@ -18,7 +18,7 @@ import {
   type ReceptionistSearchResult,
   type UnavailableReason,
 } from "@lobbystack/domain";
-import { canTextNumber, isBusinessOpen, isTransferPermitted, normalizeAppointmentChangePolicy, normalizeBookingMode, openStatus, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
+import { canTextNumber, isBusinessOpen, isTextChannel, isTransferPermitted, normalizeAppointmentChangePolicy, normalizeBookingMode, openStatus, type BusinessContextSnapshot, type InterfaceLocale, type TextChannel } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { tool, type ToolSet } from "ai";
 import { DateTime } from "luxon";
@@ -36,9 +36,10 @@ import { createWebAddressTools, type WebAddressHooks } from "./webAddresses";
 
 /**
  * Where the conversation happens. Phone calls know the caller's number, and
- * texts (`sms`, answered by the reply job) the number the customer texts from.
+ * texts and WhatsApp messages (`sms` and `whatsapp`, answered by the reply
+ * job) the number the customer writes from.
  */
-export type AgentChannel = "voice" | "web_voice" | "web_chat" | "sms";
+export type AgentChannel = "voice" | "web_voice" | "web_chat" | TextChannel;
 
 /**
  * Where a GPT-Live call comes from: a phone line, or a web browser (the
@@ -531,7 +532,7 @@ export function createReceptionistTools(context: AgentToolContext): ToolSet {
   // theirs from the call summary instead (the worker's finalizeSession job),
   // since GPT-Live can say it doesn't know without asking this agent. Prospect
   // demos aren't the business's visitors, so they're skipped.
-  if ((channel === "web_chat" || channel === "sms") && !context.intakeOnly) {
+  if ((channel === "web_chat" || isTextChannel(channel)) && !context.intakeOnly) {
     tools.noteUnansweredQuestion = tool({
       description: "Save a visitor's question about the business that your tools and the business facts can't answer, so the team can add the answer. Call it before you tell them you don't have that information. Give the question as one short, self-contained sentence.",
       inputSchema: z.object({ question: z.string() }),

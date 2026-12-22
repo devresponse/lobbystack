@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 
 import type { DatabaseTransaction } from "@lobbystack/db";
-import { getBusinessPublicProfileSettings, hasMinimumRole, requireBusinessMembership, textReplyNumberInTransaction, updateBusinessPublicProfile, type PublicProfileSettingsView } from "@lobbystack/domain";
+import { getBusinessPublicProfileSettings, hasMinimumRole, onlineWhatsAppNumberInTransaction, requireBusinessMembership, textReplyNumberInTransaction, updateBusinessPublicProfile, type PublicProfileSettingsView } from "@lobbystack/domain";
 import { publicProfileSettingsSchema } from "@lobbystack/shared";
 
 import { asApiResponse, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { publicProfileUrl } from "@/lib/public-profile-page";
-import { textRepliesEnabled } from "@/lib/text-replies-setting";
+import { textRepliesEnabled, whatsappRepliesEnabled } from "@/lib/text-replies-setting";
 
 export const dynamic = "force-dynamic";
 
@@ -15,10 +15,13 @@ export const dynamic = "force-dynamic";
 // textNumber, the number the receptionist answers texts at while the
 // deployment answers texts (AI_TEXT_REPLIES_ENABLED), else null: Settings →
 // QR code can print it on a sign (docs/features/public-profile-and-qr.md).
+// whatsappNumber is the same for WhatsApp (docs/features/whatsapp.md): the
+// business's number there while AI_WHATSAPP_REPLIES_ENABLED is on.
 
 async function withUrl(tx: DatabaseTransaction, businessId: string, view: PublicProfileSettingsView, canEdit: boolean) {
   const textNumber = textRepliesEnabled() ? await textReplyNumberInTransaction(tx, { businessId }) : null;
-  return { ...view, url: publicProfileUrl(view.slug), canEdit, textNumber };
+  const whatsappNumber = whatsappRepliesEnabled() ? await onlineWhatsAppNumberInTransaction(tx, { businessId }) : null;
+  return { ...view, url: publicProfileUrl(view.slug), canEdit, textNumber, whatsappNumber };
 }
 
 export async function GET(request: Request) {

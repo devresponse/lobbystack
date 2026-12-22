@@ -680,6 +680,32 @@ describe("inviting texts on a sign", () => {
     expect(within(preview()).queryByText(/^Or text/)).toBeNull();
   });
 
+  it("invites WhatsApp messages too where the business is on WhatsApp, on the same line for the same number", async () => {
+    const lawnSign = link("Lawn sign", SALES.id, { code: "k7m3qx" });
+    await setup({ links: [lawnSign], profile: { ...view(), textNumber: TEXTS, whatsappNumber: TEXTS } });
+    await within(linksCard()).findByText("Lawn sign");
+    const whatsapp = () => within(signCard()).getByRole("checkbox", { name: "Invite WhatsApp messages" });
+    expect(whatsapp().getAttribute("aria-checked")).toBe("false");
+    expect(within(signCard()).getByText("Prints your WhatsApp number, (604) 555-0100, under the call to scan.")).toBeTruthy();
+
+    await userEvent.click(whatsapp());
+    expect(within(preview()).getByText("Or WhatsApp us at (604) 555-0100").textContent).toBe("Or WhatsApp us at (604)\u00a0555-0100");
+    await userEvent.click(invite());
+    expect(within(preview()).getByText("Or text or WhatsApp us at (604) 555-0100")).toBeTruthy();
+    await userEvent.click(within(linksCard()).getByRole("button", { name: "Lawn sign" }));
+    expect(within(preview()).getByText("Or text or WhatsApp K7M3QX to (604) 555-0100")).toBeTruthy();
+    await userEvent.click(invite());
+    expect(within(preview()).getByText("Or WhatsApp K7M3QX to (604) 555-0100")).toBeTruthy();
+    expect(within(signCard()).getByText("Prints your WhatsApp number, (604) 555-0100, with this link's code: a message with the code goes to the receptionist this link opens.")).toBeTruthy();
+  });
+
+  it("prints both numbers where the business texts from one and is on WhatsApp with another", async () => {
+    await setup({ profile: { ...view(), textNumber: TEXTS, whatsappNumber: "+12125550123" } });
+    await userEvent.click(invite());
+    await userEvent.click(within(signCard()).getByRole("checkbox", { name: "Invite WhatsApp messages" }));
+    expect(printed()).toContain("Or text us at (604)\u00a0555-0100 · Or WhatsApp us at (212)\u00a0555-0123");
+  });
+
   it("leaves it off an external link's sign, since no receptionist answers there", async () => {
     const menu = externalLink("Menu", "https://example.com/menu", { code: "m3nu4x" });
     await setup({ links: [menu], profile: { ...view(), textNumber: TEXTS } });
@@ -696,6 +722,7 @@ describe("inviting texts on a sign", () => {
     await setup({ links: [link("Lawn sign", SALES.id, { code: "k7m3qx" })] });
     await within(linksCard()).findByText("Lawn sign");
     expect(within(signCard()).queryByRole("checkbox", { name: "Invite texts" })).toBeNull();
+    expect(within(signCard()).queryByRole("checkbox", { name: "Invite WhatsApp messages" })).toBeNull();
   });
 
   it("writes a number in another country's format as the world dials it", async () => {

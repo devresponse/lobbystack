@@ -34,6 +34,7 @@ function rows(overrides: Partial<PublicProfileRows> = {}, profile: Partial<Publi
     services: [{ id: "s1", name: "Check-up and cleaning", localizedNames: { fr: "Examen et nettoyage", es: "ignored" }, description: "Exam and a cleaning. ", durationMinutes: 60 }],
     phone: "+16045550142",
     text: { number: "+16045550142", code: null },
+    whatsapp: null,
     widgetKey: { keyValue: "wk_live_abc", status: "active" },
     ...overrides,
   };
@@ -45,7 +46,7 @@ describe("the public profile's shape", () => {
   it("has a fixed set of fields", () => {
     expect(Object.keys(toPublicBusinessProfile(rows(), { now })).sort()).toEqual([
       "address", "addressUnit", "bookingMode", "category", "closures", "defaultLocale", "description", "email", "hours", "listing", "name", "nextOpening",
-      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "text", "timezone", "websiteUrl", "widgetKey", "widgetMode",
+      "personRequests", "phone", "published", "receptionist", "receptionists", "services", "showMap", "slug", "text", "timezone", "websiteUrl", "whatsapp", "widgetKey", "widgetMode",
     ]);
   });
 
@@ -76,7 +77,7 @@ describe("the public profile's shape", () => {
 
   it("leaves out the sections the owner switched off", () => {
     const profile = toPublicBusinessProfile(rows({}, { showPhone: false, showHours: false, showServices: false, showMap: false }), { now });
-    expect(profile).toMatchObject({ phone: null, text: null, hours: null, closures: null, services: null, showMap: false });
+    expect(profile).toMatchObject({ phone: null, text: null, whatsapp: null, hours: null, closures: null, services: null, showMap: false });
   });
 
   it("invites texts with the number and code the page worked out, only while the phone number shows", () => {
@@ -85,6 +86,9 @@ describe("the public profile's shape", () => {
     expect(toPublicBusinessProfile(rows({ text: null }), { now }).text).toBeNull();
     // The number is the owner's to hide, for texts as for calls.
     expect(toPublicBusinessProfile(rows({ text }, { showPhone: false }), { now }).text).toBeNull();
+    // The link to WhatsApp goes with the number too (docs/features/whatsapp.md).
+    expect(toPublicBusinessProfile(rows({ whatsapp: text }), { now }).whatsapp).toEqual(text);
+    expect(toPublicBusinessProfile(rows({ whatsapp: text }, { showPhone: false }), { now }).whatsapp).toBeNull();
   });
 
   it("shows the widget only for an active key it can build a snippet for", () => {

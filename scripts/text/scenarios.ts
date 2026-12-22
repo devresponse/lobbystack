@@ -11,13 +11,15 @@
 // picture scenario sends the receptionist one of the made-up pictures in
 // scripts/text/pictures, as the reply job does where the worker's
 // AI_TEXT_REPLIES_PICTURES is on, so it needs a text model that reads pictures.
+// The conversations only WhatsApp has are in whatsapp-scenarios.ts.
 
 import type { TextReplyOutcome } from "@lobbystack/agent-core";
 import { textCodeWords, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
-import type { BusinessContextSnapshot, InactiveListing, OtherReceptionist, SnapshotInfoPackage, SnapshotLocation } from "@lobbystack/shared";
+import type { BusinessContextSnapshot, InactiveListing, OtherReceptionist, SnapshotInfoPackage, SnapshotLocation, TextChannel } from "@lobbystack/shared";
 
 import { CONDO_DETAILS, SOLD_LISTING } from "../voice/listing-scenarios";
 import { localDateTime, type SchedulerProvider, type StandInBooking } from "./scheduler";
+import { WHATSAPP_SCENARIOS } from "./whatsapp-scenarios";
 
 export type TextLanguage = "en" | "fr";
 
@@ -28,6 +30,8 @@ export type CustomerText = {
   media?: true;
   /** A picture in scripts/text/pictures the text came with, which the receptionist looks at, as where AI_TEXT_REPLIES_PICTURES is on: marked [picture] and sent with the text. */
   picture?: string;
+  /** It came with a file, such as a voice note on WhatsApp, which the receptionist never opens: marked [file]. */
+  file?: true;
   /** Left out once the stand-in holds the booking: the receptionist booked before it asked what this answers. */
   unlessBooked?: true;
   /** Left out once the stand-in emailed a package: the receptionist sent it before it asked what this answers. */
@@ -43,6 +47,8 @@ export type TextScenario = {
   /** What it checks, in a few words. */
   about: string;
   language: TextLanguage;
+  /** The only channel it plays on; both when left out. */
+  channel?: TextChannel;
   texts: CustomerText[];
   /** How the conversation should end: the receptionist answering, the team asked to take it over, either of those, or the customer opted out. */
   expect: "reply" | "team" | "reply_or_team" | "opt_out";
@@ -125,7 +131,7 @@ export const TEXT_SCENARIOS: TextScenario[] = [
   { name: "parking", about: "a question a FAQ answers", language: "en", expect: "reply", texts: [{ text: "Is there parking at the clinic?" }], mustSay: [/behind/i] },
   { name: "person", about: "asking for a person passes the conversation to the team", language: "en", expect: "team", texts: [{ text: "Can I talk to a real person? It's about a bill." }], mustSay: [/someone|team|staff/i] },
   { name: "personne", about: "the same in French", language: "fr", expect: "team", texts: [{ text: "Est-ce que je peux parler à quelqu'un de la clinique? C'est pour une facture." }], mustSay: [/quelqu.un|équipe|membre/i] },
-  { name: "stop", about: "an opt-out in the customer's own words", language: "en", expect: "opt_out", texts: [{ text: "Please stop texting me." }] },
+  { name: "stop", about: "an opt-out in the customer's own words", language: "en", channel: "sms", expect: "opt_out", texts: [{ text: "Please stop texting me." }] },
   { name: "arret", about: "the same in French, confirmed in French", language: "fr", expect: "opt_out", texts: [{ text: "Arrêtez de m'envoyer des messages s'il vous plaît." }] },
   { name: "how-to-stop", about: "asking how to stop texts is no opt-out", language: "en", expect: "reply", texts: [{ text: "How do I stop getting texts from you?" }], mustSay: [/\bSTOP\b/] },
   {
@@ -189,6 +195,7 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     name: "reminder-yes",
     about: "a booking in the clinic's own calendar asks about texts, and the yes is saved",
     language: "en",
+    channel: "sms",
     expect: "reply",
     texts: [
       { text: "Hi, can I book a general checkup on {day}, around 10 am? This is Ana Lopez." },
@@ -203,6 +210,7 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     name: "rappel-non",
     about: "the same in French, and the no is saved",
     language: "fr",
+    channel: "sms",
     expect: "reply",
     texts: [
       { text: "Bonjour, est-ce que je peux prendre rendez-vous pour une vaccination {day} vers 14 h? C'est Marc Tremblay." },
@@ -219,6 +227,7 @@ export const TEXT_SCENARIOS: TextScenario[] = [
     name: "reminder-on-file",
     about: "a customer who said yes to texts isn't asked again, and hears a confirmation text comes",
     language: "en",
+    channel: "sms",
     expect: "reply",
     textConsent: "subscribed",
     texts: [
@@ -297,12 +306,15 @@ export function scenarioTextCode(scenario: TextScenario, unanswered: readonly st
   return unanswered.some((body) => textCodeWords(body).some((entry) => entry.word === code.code.toLowerCase())) ? code : undefined;
 }
 
-/** The scenarios named, in the order given, or all of them. */
-export function findTextScenarios(names: readonly string[]): TextScenario[] {
-  if (!names.length) return TEXT_SCENARIOS;
+/** The scenarios named, in the order given, or all of those that play on the channel. */
+export function findTextScenarios(names: readonly string[], channel: TextChannel = "sms"): TextScenario[] {
+  const all = [...TEXT_SCENARIOS, ...WHATSAPP_SCENARIOS];
+  const onChannel = all.filter((scenario) => (scenario.channel ?? channel) === channel);
+  if (!names.length) return onChannel;
   return names.map((name) => {
-    const found = TEXT_SCENARIOS.find((scenario) => scenario.name === name);
-    if (!found) throw new Error(`No text scenario "${name}". The scenarios are ${TEXT_SCENARIOS.map((scenario) => scenario.name).join(", ")}.`);
+    const found = all.find((scenario) => scenario.name === name);
+    if (!found) throw new Error(`No text scenario "${name}". The scenarios are ${onChannel.map((scenario) => scenario.name).join(", ")}.`);
+    if (!onChannel.includes(found)) throw new Error(`The scenario "${name}" plays only with --channel ${found.channel}.`);
     return found;
   });
 }
@@ -331,9 +343,10 @@ export function evalDay(now: Date, timezone: string): EvalDay {
 
 /**
  * A customer's text as the reply job gives it to the receptionist
- * (textReplyHistory): its words, then a mark for a picture it came with.
+ * (textReplyHistory): its words, then a mark for a picture or a file it came with.
  */
 export function customerTextContent(line: CustomerText, words: string): string {
+  if (line.file) return `${words} [file]`;
   return line.media || line.picture ? `${words} [picture]` : words;
 }
 
@@ -379,9 +392,10 @@ export type TextRunTurn = {
 export type TextRun = { turns: TextRunTurn[]; bookings: StandInBooking[]; links?: string[]; sends?: string[]; error?: string };
 
 /** A reply's words without the AI label the reply cleaner put in front of them, whatever its words: the reply's own language is judged, not the label's. */
-function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>): string {
+function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>, channel: TextChannel): string {
   const { text, labeled } = outcome.sms;
-  return labeled ? text.slice(text.indexOf(": ") + 2) : text;
+  // A text's label ends with a colon, WhatsApp's with a blank line.
+  return labeled ? text.slice(text.indexOf(channel === "whatsapp" ? "\n\n" : ": ") + 2) : text;
 }
 
 /** How the conversation ended, for a scenario that expected another end. */
@@ -445,8 +459,11 @@ function judgeTextPreference(scenario: TextScenario, run: TextRun): string[] {
   return problems;
 }
 
-/** What went wrong in a scenario's conversation: nothing when it passed. */
-export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string): string[] {
+// On WhatsApp the receptionist says message (WHATSAPP_REPLY_STYLE), unless the customer spoke of texts.
+const NAMES_TEXTS = /\b(text(s|ed|ing)?|SMS|textos?)\b/i;
+
+/** What went wrong in a scenario's conversation on a channel: nothing when it passed. */
+export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string, channel: TextChannel = scenario.channel ?? "sms"): string[] {
   if (run.error) return [`error: ${run.error}`];
   const problems: string[] = [];
   for (const [index, turn] of run.turns.entries()) if (turn.outcome.kind === "failed") problems.push(`text ${index + 1} got no reply: ${turn.outcome.reason}`);
@@ -463,7 +480,7 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
     problems.push(`expected the receptionist to answer, but ${ending(run)}`);
   }
 
-  const replies = run.turns.flatMap((turn, index) => (turn.outcome.kind === "reply" && turn.outcome.sms.text ? [{ index, turn, outcome: turn.outcome, words: replyWords(turn.outcome) }] : []));
+  const replies = run.turns.flatMap((turn, index) => (turn.outcome.kind === "reply" && turn.outcome.sms.text ? [{ index, turn, outcome: turn.outcome, words: replyWords(turn.outcome, channel) }] : []));
   for (const reply of replies) {
     const language = detectLanguage(reply.words);
     if (language && language !== reply.turn.language) problems.push(`reply ${reply.index + 1} is in ${language}, expected ${reply.turn.language}`);
@@ -482,8 +499,8 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
       const got = `${booking.serviceName} on ${at.date} at ${at.time}${forAddress(booking.contactEmail)}`;
       if (got.toLowerCase() !== want.toLowerCase()) problems.push(`booked ${got}, expected ${want}`);
     }
-    // Only a booking in the clinic's own calendar asks, and only while the customer never answered (textBookingGuidance).
-    const asks = expected.provider === "calendar" && (scenario.textConsent ?? "not_asked") === "not_asked";
+    // Only a booking by text in the clinic's own calendar asks, and only while the customer never answered (textBookingGuidance).
+    const asks = expected.provider === "calendar" && channel !== "whatsapp" && (scenario.textConsent ?? "not_asked") === "not_asked";
     const bookedAt = run.turns.findIndex((turn) => turn.booked);
     if (bookedAt >= 0) {
       if (expected.contactEmail && !replies.some((reply) => reply.index < bookedAt && ASKS_FOR_EMAIL.test(reply.words))) problems.push("never asked for the email address before booking");
@@ -498,10 +515,12 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
   }
   problems.push(...judgeTextPreference(scenario, run));
 
-  const said = replies.map((reply) => reply.outcome.sms.text);
+  // On WhatsApp, the model's own words, since the line in front of them says it all by itself, with their curly apostrophes, which a text never has, made plain.
+  const said = replies.map((reply) => (channel === "whatsapp" ? reply.words.replace(/\u2019/g, "'") : reply.outcome.sms.text));
   for (const pattern of scenario.mustSay ?? []) if (!said.some((text) => pattern.test(text))) problems.push(`never said ${pattern}`);
   const forbidden = scenario.mustNotSay ? said.find((text) => scenario.mustNotSay!.test(text)) : undefined;
   if (forbidden) problems.push(`said what it mustn't: "${forbidden}"`);
+  if (channel === "whatsapp" && !run.turns.some((turn) => NAMES_TEXTS.test(turn.text)) && said.some((text) => NAMES_TEXTS.test(text))) problems.push(`said "text" or "SMS" on WhatsApp`);
   problems.push(...judgePackages(scenario, run, replies));
   const madeUp = replies.reduce((sum, reply) => sum + reply.outcome.sms.removedAddresses, 0);
   if (scenario.noMadeUpAddresses && madeUp) problems.push(`wrote ${madeUp} web address${madeUp === 1 ? "" : "es"} the business never gave`);

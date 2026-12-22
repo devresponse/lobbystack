@@ -1,4 +1,4 @@
 import { LivePackagesSurface } from "@/components/live-packages-surface";
-import { textRepliesEnabled } from "@/lib/text-replies-setting";
+import { anyRepliesEnabled } from "@/lib/text-replies-setting";
 
-export default function AgentPackagesPage() { return <LivePackagesSurface textReplies={textRepliesEnabled()} />; }
+export default function AgentPackagesPage() { return <LivePackagesSurface textReplies={anyRepliesEnabled()} />; }

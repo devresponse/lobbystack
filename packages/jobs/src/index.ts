@@ -81,7 +81,7 @@ export function createQueue(
   });
 }
 
-const longRetryJobTypes: ReadonlySet<JobType> = new Set<JobType>(["billing.syncUsage", "billing.reconcile", "notification.dispatch", "billing.endPromoPlan", "billing.expirePacks", "conversation.finalizeSession", "conversation.translate", "survey.fill", "survey.sortCohorts", "package.send", "billing.revokeSubscription", "billing.endPlanForPack", "billing.closePackCheckout", "billing.ensureOverage", "billing.changeSubscription", "phoneNumber.releaseDeleted", "privacy.deleteStoredObjects"]);
+const longRetryJobTypes: ReadonlySet<JobType> = new Set<JobType>(["billing.syncUsage", "billing.reconcile", "notification.dispatch", "billing.endPromoPlan", "billing.expirePacks", "conversation.finalizeSession", "conversation.translate", "survey.fill", "survey.sortCohorts", "package.send", "sms.answer", "billing.revokeSubscription", "billing.endPlanForPack", "billing.closePackCheckout", "billing.ensureOverage", "billing.changeSubscription", "phoneNumber.releaseDeleted", "privacy.deleteStoredObjects"]);
 
 export async function enqueueJob(
   queue: Queue<JobEnvelope>,
@@ -105,8 +105,8 @@ export async function enqueueJob(
   // a call's draw, a refund or a dispute queued, so the owners hear that day,
   // and a call's summary, the translation of a call or chat, the reading of a
   // survey call's answers, the sorting of a survey's responses into its
-  // cohorts and an info package email someone asked for ride out a provider
-  // or database outage, or Polar's
+  // cohorts, an info package email someone asked for and the receptionist's
+  // reply to a text ride out a provider or database outage, or Polar's
   // "a change is still pending", for about 3 hours instead; the billing sweep
   // queues billing work again after that, and the next daily run a pack's. So
   // do the jobs a deleted business leaves: ending its plan, and releasing its

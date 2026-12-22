@@ -189,6 +189,14 @@ describe("enqueueJob job ids", () => {
     expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
   });
 
+  it("retries the receptionist's reply to a text for hours on its own queue, since nothing else finds a text left without an answer or an alert", async () => {
+    expect(queueForJobType["sms.answer"]).toBe("text-replies");
+    const { queue, add } = createQueueStub("text-replies");
+    await enqueueJob(queue, { type: "sms.answer", businessId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3e", payload: { messageId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f42" }, idempotencyKey: "message:3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f42:answer" });
+    const [, , options] = add.mock.calls[0] as unknown as [string, unknown, Record<string, unknown>];
+    expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
+  });
+
   it("retries an info package email for hours on the default queue, since the person who asked for it was told it is on its way", async () => {
     expect(queueForJobType["package.send"]).toBe("default");
     const { queue, add } = createQueueStub("default");

@@ -2,7 +2,7 @@ import { createHash, randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistHours, receptionistLocations, receptionistProfiles, services, staff, textReplySettings, users, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businessHours, businessMemberships, businessPublicProfiles, businesses, closures, createDatabaseClient, outboxMessages, phoneNumbers, receptionistHours, receptionistLocations, receptionistProfiles, services, staff, textReplySettings, users, whatsappSenders, widgetKeys, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import type { PublicProfileSettings } from "@lobbystack/shared";
 
 import { getBusinessPublicProfileSettings, getPublicBusinessProfile, getPublicProfilePage, resolvePublicProfileBusiness, saveOnboardingAddressInTransaction, savePublicProfileInTransaction, updateBusinessPublicProfile } from "./publicProfiles";
@@ -468,25 +468,35 @@ describe.skipIf(!client)("public profile pages", () => {
       await tx.insert(phoneNumbers).values({ businessId: fixture.businessId, e164: number, createdAt: new Date(Date.now() + 60_000) });
       const [gastown] = await tx.insert(receptionistProfiles).values({ businessId: fixture.businessId, name: "Gastown condo", handle: "gastown", sortOrder: 1, isDefault: false, greeting: "Hi", tone: "warm", bookingPolicy: "Book", transferMode: "on_request" }).returning({ id: receptionistProfiles.id });
       await tx.insert(receptionistLocations).values({ businessId: fixture.businessId, receptionistId: gastown!.id, streetName: "Sample Street", city: "Vancouver", countryCode: "CA", listingId: "R0000001" });
-      const text = async (handle: string | null) => {
+      const invite = async (handle: string | null, link: "text" | "whatsapp") => {
         await fixture.as("lobbystack_worker");
         try {
           const found = await getPublicProfilePage({ db: oneTransactionAtATime(tx) }, { slug: fixture.slug, handle });
-          return found?.kind === "page" ? found.profile.text : "no page";
+          return found?.kind === "page" ? found.profile[link] : "no page";
         } finally {
           await fixture.as(null);
         }
       };
+      const text = (handle: string | null) => invite(handle, "text");
+      const whatsapp = (handle: string | null) => invite(handle, "whatsapp");
 
       // Answer texts is off, as every business starts.
       expect(await text(null)).toBeNull();
       await tx.insert(textReplySettings).values({ businessId: fixture.businessId, mode: "always" });
       expect(await text(null)).toEqual({ number, code: null });
       expect(await text("gastown")).toEqual({ number, code: "R0000001" });
-      // The owner hides the number: no page shows it, for texts either.
+      // A business on WhatsApp has a link there beside it, by its own switches (docs/features/whatsapp.md).
+      expect(await whatsapp("gastown")).toBeNull();
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      await tx.insert(whatsappSenders).values({ businessId: fixture.businessId, e164: number });
+      await tx.update(textReplySettings).set({ whatsappMode: "always" }).where(eq(textReplySettings.businessId, fixture.businessId));
+      expect(await whatsapp(null)).toEqual({ number, code: null });
+      expect(await whatsapp("gastown")).toEqual({ number, code: "R0000001" });
+      // The owner hides the number: no page shows it, for texts or WhatsApp either.
       await fixture.save(fixture.ownerId, fixture.settings({ showPhone: false }));
       expect(await text(null)).toBeNull();
       expect(await text("gastown")).toBeNull();
+      expect(await whatsapp("gastown")).toBeNull();
     });
   });
 

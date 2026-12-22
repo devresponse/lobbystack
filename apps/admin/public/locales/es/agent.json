@@ -426,10 +426,16 @@
       "keptWithTeam_many": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo.",
       "keptWithTeam_other": "Guardado. Las {{count}} conversaciones en las que su equipo escribió en las últimas 12 horas siguen con su equipo."
     },
+    "answerWhatsapp": {
+      "label": "Responder en WhatsApp",
+      "hint": "Su recepcionista responde a los mensajes que los clientes envían al {{number}} por WhatsApp desde números de Canadá y Estados Unidos, como responde a los SMS, y también sigue allí sus instrucciones de SMS. Los demás mensajes quedan para su equipo. Un mensaje de su equipo toma el control de la conversación. Reanudar IA en Mensajes se la devuelve, y también un mensaje del cliente después de 12 horas sin mensajes de su equipo en esa conversación."
+    },
     "receptionistTexts": {
       "label": "Responder a sus SMS",
       "hint": "Con Responder a los SMS activado, este agente de IA responde a los SMS que le llegan. Desactívelo para dejárselos a su equipo.",
-      "businessOff": "Responder a los SMS está desactivado, en Comunes a todos los agentes de IA, así que por ahora su equipo responde a todos los SMS."
+      "whatsapp": "Con las respuestas activadas para los SMS o WhatsApp, este agente de IA responde a los mensajes que le llegan por ahí. Desactívelo para dejárselos a su equipo.",
+      "businessOff": "Responder a los SMS está desactivado, en Comunes a todos los agentes de IA, así que por ahora su equipo responde a todos los SMS.",
+      "whatsappBusinessOff": "Las respuestas a los SMS y en WhatsApp están desactivadas, en Comunes a todos los agentes de IA, así que por ahora su equipo responde a todos los mensajes."
     },
     "greeting": {
       "label": "Saludo",

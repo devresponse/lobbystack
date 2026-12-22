@@ -10,7 +10,9 @@ export function canTextNumber(from: string | null | undefined, to: string | null
 // Twilio errors that fail the same way on every retry: an invalid number (21211),
 // a country the account can't text (21408), an unsubscribed recipient (21610),
 // a number the sender can't reach (21612) and a number that can't get texts (21614).
-const PERMANENT_SMS_ERROR_CODES = new Set([21211, 21408, 21610, 21612, 21614]);
+// On WhatsApp: no such customer (63003, 63024), one who hasn't joined Twilio's
+// sandbox (63015) and one who last wrote more than a day ago (63016).
+const PERMANENT_SMS_ERROR_CODES = new Set([21211, 21408, 21610, 21612, 21614, 63003, 63015, 63016, 63024]);
 
 /** The Twilio error code of a failed SMS send, when it has one. */
 export function smsErrorCode(error: unknown): number | undefined {
@@ -27,9 +29,10 @@ export function permanentSmsErrorCode(error: unknown): number | undefined {
 /**
  * Why a text can't go to a contact: they have no phone number, the business
  * blocked them, they texted STOP, they never agreed to texts and never texted
- * the conversation, or the business has no number that can send texts.
+ * the conversation, or the business has no number that can send texts. On
+ * WhatsApp, also that they last wrote more than a day ago ("window_closed").
  */
-export type SmsHoldReason = "no_phone" | "blocked" | "opted_out" | "no_consent" | "no_sender";
+export type SmsHoldReason = "no_phone" | "blocked" | "opted_out" | "no_consent" | "no_sender" | "window_closed";
 
 /**
  * Why a text failed before it went out: it was held, Twilio refused the number
@@ -42,10 +45,13 @@ export type SmsFailureReason = SmsHoldReason | "rejected" | "region_blocked" | "
 /** Twilio's error for a text a carrier, or Twilio, filtered as possible spam or against its rules: it reaches nobody. */
 export const CARRIER_FILTERED_ERROR_CODE = 30007;
 
+/** Twilio's error for a WhatsApp message sent more than 24 hours after the customer last wrote (WHATSAPP_WINDOW_MS). */
+export const WHATSAPP_WINDOW_ERROR_CODE = 63016;
+
 /** How a text failed before it went out, as the worker records it. */
 export type SmsFailure = { held: SmsHoldReason } | { rejected: number } | { unsent: number | undefined };
 
-const SMS_HOLD_REASONS: ReadonlySet<string> = new Set<SmsHoldReason>(["no_phone", "blocked", "opted_out", "no_consent", "no_sender"]);
+const SMS_HOLD_REASONS: ReadonlySet<string> = new Set<SmsHoldReason>(["no_phone", "blocked", "opted_out", "no_consent", "no_sender", "window_closed"]);
 
 /**
  * The provider status a text keeps when it fails before it goes out:
@@ -69,12 +75,16 @@ export function deliveryProviderStatus(status: string, errorCode: string | numbe
   return (normalized === "undelivered" || normalized === "failed") && /^\d+$/.test(code) ? `${normalized}:${code}` : normalized;
 }
 
-/** Why a text failed before it went out, or that a carrier filtered it, read from its provider status. Null for any other text. */
+/** Twilio's word, once it took a WhatsApp message, that the number can't get any: it isn't on WhatsApp, or hasn't joined the sandbox. */
+const WHATSAPP_REJECTED = /^(?:failed|undelivered):(?:63003|63015|63024)$/;
+
+/** Why a text failed before it went out, or that a carrier filtered it or WhatsApp refused it, read from its provider status. Null for any other text. */
 export function smsFailureReason(providerStatus: string | null | undefined): SmsFailureReason | null {
   if (providerStatus === `undelivered:${CARRIER_FILTERED_ERROR_CODE}` || providerStatus === `failed:${CARRIER_FILTERED_ERROR_CODE}`) return "filtered";
+  if (providerStatus?.endsWith(`:${WHATSAPP_WINDOW_ERROR_CODE}`)) return "window_closed";
   // 21408: the business's Twilio account isn't allowed to text that country.
   if (providerStatus === "rejected:21408") return "region_blocked";
-  if (providerStatus?.startsWith("rejected:")) return "rejected";
+  if (providerStatus?.startsWith("rejected:") || WHATSAPP_REJECTED.test(providerStatus ?? "")) return "rejected";
   if (providerStatus === "unsent" || providerStatus?.startsWith("unsent:")) return "unsent";
   const held = providerStatus?.startsWith("held:") ? providerStatus.slice("held:".length) : "";
   return SMS_HOLD_REASONS.has(held) ? held as SmsHoldReason : null;

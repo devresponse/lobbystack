@@ -271,6 +271,7 @@
       "phone": "Numéro de téléphone",
       "phoneHint": "Le numéro auquel les appelants joignent votre réceptionniste.",
       "phoneTextHint": "Le numéro auquel les appelants joignent votre réceptionniste. Tant qu'elle répond aux textos, la page a aussi un bouton pour lui envoyer un texto au {{number}}.",
+      "phoneWhatsappHint": "Tant qu'elle répond sur WhatsApp, la page a aussi un lien pour lui écrire sur WhatsApp.",
       "hours": "Heures d'ouverture",
       "hoursHint": "Avec l'indication ouvert ou fermé en ce moment.",
       "editHours": "Modifier les heures",
@@ -456,6 +457,11 @@
       "hint": "Imprime votre numéro de textos, {{number}}, sous l'invitation à scanner.",
       "hintCode": "Imprime votre numéro de textos, {{number}}, avec le code de ce lien : un texto qui contient le code va à la réceptionniste que ce lien ouvre."
     },
+    "whatsapp": {
+      "label": "Inviter à écrire sur WhatsApp",
+      "hint": "Imprime votre numéro WhatsApp, {{number}}, sous l'invitation à scanner.",
+      "hintCode": "Imprime votre numéro WhatsApp, {{number}}, avec le code de ce lien : un message qui contient le code va à la réceptionniste que ce lien ouvre."
+    },
     "language": {
       "label": "Langue",
       "hint": "La langue des mots imprimés sur l'affiche."
@@ -481,7 +487,11 @@
       "answeredBy": "Accueil assuré par <brand>{{appName}}</brand>",
       "codeBy": "Code QR par <brand>{{appName}}</brand>",
       "textUs": "Ou textez-nous au {{number}}",
-      "textCode": "Ou textez {{code}} au {{number}}"
+      "textCode": "Ou textez {{code}} au {{number}}",
+      "whatsappUs": "Ou écrivez-nous sur WhatsApp au {{number}}",
+      "whatsappCode": "Ou envoyez {{code}} sur WhatsApp au {{number}}",
+      "textOrWhatsappUs": "Ou écrivez-nous par texto ou sur WhatsApp au {{number}}",
+      "textOrWhatsappCode": "Ou envoyez {{code}} par texto ou sur WhatsApp au {{number}}"
     },
     "chart": {
       "title": "Scans par jour",
@@ -765,8 +775,8 @@
       "packBlockedDescription": "Plus aucune minute. Les appels sonnent occupé jusqu'à l'achat d'un autre pack de minutes.",
       "packAllowanceBlockedDescription": "Plus rien de disponible. Achetez un autre pack de minutes pour en avoir plus.",
       "aiSmsTitle": "Réponses IA aux SMS",
-      "aiSmsBlockedDescription": "Il n'en reste plus ce mois-ci. Votre équipe répond aux nouveaux SMS jusqu'à la remise à zéro.",
-      "packAiSmsBlockedDescription": "Plus rien de disponible. Votre équipe répond aux nouveaux SMS jusqu'à l'achat d'un autre pack de minutes.",
+      "aiSmsBlockedDescription": "Il n'en reste plus ce mois-ci. Votre équipe répond aux nouveaux messages jusqu'à la remise à zéro.",
+      "packAiSmsBlockedDescription": "Plus rien de disponible. Votre équipe répond aux nouveaux messages jusqu'à l'achat d'un autre pack de minutes.",
       "topUpLeft": "Recharges : {{left}} {{unit}} restant(s) sur {{total}}",
       "buyTopUp": "Acheter une recharge",
       "overageCount": "{{count}} au-dessus de la limite",
@@ -1034,6 +1044,7 @@
     "dialog": {
       "title": "Choisir un nouveau numéro",
       "description": "Vous pouvez changer votre numéro de téléphone une seule fois.",
+      "whatsapp": "Le nouveau numéro ne sera pas sur WhatsApp. L'actuel y reste 30 jours : d'ici là, demandez à la personne qui gère ce tableau de bord d'y connecter le nouveau.",
       "getNumberTitle": "Choisir un numéro",
       "getNumberDescription": "Choisissez un numéro que les appelants peuvent utiliser pour joindre votre réceptionniste IA."
     },
@@ -1648,12 +1659,16 @@
     "events": {
       "voiceMessage": {
         "title": "Message vocal capturé",
-        "description": "Quand un appelant laisse un message pendant un appel."
+        "description": "Quand un appelant laisse un message pendant un appel.",
+        "whatsappTitle": "Message pour votre équipe",
+        "whatsappDescription": "Quand quelqu'un laisse un message à votre équipe pendant un appel, par SMS, sur WhatsApp ou dans le clavardage du site."
       },
       "pausedSms": {
         "title": "Nouveau SMS",
         "description": "Quand un client envoie un SMS à votre numéro d’entreprise.",
-        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe."
+        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe.",
+        "whatsappTitle": "Nouveau SMS ou message WhatsApp",
+        "whatsappDescription": "Quand un client envoie un SMS à votre numéro d’entreprise ou vous écrit sur WhatsApp : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et quand un message attend une réponse de votre équipe."
       },
       "surveyCohort": {
         "title": "Réponse de sondage entrée dans une cohorte",
@@ -1665,7 +1680,9 @@
       },
       "smsFailed": {
         "title": "Notification SMS client échouée",
-        "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré."
+        "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré.",
+        "whatsappTitle": "SMS ou message WhatsApp à un client échoué",
+        "whatsappDescription": "Quand un SMS ou un message WhatsApp destiné à un client échoue ou n'est pas livré, comme une confirmation de rendez-vous."
       },
       "calendarSync": {
         "title": "Problème de synchronisation du calendrier",
@@ -1677,7 +1694,9 @@
       },
       "aiReplyFailed": {
         "title": "Réponse IA à un SMS échouée",
-        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation."
+        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation.",
+        "whatsappTitle": "Réponse IA à un SMS ou à un message WhatsApp échouée",
+        "whatsappDescription": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS ou au message WhatsApp d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau message. Aussi quand un opérateur mobile filtre l'un de ses SMS : le client ne le reçoit pas, et votre équipe reprend la conversation."
       },
       "widgetChat": {
         "title": "Nouveau message sur le clavardage du site",
@@ -1847,7 +1866,7 @@
       "appointments_read": "Lire les rendez-vous et les plages libres",
       "appointments_write": "Réserver, annuler et déplacer des rendez-vous",
       "messages_read": "Lire les messages pris par la réceptionniste",
-      "texts_read": "Lire les textos des clients et ceux qui leur sont envoyés",
+      "texts_read": "Lire les textos et les messages WhatsApp des clients, et ceux qui leur sont envoyés",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
       "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
@@ -1895,8 +1914,8 @@
       "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
       "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte",
       "info_package_sent": "Un lot d'information a été envoyé par courriel",
-      "text_received": "Un client a envoyé un texto à votre numéro d'entreprise",
-      "text_sent": "Un texto est parti vers un client"
+      "text_received": "Un client a écrit à votre numéro d'entreprise, par texto ou sur WhatsApp",
+      "text_sent": "Un texto ou un message WhatsApp est parti vers un client"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

@@ -271,6 +271,7 @@
       "phone": "Phone number",
       "phoneHint": "The number callers reach your receptionist on.",
       "phoneTextHint": "The number callers reach your receptionist on. While it answers texts, the page also has a button to text it at {{number}}.",
+      "phoneWhatsappHint": "While it answers WhatsApp messages, the page also has a link to write to it on WhatsApp.",
       "hours": "Opening hours",
       "hoursHint": "With whether you're open now.",
       "editHours": "Edit hours",
@@ -455,6 +456,11 @@
       "hint": "Prints your texting number, {{number}}, under the call to scan.",
       "hintCode": "Prints your texting number, {{number}}, with this link's code: a text with the code goes to the receptionist this link opens."
     },
+    "whatsapp": {
+      "label": "Invite WhatsApp messages",
+      "hint": "Prints your WhatsApp number, {{number}}, under the call to scan.",
+      "hintCode": "Prints your WhatsApp number, {{number}}, with this link's code: a message with the code goes to the receptionist this link opens."
+    },
     "language": {
       "label": "Language",
       "hint": "The language of the words printed on the sign."
@@ -480,7 +486,11 @@
       "answeredBy": "Answered by <brand>{{appName}}</brand>",
       "codeBy": "QR code by <brand>{{appName}}</brand>",
       "textUs": "Or text us at {{number}}",
-      "textCode": "Or text {{code}} to {{number}}"
+      "textCode": "Or text {{code}} to {{number}}",
+      "whatsappUs": "Or WhatsApp us at {{number}}",
+      "whatsappCode": "Or WhatsApp {{code}} to {{number}}",
+      "textOrWhatsappUs": "Or text or WhatsApp us at {{number}}",
+      "textOrWhatsappCode": "Or text or WhatsApp {{code}} to {{number}}"
     },
     "chart": {
       "title": "Scans per day",
@@ -744,8 +754,8 @@
       "packBlockedDescription": "No minutes left. Calls get a busy signal until you buy another pack.",
       "packAllowanceBlockedDescription": "None left. Buy another pack to get more.",
       "aiSmsTitle": "AI SMS replies",
-      "aiSmsBlockedDescription": "None left this month. Your team answers new texts until the allowance resets.",
-      "packAiSmsBlockedDescription": "None left. Your team answers new texts until you buy another pack.",
+      "aiSmsBlockedDescription": "None left this month. Your team answers new messages until the allowance resets.",
+      "packAiSmsBlockedDescription": "None left. Your team answers new messages until you buy another pack.",
       "topUpLeft": "Top-ups: {{left}} of {{total}} {{unit}} left",
       "buyTopUp": "Buy a top-up",
       "overageCount": "{{count}} over limit",
@@ -1005,6 +1015,7 @@
     "dialog": {
       "title": "Choose a new phone number",
       "description": "You can change your phone number once.",
+      "whatsapp": "The new number won't be on WhatsApp. Your current one stays there for 30 days, so ask whoever runs this dashboard to connect the new one before then.",
       "getNumberTitle": "Choose a phone number",
       "getNumberDescription": "Pick a number callers can use to reach your AI receptionist."
     },
@@ -1618,12 +1629,16 @@
     "events": {
       "voiceMessage": {
         "title": "Voice message captured",
-        "description": "When a caller leaves a message during a call."
+        "description": "When a caller leaves a message during a call.",
+        "whatsappTitle": "Message for your team",
+        "whatsappDescription": "When someone leaves a message for your team on a call, by text, on WhatsApp or in a website chat."
       },
       "pausedSms": {
         "title": "New text message",
         "description": "When a customer texts your business number.",
-        "answeredDescription": "When a customer texts your business number: once a day for each conversation your receptionist answers, and whenever a text needs a reply from your team."
+        "answeredDescription": "When a customer texts your business number: once a day for each conversation your receptionist answers, and whenever a text needs a reply from your team.",
+        "whatsappTitle": "New text or WhatsApp message",
+        "whatsappDescription": "When a customer texts your business number or writes to you on WhatsApp: once a day for each conversation your receptionist answers, and when a message needs a reply from your team."
       },
       "surveyCohort": {
         "title": "Survey response joined a cohort",
@@ -1635,7 +1650,9 @@
       },
       "smsFailed": {
         "title": "Customer SMS notification failed",
-        "description": "When an appointment confirmation or reminder SMS fails or is undelivered."
+        "description": "When an appointment confirmation or reminder SMS fails or is undelivered.",
+        "whatsappTitle": "Text or WhatsApp message to a customer failed",
+        "whatsappDescription": "When a text or WhatsApp message to a customer fails or is undelivered, such as an appointment confirmation."
       },
       "calendarSync": {
         "title": "Calendar sync issue",
@@ -1647,7 +1664,9 @@
       },
       "aiReplyFailed": {
         "title": "AI text reply failed",
-        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too. Also when a mobile carrier filters one of its replies, so the customer doesn't get it and your team gets the conversation."
+        "description": "When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too. Also when a mobile carrier filters one of its replies, so the customer doesn't get it and your team gets the conversation.",
+        "whatsappTitle": "AI reply to a text or WhatsApp message failed",
+        "whatsappDescription": "When something goes wrong while your receptionist writes a reply to a customer's text or WhatsApp message, so none is sent, and you get the new message's alert too. Also when a mobile carrier filters one of its texts, so the customer doesn't get it and your team gets the conversation."
       },
       "widgetChat": {
         "title": "New website chat message",
@@ -1817,7 +1836,7 @@
       "appointments_read": "Read appointments and open times",
       "appointments_write": "Book, cancel and reschedule appointments",
       "messages_read": "Read messages the receptionist took",
-      "texts_read": "Read the texts customers send and the texts sent to them",
+      "texts_read": "Read the texts and WhatsApp messages customers send, and those sent to them",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
@@ -1865,8 +1884,8 @@
       "survey_response_completed": "A survey response ended and is ready to read",
       "survey_response_cohort_assigned": "A survey response joined a cohort",
       "info_package_sent": "An info package was emailed to someone",
-      "text_received": "A customer texted your business number",
-      "text_sent": "A text went out to a customer"
+      "text_received": "A customer texted you or wrote to you on WhatsApp",
+      "text_sent": "A text or WhatsApp message went out to a customer"
     },
     "create": {
       "action": "Add endpoint",

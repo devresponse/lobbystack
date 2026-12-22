@@ -157,6 +157,65 @@ describe("TwilioProvider text media", () => {
   });
 });
 
+// WhatsApp messages go through the same calls, with "whatsapp:" addresses (docs/features/whatsapp.md).
+describe("TwilioProvider on WhatsApp", () => {
+  const messageSid = `SM${"d4".repeat(16)}`;
+  const fetchMock = vi.fn<typeof fetch>();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    fetchMock.mockReset();
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("sends to a customer's WhatsApp address, and during certification only to an approved phone's", async () => {
+    mocks.client.messages.create.mockResolvedValue({ sid: messageSid });
+    const message = { to: "whatsapp:+14165550123", from: "whatsapp:+14165550100", body: "fixture" };
+    expect(await provider().sendSms(message)).toEqual({ providerMessageId: messageSid });
+    expect(mocks.client.messages.create).toHaveBeenCalledExactlyOnceWith(message);
+    vi.stubEnv("LOBBYSTACK_CERTIFICATION_MODE", "true");
+    vi.stubEnv("LOBBYSTACK_CERTIFICATION_PHONES", "+14165550123");
+    expect(await provider().sendSms(message)).toEqual({ providerMessageId: messageSid });
+    for (const to of ["whatsapp:+14165550999", "whatsapp:CA.1349"]) await expect(provider().sendSms({ ...message, to })).rejects.toThrow("CERTIFICATION_RECIPIENT_BLOCKED");
+    expect(mocks.client.messages.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("counts a message as one, whatever segments Twilio names, and a text as Twilio does", async () => {
+    const priced = async (from: string, numSegments: string) => {
+      mocks.client.messages.mockReturnValue({ fetch: vi.fn().mockResolvedValue({ from, price: "-0.00500", priceUnit: "USD", numSegments }) });
+      return await provider().getMessagePricing({ providerMessageId: messageSid });
+    };
+    const price = { providerPrice: -0.005, providerPriceUnit: "usd", providerCostUsd: 0.005 };
+    expect(await priced("whatsapp:+14165550100", "4")).toEqual({ ...price, providerNumSegments: 1 });
+    expect(await priced("whatsapp:+14165550100", "0")).toEqual({ ...price, providerNumSegments: 1 });
+    expect(await priced("+14165550100", "4")).toEqual({ ...price, providerNumSegments: 4 });
+  });
+
+  it("shows the customer that a reply is being written, for the message it answers", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ success: true }));
+    await provider().showTyping({ messageSid });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith("https://messaging.twilio.com/v3/Indicators/Typing.json", {
+      method: "POST",
+      headers: { authorization: `Basic ${Buffer.from("AC_test:secret").toString("base64")}`, "content-type": "application/json" },
+      body: JSON.stringify({ channel: "WHATSAPP", messageId: messageSid }),
+      signal: expect.any(AbortSignal),
+    });
+    fetchMock.mockResolvedValueOnce(new Response("no", { status: 400 }));
+    await expect(provider().showTyping({ messageSid })).rejects.toThrow("Twilio answered 400");
+  });
+
+  it("shows nothing for anything but a message, nor during certification", async () => {
+    await expect(provider().showTyping({ messageSid: "CA1" })).rejects.toThrow("Not a Twilio message");
+    vi.stubEnv("LOBBYSTACK_CERTIFICATION_MODE", "true");
+    await expect(provider().showTyping({ messageSid })).rejects.toThrow("CERTIFICATION_OPERATION_BLOCKED");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 function provider(): TwilioProvider {
   return new TwilioProvider({ accountSid: "AC_test", authToken: "secret" });
 }

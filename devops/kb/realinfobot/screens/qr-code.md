@@ -63,6 +63,10 @@ The sign's settings, in the card below the table. Nothing here is saved: choose 
 ## Sign, on the QR code screen (continued)
 
 - **Invite texts**: Shown where the app lets your receptionist answer texts and your business texts from a Canadian local number of its own. Tick it and the sign prints that number in bold under its call to scan. A link's sign adds the link's code, as in “Or text K7M3QX to (604) 555-0100”, so a text with the code goes to that link's receptionist. The business page's sign says “Or text us at” the number. An external link's sign never has it. It starts unticked, so signs look as they did. Your receptionist answers these texts while **Answer texts** is on in **AI settings**; otherwise they wait for your team in **Messages**.
+- **Invite WhatsApp messages**: Shown where the app lets your receptionist answer on WhatsApp and your business has a WhatsApp number. Tick it and the sign prints that number under its call to scan, with the link's code on a link's sign, as in “Or WhatsApp K7M3QX to (604) 555-0100”. When both boxes are ticked and one number takes texts and WhatsApp, the sign says so in one line. An external link's sign never has it. It starts unticked. Your receptionist answers these messages while **Answer WhatsApp** is on in **AI settings**; otherwise your team answers them in **Messages**.
+
+## Sign, on the QR code screen (continued)
+
 - **Size**: How big each sign is and how many fit on one A4 sheet: **Full page · A4** for 1, **Half page · A5** for 2, **Quarter page · A6** for 4 or **Cards · A7** for 8. Each choice says how big its code is and from about how far it scans. **Full page · A4** is chosen to start with.
 - **Inside the code**: What sits in the middle of the code: **Name**, the app's name, **Logo**, the app's logo when it has one, or **Nothing**. **Name** is chosen to start with. When the address is too long to leave room, the screen says so and the code is plain.
 - **Language**: The language of the words printed on the sign: **English**, **Français**, **Español** or **Srpski**, each named in its own language. It starts with your dashboard language.

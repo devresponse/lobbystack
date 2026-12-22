@@ -702,7 +702,7 @@ export async function createVoiceFollowUpTask(
       receptionistId = call.receptionistId;
     }
     // A text's message says so; a call's and a website chat's keep the title they always had.
-    const title = `${input.channel === "sms" ? "Text message" : "Voice message"} from ${input.callerName?.trim() || input.callbackPhone?.trim() || "unknown caller"}`;
+    const title = `${input.channel === "sms" ? "Text message" : input.channel === "whatsapp" ? "WhatsApp message" : "Voice message"} from ${input.callerName?.trim() || input.callbackPhone?.trim() || "unknown caller"}`;
     const body = [
       input.callbackPhone?.trim() ? `Callback: ${input.callbackPhone.trim()}` : null,
       input.urgency?.trim() ? `Urgency: ${input.urgency.trim()}` : null,

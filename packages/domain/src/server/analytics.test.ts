@@ -66,9 +66,9 @@ describe("analytics channels", () => {
     ]);
   });
 
-  it("gives website chat its own bucket and keeps unknown channels in Other", () => {
-    expect(["sms", "web_chat", "widget", "voice", "web_voice", "dashboard", "email", ""].map(analyticsMessageChannel)).toEqual([
-      "sms", "web_chat", "web_chat", "phone_call", "web_call", "other", "other", "other",
+  it("gives WhatsApp and website chat a bucket each and keeps unknown channels in Other", () => {
+    expect(["sms", "whatsapp", "web_chat", "widget", "voice", "web_voice", "dashboard", "email", ""].map(analyticsMessageChannel)).toEqual([
+      "sms", "whatsapp", "web_chat", "web_chat", "phone_call", "web_call", "other", "other", "other",
     ]);
   });
 });

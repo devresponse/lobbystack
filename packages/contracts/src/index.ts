@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export * from "./stripeEvents";
+export * from "./twilioWhatsApp";
 
 export const traceContextSchema = z.object({
   traceparent: z.string().min(1).max(255).optional(),

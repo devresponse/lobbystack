@@ -33,7 +33,7 @@ Receptionists don't read a package's files to answer questions. To have them ans
 
 - **Name** (Required): What callers and visitors hear and read. Up to 80 characters.
 - **When to offer** (Optional): One line the receptionist goes by, such as "when someone asks about move-in day, the elevator or building rules". When two packages fit, it asks which one.
-- **Share a download link in website chats**: On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Where the app lets your receptionist answer texts, it's called **Share a download link in website chats and texts**, and someone who asks for the package by text gets its download link at the end of the receptionist's reply in the same way. Off, the package goes by email only. Phone calls and calls from a Talk button always email it.
+- **Share a download link in website chats**: On unless you turn it off. When a visitor asks for the package in the website chat, the receptionist shows its download link right in the chat, and emails it only if they ask for an email. On a call from the chat's call button, the link shows in the chat window too. Where the app lets your receptionist answer texts, it's called **Share a download link in website chats and texts**, and someone who asks for the package by text gets its download link at the end of the receptionist's reply in the same way. A WhatsApp chat counts as a text here. Off, the package goes by email only. Phone calls and calls from a Talk button always email it.
 
 ## Email, on the Info package editor screen
 

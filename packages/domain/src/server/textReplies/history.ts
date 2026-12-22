@@ -1,7 +1,7 @@
-import { isReadableTextPicture, TEXT_PICTURES_READ, TEXT_REPLY_HISTORY, textMediaList, textMediaMarks, withoutTextPackageLinks } from "@lobbystack/shared";
+import { isReadableTextPicture, isTextChannel, TEXT_PICTURES_READ, TEXT_REPLY_HISTORY, textMediaList, textMediaMarks, withoutTextPackageLinks } from "@lobbystack/shared";
 
-import { isSmsKeyword } from "../sms";
 import type { TextMediaFile } from "../textMedia";
+import { isTextKeyword } from "../whatsapp/keywords";
 
 // What the receptionist reads of a text conversation
 // (docs/roadmap/sms-ai-replies-design.md, "Give it the conversation").
@@ -38,8 +38,8 @@ export type TextHistoryMessage = { role: "user" | "assistant"; content: string }
 export function textReplyHistory(rows: ReadonlyArray<TextConversationRow>, now: Date): TextHistoryMessage[] {
   const since = now.getTime() - TEXT_REPLY_HISTORY.days * 86_400_000;
   return rows
-    .filter((row) => row.channel === "sms" && row.createdAt.getTime() >= since && textContent(row) !== "")
-    .filter((row) => row.direction === "inbound" ? !isSmsKeyword(row.body) : row.aiGenerated || row.sentByUserId !== null)
+    .filter((row) => isTextChannel(row.channel) && row.createdAt.getTime() >= since && textContent(row) !== "")
+    .filter((row) => row.direction === "inbound" ? !isTextKeyword(row) : row.aiGenerated || row.sentByUserId !== null)
     .slice(-TEXT_REPLY_HISTORY.messages)
     .map((row) => row.direction === "inbound" ? { role: "user" as const, content: textContent(row) } : { role: "assistant" as const, content: withoutTextPackageLinks(row.body) });
 }
@@ -73,19 +73,30 @@ const FIRST_REPLY_AFTER_MS = 24 * 60 * 60_000;
  * in 24 hours, or the team has written since it last did.
  */
 export function isFirstTextReply(rows: ReadonlyArray<TextConversationRow>, now: Date): boolean {
-  const replies = rows.filter((row) => row.channel === "sms" && row.direction === "outbound");
+  const replies = rows.filter((row) => isTextChannel(row.channel) && row.direction === "outbound");
   const lastAi = replies.filter((row) => row.aiGenerated).at(-1);
   if (!lastAi || now.getTime() - lastAi.createdAt.getTime() >= FIRST_REPLY_AFTER_MS) return true;
   return replies.some((row) => row.sentByUserId !== null && row.createdAt.getTime() > lastAi.createdAt.getTime());
 }
 
+const FILE_NAME = /^[^\n]+\.(?:pdf|docx?|xlsx?|pptx?|rtf|txt|csv|odt|ods|odp|pages|numbers|key|zip|jpe?g|png|gif|webp|heic|tiff?|mp[34]|m4a|mov)$/i;
+
 /**
- * The texts the next reply answers, newest first: the customer's since the
- * receptionist or the team last texted them, without keywords. A keyword's
- * automatic reply answers nothing they asked, so it ends nothing.
+ * The words of a customer's message. A file sent alone on WhatsApp has none:
+ * Twilio gives its name as the message's
+ * (https://help.twilio.com/articles/360017961894).
+ */
+export function textWords(row: Pick<TextConversationRow, "channel" | "body" | "media">): string {
+  return row.channel === "whatsapp" && textMediaList(row.media).length > 0 && FILE_NAME.test(row.body.trim()) ? "" : row.body;
+}
+
+/**
+ * The words of the texts the next reply answers, newest first: the customer's
+ * since the receptionist or the team last texted them, without keywords. A
+ * keyword's automatic reply answers nothing they asked, so it ends nothing.
  */
 export function unansweredTexts(rows: ReadonlyArray<TextConversationRow>): string[] {
-  return unansweredRows(rows).map((row) => row.body);
+  return unansweredRows(rows).map(textWords);
 }
 
 /** The customer's texts since the receptionist or the team last texted them, newest first, without keywords. */
@@ -94,7 +105,7 @@ function unansweredRows(rows: ReadonlyArray<TextConversationRow>): TextConversat
   for (const row of [...rows].reverse()) {
     if (row.direction === "outbound") {
       if (row.aiGenerated || row.sentByUserId !== null) break;
-    } else if (!isSmsKeyword(row.body)) {
+    } else if (!isTextKeyword(row)) {
       texts.push(row);
     }
   }

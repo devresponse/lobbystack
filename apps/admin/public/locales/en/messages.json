@@ -7,9 +7,11 @@
     "emptyPreview": "No messages yet.",
     "attachmentPreviewPhoto": "Attachment: Photo",
     "attachmentPreviewDocument": "Attachment: Document",
+    "attachmentPreviewAudio": "Attachment: Voice note",
     "media": {
-      "picture": "Picture {{number}} sent by text",
+      "picture": "Picture {{number}} from the customer",
       "file": "Download file {{number}}",
+      "audio": "Download voice note {{number}}",
       "unavailable": "This picture can't be shown here."
     },
     "loadMore": "Load more",
@@ -24,6 +26,7 @@
     "blockedComposerHint": "Unblock the contact from Contacts before sending a new SMS reply.",
     "composerPlaceholder": "Type your message...",
     "composerPlaceholderSms": "Reply via SMS...",
+    "composerPlaceholderWhatsapp": "Reply on WhatsApp...",
     "composerPlaceholderWeb": "Reply via Web...",
     "automationAiActive": "AI Active",
     "automationHumanHandoff": "Pause AI",
@@ -47,7 +50,8 @@
     "textWaitingTitle": "Customer waiting",
     "waitingDescription": "This visitor asked to talk with a person. Reply or press Join chat within 3 minutes, or the receptionist takes the chat back and offers a callback.",
     "textWaitingDescription": "This customer asked by text to talk with a person. The receptionist won't answer them again until someone from your team texts them or presses Resume AI.",
-    "textTeamDescription": "Your team has this conversation. The receptionist answers again when someone presses Resume AI, or when the customer texts after your team has been quiet here for 12 hours.",
+    "whatsappWaitingDescription": "This customer asked on WhatsApp to talk with a person. The receptionist won't answer them again until someone from your team writes to them or presses Resume AI.",
+    "textTeamDescription": "Your team has this conversation. The receptionist answers again when someone presses Resume AI, or when the customer writes after your team has been quiet here for 12 hours.",
     "joinChat": "Join chat",
     "closedBadge": "Closed",
     "closedDescription": "This chat is closed, so the visitor won't see a reply here.",
@@ -58,6 +62,7 @@
     "closedTakeOverRefused": "This chat is closed, so it can't be taken over.",
     "send": "Send",
     "sendFailed": "Couldn't send your message.",
+    "replyTooLong": "Your message can be up to {{max}} characters long. Shorten it to send it.",
     "uploadFailed": "Couldn't upload that attachment.",
     "maxAttachments": "You can send up to {{count}} attachments at a time.",
     "partialAttachmentsAdded": "Only the first {{count}} attachment(s) were added.",
@@ -65,6 +70,7 @@
     "statusSending": "Sending",
     "statusSent": "Sent",
     "statusDelivered": "Delivered",
+    "statusRead": "Read",
     "statusUndelivered": "Not delivered",
     "smsHoldPlaceholder": "You can't text this contact.",
     "smsHold": {
@@ -76,7 +82,19 @@
       "rejected": "This number can't get texts.",
       "regionBlocked": "Your business's number isn't allowed to text this country.",
       "unsent": "The text couldn't be sent.",
-      "filtered": "A mobile carrier filtered this text, so it didn't reach the contact."
+      "filtered": "A mobile carrier filtered this text, so it didn't reach the contact.",
+      "windowClosed": "This contact last wrote more than 24 hours ago. WhatsApp lets you write to them again once they write to you."
+    },
+    "whatsappWindow": "WhatsApp lets you write here until {{time}}, and for 24 hours after each new message from them.",
+    "whatsappBlank": "This message came blank. WhatsApp leaves out the words when the customer has disappearing messages on.",
+    "whatsappHoldPlaceholder": "You can't write to this contact on WhatsApp.",
+    "whatsappHold": {
+      "noPhone": "This chat has no contact to write to on WhatsApp.",
+      "blocked": "This contact is blocked, so they don't get WhatsApp messages.",
+      "optedOut": "This contact asked for no more WhatsApp messages. You can write to them again once they write to you.",
+      "noSender": "The WhatsApp number this contact wrote to isn't connected, so you can't reply there.",
+      "rejected": "This number can't get WhatsApp messages.",
+      "unsent": "The WhatsApp message couldn't be sent."
     },
     "archive": {
       "action": "Archive",

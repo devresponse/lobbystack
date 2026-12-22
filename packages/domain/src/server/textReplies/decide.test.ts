@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decideTextReply, textLoopSigns, type TextLoopMessage, type TextReplyDecisionInput } from "./decide";
-import { isCanadianLocalNumber } from "./numbers";
+import { isCanadianLocalNumber, isCanadianOrUsLocalNumber } from "./numbers";
 
 const now = new Date("2026-12-19T18:00:00Z");
 const secondsAgo = (seconds: number) => new Date(now.getTime() - seconds * 1000);
@@ -36,6 +36,7 @@ describe("decideTextReply", () => {
     ["someone switched off the texts of the receptionist that answers the conversation", (input) => ({ ...input, receptionistAnswers: false }), "receptionist_off", "today"],
     ["a newer text came in, whose job answers both", (input) => ({ ...input, newerText: true }), "newer_text", "none"],
     ["the text came in more than 10 minutes ago", (input) => ({ ...input, text: { ...input.text, createdAt: secondsAgo(10 * 60 + 1) } }), "stale", "today"],
+    ["the text came in more than 10 minutes ago, and the team has answered since", (input) => ({ ...input, teamRepliedSince: true, text: { ...input.text, createdAt: secondsAgo(10 * 60 + 1) } }), "replied_since", "none"],
     ["the team took the conversation over", (input) => ({ ...input, automationState: "human_handoff" }), "team_has_it", "today"],
     ["the business texts from a US number", (input) => ({ ...input, businessNumber: "+12125550123" }), "business_number", "today"],
     ["the business has no number of its own", (input) => ({ ...input, businessNumber: null }), "business_number", "today"],
@@ -46,6 +47,7 @@ describe("decideTextReply", () => {
     ["the customer opted out or was blocked since the text", (input) => ({ ...input, reachable: false }), "unreachable", "today"],
     ["the text is a picture without words", (input) => ({ ...input, text: { ...input.text, body: " ", hasMedia: true, pictures: 1, wordsSinceReply: false } }), "media_only", "today"],
     ["the text is only a file the receptionist can't open, even where it reads pictures", (input) => ({ ...input, picturesEnabled: true, text: { ...input.text, body: "", hasMedia: true, pictures: 0, wordsSinceReply: false } }), "media_only", "today"],
+    ["the text is blank, as WhatsApp passes on one from someone with disappearing messages on", (input) => ({ ...input, text: { ...input.text, body: "", hasMedia: false, wordsSinceReply: false } }), "media_only", "today"],
     ["20 answers in the conversation this hour", (input) => ({ ...input, answered: { ...input.answered, conversationHour: 20 } }), "cap_conversation_hour", "cap"],
     ["50 answers in the conversation today", (input) => ({ ...input, answered: { ...input.answered, conversationDay: 50 } }), "cap_conversation_day", "cap"],
     ["300 answers for the business today", (input) => ({ ...input, answered: { ...input.answered, businessDay: 300 } }), "cap_business_day", "cap"],
@@ -86,6 +88,13 @@ describe("isCanadianLocalNumber", () => {
   it("knows Canadian local numbers from US, toll-free, short and malformed ones", () => {
     for (const number of ["+14165550134", "+16045550199", "+15145550123", "+14372222222", "+17785550100"]) expect(isCanadianLocalNumber(number), number).toBe(true);
     for (const number of ["+12125550123", "+18005550123", "+18885550123", "+18335550123", "262966", "4165550134", "+1416555013", "+441632960961", "", null, undefined]) expect(isCanadianLocalNumber(number), String(number)).toBe(false);
+  });
+});
+
+describe("isCanadianOrUsLocalNumber", () => {
+  it("knows Canadian and US local numbers from toll-free ones and the +1 numbers of other countries", () => {
+    for (const number of ["+14165550134", "+12125550123"]) expect(isCanadianOrUsLocalNumber(number), number).toBe(true);
+    for (const number of ["+18765550123", "+18095550123", "+18005550123", "+442071838750", "2125550123", null]) expect(isCanadianOrUsLocalNumber(number), String(number)).toBe(false);
   });
 });
 

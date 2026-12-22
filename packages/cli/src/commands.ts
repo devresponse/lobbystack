@@ -438,14 +438,18 @@ const publicProfileAddress = (path: string): Command => {
 
 /**
  * Answer texts in a sentence or two: who answers the business's texts, and
- * what keeps the receptionist from them. Each receptionist's own switch gets
- * a line, with its id for --receptionists, where there are several or one is
- * off.
+ * what keeps the receptionist from them, then the same for WhatsApp where the
+ * business has a number there. Each receptionist's own switch gets a line,
+ * with its id for --receptionists, where there are several or one is off.
  */
 function textRepliesText(data: Row): string {
   const on = data.mode === "always";
   const lines = [on ? "The receptionist answers texts from Canadian phones (mode always)." : "The team answers every text (mode off)."];
   if (on && data.canadian_number === false) lines.push("It stays quiet until the business texts from a Canadian local number of its own.");
+  const whatsappNumber = typeof data.whatsapp_number === "string" ? data.whatsapp_number : null;
+  if (data.whatsapp_mode === "always") {
+    lines.push(whatsappNumber ? `The receptionist answers WhatsApp messages to ${whatsappNumber} (whatsapp_mode always).` : "The receptionist stays quiet on WhatsApp until the business has a WhatsApp number online (whatsapp_mode always).");
+  } else if (whatsappNumber) lines.push(`The team answers every WhatsApp message to ${whatsappNumber} (whatsapp_mode off).`);
   const receptionists = Array.isArray(data.receptionists) ? data.receptionists as Row[] : [];
   if (receptionists.length > 1 || receptionists.some((receptionist) => receptionist.answers === false)) {
     for (const receptionist of receptionists) {
@@ -453,7 +457,7 @@ function textRepliesText(data: Row): string {
     }
   }
   const kept = typeof data.kept_with_team === "number" ? data.kept_with_team : 0;
-  if (kept > 0) lines.push(`${kept} text ${kept === 1 ? "conversation" : "conversations"} the team answered in the last 12 hours ${kept === 1 ? "stays" : "stay"} with it until someone selects Resume AI in Messages.`);
+  if (kept > 0) lines.push(`${kept} ${kept === 1 ? "conversation" : "conversations"} the team answered in the last 12 hours ${kept === 1 ? "stays" : "stay"} with it until someone selects Resume AI in Messages.`);
   return lines.join("\n");
 }
 
@@ -491,7 +495,7 @@ export const groups: Record<string, Group> = Object.fromEntries([
     "set-hours": receptionistHoursSet,
     "remove-hours": receptionistHoursRemove,
   }),
-  group("text-replies", "Whether the receptionist answers the texts people send the business's number, where the deployment answers texts.", {
+  group("text-replies", "Whether the receptionist answers the texts and WhatsApp messages people send the business's number, where the deployment answers them.", {
     get: { operation: "getTextReplySettings", show: textRepliesText },
     set: { operation: "updateTextReplySettings", show: textRepliesText },
   }),
@@ -657,7 +661,7 @@ export const groups: Record<string, Group> = Object.fromEntries([
     list: { operation: "listMessages", columns: columns("id", "created_at", "status", "urgency", "caller_name", "title") },
   }),
   // The text a text.received or text.sent webhook event names (docs/features/api-cli-integrations.md#read-texts).
-  group("texts", "Texts between customers and the business, either way, with who wrote each one.", {
+  group("texts", "Texts and WhatsApp messages between customers and the business, either way, with who wrote each one.", {
     get: { operation: "getText" },
   }),
   group("surveys", "The surveys receptionists run on calls and in chats, and the responses to them: add, change, publish, pause and archive them.", {

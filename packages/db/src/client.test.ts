@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 
 import { assertDatabaseRole, retryDelayMs, roleDatabaseUrl, withBusinessTransaction, type Database, type DatabaseClient } from "./client";
@@ -68,7 +69,8 @@ describe("transaction retries", () => {
       transaction: vi.fn(async (callback: (tx: unknown) => Promise<string>) => {
         const error = errors[attempt];
         attempt += 1;
-        if (error) throw Object.assign(new Error(`SQLSTATE ${error.code}`), error);
+        // As a query fails for real: Drizzle wraps the driver's error, and only the cause has the SQLSTATE.
+        if (error) throw new DrizzleQueryError("select 1", [], Object.assign(new Error(`SQLSTATE ${error.code}`), error));
         return await callback({ execute: vi.fn() });
       }),
     } as unknown as Database;
@@ -85,11 +87,11 @@ describe("transaction retries", () => {
   });
 
   it("gives up after three retries and raises the deadlock", async () => {
-    await expect(run(Array.from({ length: 5 }, () => ({ code: "40P01" })))).rejects.toThrow("SQLSTATE 40P01");
+    await expect(run(Array.from({ length: 5 }, () => ({ code: "40P01" })))).rejects.toMatchObject({ cause: { code: "40P01" } });
   });
 
   it("never runs a failed statement again", async () => {
-    await expect(run([{ code: "23505" }])).rejects.toThrow("SQLSTATE 23505");
+    await expect(run([{ code: "23505" }])).rejects.toMatchObject({ cause: { code: "23505" } });
     await expect(run([undefined])).resolves.toEqual({ result: "done", attempts: 1 });
   });
 

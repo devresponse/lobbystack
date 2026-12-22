@@ -5,7 +5,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { aiSmsPackColumns, aiSmsPackPlanColumns, aiSmsPlanColumns, billingUsageMonths, featureTables } from "./featureTables";
+import { aiSmsPackColumns, aiSmsPackPlanColumns, aiSmsPlanColumns, appointmentContactIndex, billingUsageMonths, callContactIndex, contactActivityColumns, contactLastActivityIndex, featureTables, whatsappContactColumns } from "./featureTables";
 export * from "./featureTables";
 import { starterKnowledgeBusinessColumns, starterKnowledgeTables } from "./starterKnowledge";
 export * from "./starterKnowledge";
@@ -453,10 +453,10 @@ export const contacts = pgTable(
     // The status a STOP to the shared sender replaced, which START restores.
     smsConsentStatusBeforeOptOut: varchar("sms_consent_status_before_opt_out", { length: 32 }),
     operatorBlockedAt: timestamp("operator_blocked_at", { withTimezone: true }),
-    ...legacyId,
+    ...whatsappContactColumns, ...contactActivityColumns, ...legacyId,
     ...timestamps,
   },
-  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email)],
+  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), uniqueIndex("contacts_business_whatsapp_user_unique").on(table.businessId, table.whatsappUserId).where(sql`${table.whatsappUserId} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email), contactLastActivityIndex(table)],
 );
 
 // A contact's keypad PIN for appointment changes, kept apart so the contact row never carries it.
@@ -747,7 +747,7 @@ export const calls = pgTable(
   },
   (table) => [
     uniqueIndex("calls_provider_call_unique").on(table.provider, table.providerCallId),
-    index("calls_business_receptionist_started_idx").on(table.businessId, table.receptionistId, table.startedAt.desc()),
+    index("calls_business_receptionist_started_idx").on(table.businessId, table.receptionistId, table.startedAt.desc()), callContactIndex(table),
     uniqueIndex("calls_gateway_session_unique").on(table.gatewaySessionId),
     index("calls_business_started_idx").on(table.businessId, table.startedAt),
     index("calls_business_recording_idx").on(table.businessId, table.recordingObjectId).where(sql`${table.recordingObjectId} is not null`),
@@ -882,7 +882,7 @@ export const appointments = pgTable(
     ...timestamps,
   },
   (table) => [
-    index("appointments_business_start_idx").on(table.businessId, table.startsAt),
+    index("appointments_business_start_idx").on(table.businessId, table.startsAt), appointmentContactIndex(table),
     index("appointments_staff_start_idx").on(table.staffId, table.startsAt),
     index("appointments_business_created_idx").on(table.businessId, table.createdAt),
     uniqueIndex("appointments_calendar_external_unique").on(table.businessId, table.calendarExternalId),

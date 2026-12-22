@@ -294,7 +294,7 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
  * call failed, and no copy has it yet; null when there's none or the
  * scheduler can't say.
  */
-async function bookingMadeAnyway(context: DomainContext, route: SchedulerRoute, businessId: string, input: { startsAt: string; name: string; email?: string }): Promise<SchedulerBooking | null> {
+export async function bookingMadeAnyway(context: DomainContext, route: SchedulerRoute, businessId: string, input: { startsAt: string; name: string; email?: string }): Promise<SchedulerBooking | null> {
   const account = { id: route.accountId, ...(route.organizationId ? { organizationId: route.organizationId } : {}) };
   const endsAt = new Date(Date.parse(input.startsAt) + route.durationMinutes * 60_000).toISOString();
   const found = await withSchedulerToken(context, target(route, businessId), async (client, accessToken) => await client.findBooking({

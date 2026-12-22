@@ -427,7 +427,9 @@ export async function cancelAppointment(
  * after the checks and can veto the change, for example to consume a caller's
  * verification. receptionistId: the receptionist whose call moves it, whose
  * own opening hours the new time must fit when it has them; the team moves
- * appointments by the business's.
+ * appointments by the business's. One booked before its service was linked to
+ * a scheduler stays where it is: the scheduler decides that service's times
+ * now, and doesn't have this appointment to move.
  */
 export async function rescheduleAppointmentInTransaction(
   tx: DatabaseTransaction,
@@ -435,6 +437,7 @@ export async function rescheduleAppointmentInTransaction(
 ): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date } | null> {
   const row = (await tx.select({ id: appointments.id, serviceId: appointments.serviceId, staffId: appointments.staffId, durationMinutes: services.durationMinutes }).from(appointments).innerJoin(contacts, and(eq(appointments.contactId, contacts.id), eq(contacts.businessId, input.businessId))).innerJoin(services, and(eq(appointments.serviceId, services.id), eq(services.businessId, input.businessId))).where(and(eq(appointments.id, input.appointmentId), eq(appointments.businessId, input.businessId), input.callerPhone !== undefined ? eq(contacts.phone, input.callerPhone) : undefined)).limit(1))[0];
   if (!row) return null;
+  if (await schedulerRouteInTransaction(tx, { businessId: input.businessId, serviceId: row.serviceId })) throw new BookingUnavailableError("scheduler_unavailable", "This appointment isn't in the scheduler its service books in now.");
   // The appointment keeps its staff member unless the caller moves it to another one.
   const staffId = input.staffId ?? row.staffId;
   await lockStaff(tx, staffId);

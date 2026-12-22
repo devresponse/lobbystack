@@ -12,8 +12,8 @@ import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
-import { createAppointmentForApi, getAvailabilityForApi } from "../publicApi/operations";
-import { bookForCaller, findOpenings } from "../receptionistActions";
+import { createAppointmentForApi, getAvailabilityForApi, rescheduleAppointmentForApi } from "../publicApi/operations";
+import { bookForCaller, findOpenings, rescheduleForCaller } from "../receptionistActions";
 import { acceptInvitation } from "../tenancy";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
@@ -325,6 +325,58 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(fake.bookings.get("booking-2")?.status).toBe("confirmed");
       // An appointment LobbyStack booked itself is left to the caller to move here.
       expect(await rescheduleSchedulerCopy(worker, { businessId, appointmentId: randomUUID(), startsAt: later, change: { source: "caller" } })).toBeUndefined();
+    });
+  });
+
+  it("keeps a Calendly move whose answer never came, and cancels the booking it replaced", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      const move = async () => await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      const { book: bookThere, getBooking } = fake.scheduler;
+      const noAnswer = new SchedulerError("unavailable", "Calendly didn't answer in time.");
+      // Before it was asked to book, there is nothing to look for.
+      fake.scheduler.getBooking = async () => { throw noAnswer; };
+      await expect(move()).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      expect(fake.calls("findBooking")).toEqual([]);
+      fake.scheduler.getBooking = getBooking;
+      // Asked, and it booked nothing.
+      fake.scheduler.book = async () => { throw noAnswer; };
+      await expect(move()).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      fake.scheduler.book = async (input) => { await bookThere(input); throw noAnswer; };
+      await expect(move()).resolves.toMatchObject({ appointmentId, startsAt: new Date(later) });
+      expect(fake.calls("findBooking").at(-1)).toMatchObject({ startsAt: later, attendee: { name: "Ana", email: "ana@example.invalid" } });
+      for (const message of await outbox(tx, businessId, "calendar.syncAppointment")) await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: message.payload as Record<string, unknown> });
+      expect([...fake.bookings.values()].map((booking) => [booking.id, booking.status])).toEqual([["booking-1", "cancelled"], ["booking-2", "confirmed"]]);
+    });
+  });
+
+  it("leaves an appointment booked before its service was linked for the team to move", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      await openDaily(tx, businessId);
+      await tx.update(businesses).set({ appointmentChangePolicy: { enabled: true, allowCancel: true, allowReschedule: true, verificationMode: "phone_match_and_facts" } }).where(eq(businesses.id, businessId));
+      const { appointmentId } = await bookAppointment(worker, { businessId, serviceId, startsAt: at(2, 10), timezone, contactPhone: "+14165550100", contactName: "Ana", sourceChannel: "voice" });
+      const connectionId = await connect();
+      await link(connectionId);
+      const verification = await createAppointmentChangeVerification(worker, { businessId, appointmentId, callerPhone: "+14165550100", action: "reschedule", appointmentStartsAt: at(2, 10) });
+      // Free by the business's own hours, though Cal.com, which decides this service's times now, doesn't offer it.
+      const move = async (callerPhone = "+14165550100") => await rescheduleForCaller(worker, { businessId, callerPhone, appointmentId, startsAt: at(3, 14), verificationId: verification!.verificationId, finalConfirmation: true });
+      expect(await move()).toMatchObject({ ok: false, unavailableReason: "scheduler_unavailable" });
+      expect(await move("+14165550199")).toEqual({ ok: false, reason: "The appointment could not be verified." });
+      // Trying again later wouldn't help an API client, so it hears what would.
+      const caller = { businessId, apiKeyId: randomUUID() };
+      await expect(rescheduleAppointmentForApi(worker, caller, appointmentId, { starts_at: at(3, 14) })).rejects.toMatchObject({ status: 409, code: "conflict", message: expect.stringContaining("Cancel it and book a new one instead.") });
+      const startsAt = async () => (await tx.select({ startsAt: appointments.startsAt }).from(appointments).where(eq(appointments.id, appointmentId)))[0]?.startsAt.toISOString();
+      expect(await startsAt()).toBe(at(2, 10));
+      expect(fake.asked.filter((item) => item.call !== "createWebhook")).toEqual([]);
+      // The service books here again, and the same verification moves it.
+      await link(connectionId, null);
+      expect(await move()).toMatchObject({ ok: true });
+      expect(await startsAt()).toBe(at(3, 14));
     });
   });
 

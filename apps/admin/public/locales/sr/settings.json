@@ -775,8 +775,8 @@
       "packBlockedDescription": "Nema preostalih minuta. Pozivi dobijaju signal zauzeća dok ne kupite novu dopunu minuta.",
       "packAllowanceBlockedDescription": "Ništa nije preostalo. Kupite novu dopunu minuta da biste dobili još.",
       "aiSmsTitle": "AI odgovori na SMS poruke",
-      "aiSmsBlockedDescription": "Ovog meseca nije preostalo ništa. Vaš tim odgovara na nove SMS poruke do resetovanja.",
-      "packAiSmsBlockedDescription": "Ništa nije preostalo. Vaš tim odgovara na nove SMS poruke dok ne kupite novu dopunu minuta.",
+      "aiSmsBlockedDescription": "Ovog meseca nije preostalo ništa. Vaš tim odgovara na nove poruke do resetovanja.",
+      "packAiSmsBlockedDescription": "Ništa nije preostalo. Vaš tim odgovara na nove poruke dok ne kupite novu dopunu minuta.",
       "topUpLeft": "Bonusi: preostalo {{left}} od {{total}} {{unit}}",
       "buyTopUp": "Kupite bonus",
       "overageCount": "{{count}} preko limita",
@@ -1658,12 +1658,14 @@
     "events": {
       "voiceMessage": {
         "title": "Primljena glasovna poruka",
-        "description": "Kada pozivalac ostavi poruku tokom poziva."
+        "description": "Kada pozivalac ostavi poruku tokom poziva.",
+        "whatsappDescription": "Kada neko ostavi poruku Vašem timu tokom poziva, SMS-om, na WhatsApp-u ili u ćaskanju na sajtu."
       },
       "pausedSms": {
         "title": "Nova SMS poruka",
         "description": "Kada klijent pošalje SMS na Vaš poslovni broj.",
-        "answeredDescription": "Kada klijent pošalje SMS na Vaš poslovni broj: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i svaki put kada poruka čeka odgovor Vašeg tima."
+        "answeredDescription": "Kada klijent pošalje SMS na Vaš poslovni broj: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i svaki put kada poruka čeka odgovor Vašeg tima.",
+        "whatsappDescription": "Kada klijent pošalje SMS na Vaš poslovni broj ili Vam piše na WhatsApp-u: jednom dnevno za svaki razgovor na koji Vaš recepcioner odgovara, i kada poruka čeka odgovor Vašeg tima."
       },
       "surveyCohort": {
         "title": "Odgovor na anketu je ušao u kohortu",
@@ -1675,7 +1677,8 @@
       },
       "smsFailed": {
         "title": "SMS obaveštenje klijentu nije uspelo",
-        "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen."
+        "description": "Kada SMS za potvrdu termina ili podsetnik ne uspe ili ne bude isporučen.",
+        "whatsappDescription": "Kada SMS ili WhatsApp poruka klijentu ne uspe ili ne bude isporučena, na primer potvrda termina."
       },
       "calendarSync": {
         "title": "Problem sa sinhronizacijom kalendara",
@@ -1687,7 +1690,8 @@
       },
       "aiReplyFailed": {
         "title": "AI odgovor na SMS nije uspeo",
-        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neki od njegovih odgovora: klijent ga ne dobije, a razgovor preuzima Vaš tim."
+        "description": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neki od njegovih odgovora: klijent ga ne dobije, a razgovor preuzima Vaš tim.",
+        "whatsappDescription": "Kada nešto pođe naopako dok Vaš recepcioner piše odgovor na SMS ili WhatsApp poruku klijenta, pa odgovor nije poslat, a dobijate i upozorenje o novoj poruci. I kada mobilni operater filtrira neku od njegovih SMS poruka: klijent je ne dobije, a razgovor preuzima Vaš tim."
       },
       "widgetChat": {
         "title": "Nova poruka u ćaskanju na sajtu",

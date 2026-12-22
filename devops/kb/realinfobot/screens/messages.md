@@ -6,7 +6,7 @@ Read and answer texts, website chats and the messages your AI receptionist took 
 - Who can use it: Everyone on the team can read conversations. Owners, admins and schedulers can reply, take over a website chat or a text conversation the receptionist answers, hand it back to the receptionist and select **Translate**. Viewers see the reply box and the chat buttons, but their replies and take-overs are refused. Only owners and admins can archive and restore conversations.
 - Address: https://ca.realinfobot.com/messages
 
-Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI, pictures, photos, MMS, attachments, WhatsApp, WhatsApp messages, 24 hours.
+Also known as: inbox, texts, SMS, text messages, website chat, live chat, conversations, reply to customers, take over chat, human handoff, archive conversation, voice messages, callback requests, opt out, unsubscribe, translation, translate messages, AI text replies, answer texts, take over text, resume AI, pictures, photos, MMS, attachments, voice note, WhatsApp, WhatsApp messages, 24 hours.
 
 ## What the Messages screen is for
 
@@ -28,11 +28,11 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Conversation list**: Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message, or **Attachment: Photo** for a text that is only a picture and **Attachment: Document** for one that is only another kind of file. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a website visitor, or a customer texting, who is waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations.
+- **Conversation list**: Each row shows the person's name or, when no name is known, their phone number, the email a website visitor gave, or a label such as **Website visitor** or **Phone caller**. It also shows when the latest message came (the time for today, **Yesterday**, or the date) and the start of that message, or, for a message that is only a file, **Attachment: Photo**, **Attachment: Voice note** or **Attachment: Document**. A small robot icon marks a website chat, **Closed** marks a website chat that has ended, and **Wants a person** marks a website visitor, or a customer texting, who is waiting for your team. With several AI agents and **All receptionists** chosen, the row also names the receptionist. **Load more** at the bottom shows the next 50 conversations.
 
 ## What you see on the Messages screen (continued)
 
-- **Conversation header**: The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Where your receptionist answers texts, a text conversation has the same badge, **Take over** and **Resume AI**, without **Join chat**: **Customer waiting** means the customer asked for a person, and texting them gives you the conversation. Owners and admins also see **Archive**, or **Restore** in an archived conversation.
+- **Conversation header**: The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Where your receptionist answers texts, a text conversation has the same badge, **Take over** and **Resume AI**, without **Join chat**: **Customer waiting** means the customer asked for a person, and texting them gives you the conversation. There is no badge where the receptionist won't answer, such as for a blocked contact, or once it stopped there because the replies to texts your plan includes are used up. Owners and admins also see **Archive**, or **Restore** in an archived conversation.
 
 ## What you see on the Messages screen (continued)
 
@@ -41,11 +41,11 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. A picture someone texted shows above their words: select it to open it full size in a new tab. Any other file they texted, such as a contact card or a video, shows as **Download file 1**, **Download file 2** and so on. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. A WhatsApp message the person opened shows **Read**. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
+- **Thread**: The messages, oldest at the top, each with its time, and its date when it came before today. The person's messages, and messages the receptionist took for your team on a call, are on the left. Replies from the receptionist and from your team, and automatic replies, are on the right, and each reply the receptionist wrote is marked **AI receptionist**. A picture someone texted shows above their words: select it to open it full size in a new tab. Any other file they sent, such as a contact card or a video, shows as **Download file 1**, **Download file 2** and so on, and a voice note as **Download voice note 1**. Under each text sent from your business, its delivery shows: **Sending**, **Sent**, **Delivered**, **Not delivered** or **Failed to send**, with the reason when it failed or a mobile carrier filtered it. A WhatsApp message the person opened shows **Read**. Under each message in another language, a translation by the AI shows on the same side, marked **AI translation**, and **Translating…** shows for the few seconds a new message's translation takes. Until you open a conversation, this side reads **Select a conversation to review the thread**.
 
 ## What you see on the Messages screen (continued)
 
-- **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, **Reply on WhatsApp...** in a WhatsApp chat, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed** or **You can't text this contact**.
+- **Reply box**: At the bottom of an open conversation. Type your reply and select **Send**, the arrow button. The box reads **Reply via SMS...** in a text conversation or a call, **Reply on WhatsApp...** in a WhatsApp chat, and **Reply via Web...** in a website chat. When a reply can't reach the person, the box is turned off and reads **This chat is closed**, **You can't text this contact** or **You can't write to this contact on WhatsApp**. A text or a WhatsApp message can be up to 1,600 characters long. Past that, a line says so and **Send** stays off.
 
 ## Reply box, on the Messages screen
 
@@ -149,7 +149,7 @@ The notice line under the header gives the reason: the contact has no phone numb
 
 ## My text shows Failed to send or Not delivered. What happened? (Messages screen)
 
-Under a text that failed, the reason shows. **This number can't get texts** means the phone number can't receive texts. **Your business's number isn't allowed to text this country** means your number can't send texts there. For **The text couldn't be sent**, try a shorter message, or send it again later. The reason can also be one the notice line gives, such as a contact who texted STOP before the text went out. **Not delivered** means the text went out but never reached the phone. When it also says **A mobile carrier filtered this text, so it didn't reach the contact.**, a carrier's spam filter stopped it: send it again in plainer words, without links or wording that reads like advertising. Where your receptionist answers texts and a carrier filters one of its replies, your team gets the conversation and the **AI text reply failed** alert.
+Under a text that failed, the reason shows. **This number can't get texts** means the phone number can't receive texts. **Your business's number isn't allowed to text this country** means your number can't send texts there. For **The text couldn't be sent**, send it again later. The reason can also be one the notice line gives, such as a contact who texted STOP before the text went out. **Not delivered** means the text went out but never reached the phone. When it also says **A mobile carrier filtered this text, so it didn't reach the contact.**, a carrier's spam filter stopped it: send it again in plainer words, without links or wording that reads like advertising. Where your receptionist answers texts and a carrier filters one of its replies, your team gets the conversation and the **AI text reply failed** alert.
 
 ## Why can't I reply in this website chat? (Messages screen)
 
@@ -169,7 +169,7 @@ The message is already in the language your team reads, or it is too short to te
 
 ## A picture someone texted reads This picture can't be shown here. Why? (Messages screen)
 
-The picture couldn't be loaded. It may be larger than 10 MB, the service that keeps the pictures people text may no longer have it, or the connection failed. Reload the page to try again. A picture from a text whose words were cleared doesn't show at all.
+The picture couldn't be loaded. It may be larger than 16 MB, the service that keeps the pictures people text may no longer have it, or the connection failed. Reload the page to try again. A picture from a text whose words were cleared doesn't show at all.
 
 ## Why don't I see Archive? (Messages screen)
 
@@ -187,9 +187,13 @@ A new message in an archived conversation brings it back, whether it comes from 
 
 Unless the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, texts wait here for your team. While it's on, the receptionist leaves a text to your team when **Answer its texts** is off for the AI agent the text came to, when your team has the conversation or the customer asked for a person, when the text came to a number that isn't a Canadian local number of yours or from a phone outside Canada, when it's only a picture and the app doesn't let your receptionist look at pictures, when it's only another kind of file, or when the receptionist reached it more than 10 minutes late. It also stops for a while after 20 replies in a conversation in an hour, 50 in a day or 300 for the business in a day, when a conversation looks like another automated system answering, when the business has used the replies to texts its plan includes, and when something goes wrong while it writes a reply. Each time, the text waits here, and the alerts you chose on the **Notifications** screen tell your team.
 
+## Why didn't the receptionist answer a WhatsApp message? (Messages screen)
+
+For the same reasons as a text, with **Answer WhatsApp** in place of **Answer texts**, except that it answers US numbers there too. It also leaves a message to your team when WhatsApp hides the person's number, when the message is only a voice note or came blank, and when the person sent STOP there and hasn't sent START since.
+
 ## Why can't I write to someone on WhatsApp? (Messages screen)
 
-The line in the chat says why. Most often, the person last wrote more than 24 hours ago, and WhatsApp doesn't let a business write until they write again: call or text them instead. They may also have asked for no more WhatsApp messages, be blocked, or your business's WhatsApp number may not be connected.
+The line in the chat says why. Most often, the person last wrote more than 24 hours ago, and WhatsApp doesn't let a business write until they write again: call or text them instead, unless WhatsApp hides their number from you. They may also have asked for no more WhatsApp messages, be blocked, or your business's WhatsApp number may not be connected.
 
 ## Can the receptionist see the pictures people text? (Messages screen)
 
@@ -197,7 +201,7 @@ Only where the app lets your receptionist look at pictures. There, it looks at t
 
 ## Why don't I see Take over in a text conversation? (Messages screen)
 
-**Take over** and **Resume AI** show in text conversations only where your receptionist answers texts, while **Answer texts** is on in **AI settings** and so is **Answer its texts** for the AI agent the conversation came to. Otherwise your team answers every text there, so there is nothing to take over.
+**Take over** and **Resume AI** show in text conversations only where your receptionist answers texts, while **Answer texts** is on in **AI settings** and so is **Answer its texts** for the AI agent the conversation came to. Otherwise your team answers every text there, so there is nothing to take over. They don't show for a blocked contact either, or, unless your team has the conversation, once the receptionist has stopped there because your business used the replies to texts its plan includes, or because it wrote as many as it may for now. A WhatsApp chat goes by **Answer WhatsApp** in the same way.
 
 ## I can't find a conversation. (Messages screen)
 

@@ -9,7 +9,7 @@ const article: HelpArticle = {
   location: ["Sidebar", "Manage", "Settings", "Notifications"],
   access: "Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.",
   purpose: [
-    "Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, one QR sign brought many survey responses in a short time, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.",
+    "Alerts tell you when something needs your attention: a caller left a message, a customer sent a text or a WhatsApp message, a survey response joined a cohort your team follows, one QR sign brought many survey responses in a short time, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.",
     "Notifications are personal. Each person on the team sets their own, for each business they belong to, and your choices never change what anyone else gets.",
     "Owners and admins also decide whether the team can get an email after each call, and whether that email holds a summary with a link or the whole conversation.",
   ],
@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Channels", description: "Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way." },
     { name: "Communication", description: "Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds." },
     { name: "Emails after each call", description: "For owners and admins only. Sets who on the team can get an email after each call and what it holds." },
-    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**." },
+    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**." },
   ],
   fields: [
     {
@@ -31,7 +31,7 @@ const article: HelpArticle = {
       title: "Communication",
       description: "Tick the box in the **Email** or **SMS** column to get an alert that way. Each column shows only while its channel is on.",
       fields: [
-        { name: "Voice message captured", description: "When a caller leaves a message during a call." },
+        { name: "Voice message captured", description: "When a caller leaves a message during a call, and when someone leaves one for your team in a website chat, by text or on WhatsApp." },
         { name: "New text message", description: "When a customer texts your business number, or writes to its WhatsApp number. Where your receptionist answers texts, it comes once a day for each conversation the receptionist answers, and whenever a text needs a reply from your team, such as when a customer asks for a person or the receptionist stops answering for a while. A WhatsApp chat left to your team brings one alert, then another after someone has answered and the customer writes back, or the next day." },
         { name: "Survey response joined a cohort", description: "When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one." },
         { name: "Many survey responses from one QR sign", description: "When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign." },
@@ -50,10 +50,10 @@ const article: HelpArticle = {
       title: "System issues",
       description: "Tick the box in the **Email** or **SMS** column to get an alert that way.",
       fields: [
-        { name: "Customer SMS notification failed", description: "When an appointment confirmation or reminder text to a customer fails or isn't delivered." },
+        { name: "Customer SMS notification failed", description: "When a text or WhatsApp message to a customer fails or isn't delivered, such as an appointment confirmation or reminder." },
         { name: "Calendar sync issue", description: "When an appointment can't sync to the calendar and needs attention." },
         { name: "Live call transfer failed", description: "When the receptionist tried to transfer a caller to a person, but the transfer didn't complete." },
-        { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too, so the text gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's replies, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too." },
+        { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts or WhatsApp messages. When something goes wrong while your receptionist writes a reply to one, so none is sent, and you get the new message's alert too, so the customer gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's texts, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too." },
         { name: "Webhook endpoint turned off", description: "When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day." },
         { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**." },
       ],

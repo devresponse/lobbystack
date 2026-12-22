@@ -3,14 +3,15 @@ import { randomInt } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { billingAccounts, billingUsageEvents, contacts, conversations, messages, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import type { TextReplyQuietReason } from "@lobbystack/shared";
 
 import { setAutomationState } from "../conversations";
 import { listHandoffConversations } from "../operatorActivity";
 import { recordSmsProviderPricing } from "../sms";
-import { decideTextReply } from "../textReplies/decide";
+import { decideTextReply, type TextReplyAlert } from "../textReplies/decide";
 import { loadTextReplyWork, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, type TextReplyWork } from "../textReplies/job";
 import { prepareTextReplyInTransaction } from "../textReplies/prepare";
-import { saveTextReplyReceptionistInTransaction } from "../textReplies/receptionists";
+import { saveTextReplyReceptionistInTransaction, textRepliesRanOutInTransaction } from "../textReplies/receptionists";
 import { loadTextReplyModeInTransaction, saveTextReplyModeInTransaction } from "../textReplies/settings";
 import { holdTextReplyUsage, textReplyUsageKey } from "../textReplies/usage";
 import { asApp, asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId, type WhatsAppShop } from "./fixtures.testing";
@@ -227,6 +228,52 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
       await shop.insert(chat.conversationId, { body: "Hi, how can we help?", direction: "outbound", at: minutesAgo(5), sentByUserId: shop.owner });
       await quiet(await shop.insert(chat.conversationId, { body: "A crown", direction: "inbound", at: minutesAgo(4) }));
       expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(2);
+    });
+  });
+
+  it("counts the receptionist as out of replies from the allowance or a cap on until it answers again, and refreshes Messages", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ at: minutesAgo(9) });
+      const ranOut = async () => await shop.asOperator(async (appTx) => await textRepliesRanOutInTransaction(appTx, { businessId: shop.businessId, conversationId: chat.conversationId }));
+      const quiet = async (messageId: string, minutes: number, reason: TextReplyQuietReason, alert: TextReplyAlert) => {
+        await asWorker(tx);
+        await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason, alert });
+        // Everything a test's transaction saves is otherwise from the same moment.
+        await asOwner(tx);
+        await tx.update(textReplyRuns).set({ createdAt: minutesAgo(minutes) }).where(eq(textReplyRuns.inboundMessageId, messageId));
+      };
+      const message = async (minutes: number) => await shop.insert(chat.conversationId, { body: "And on Sunday?", direction: "inbound", at: minutesAgo(minutes) });
+      expect(await ranOut()).toBe(false);
+      await quiet(chat.messageId, 9, "allowance_used", "allowance");
+      expect(await ranOut()).toBe(true);
+      expect((await shop.outbox("realtime.publish")).map((row) => row.payload)).toContainEqual({ type: "conversation.updated", entityId: chat.conversationId });
+      // Of several messages in a row, the last one's job decides.
+      await quiet(await message(8), 8, "newer_text", "none");
+      expect(await ranOut()).toBe(true);
+      await tx.insert(textReplyRuns).values({ businessId: shop.businessId, conversationId: chat.conversationId, inboundMessageId: await message(7), outcome: "answered", segments: 1, createdAt: minutesAgo(7) });
+      expect(await ranOut()).toBe(false);
+      await quiet(await message(6), 6, "cap_conversation_hour", "cap");
+      expect(await ranOut()).toBe(true);
+      // A file it leaves to the team stops nothing: it answers the next message.
+      await quiet(await message(5), 5, "media_only", "today");
+      expect(await ranOut()).toBe(false);
+    });
+  });
+
+  it("says that texts and WhatsApp both wait for the team once the replies they share run out, whichever took the last one", async () => {
+    await run(async (tx) => {
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      const shop = await seedWhatsAppShop(tx, { mode: "always" });
+      const alerts = async () => { await asOwner(tx); return await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId)); };
+      const [text, chat] = [await shop.chat(), await shop.chat()];
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...text.keys, channel: "sms", outcome: "quiet", reason: "allowance_used", alert: "allowance" });
+      await recordQuietTextReply({ db: shop.db }, { ...chat.keys, outcome: "quiet", reason: "cap_deployment_day", alert: "deployment" });
+      expect(await alerts()).toEqual(expect.arrayContaining([
+        { subject: "Text and WhatsApp replies paused for the business", body: "The receptionist has used all the replies to texts and WhatsApp messages that the business's plan or pack includes, so new texts and WhatsApp messages wait for the team until more are included: next month, or on another plan or a pack. Open the inbox to reply." },
+        { subject: "Text and WhatsApp replies paused for now", body: "The receptionist can't answer texts and WhatsApp messages right now, so new texts and WhatsApp messages wait for the team until it can again. Open the inbox to reply." },
+      ]));
     });
   });
 

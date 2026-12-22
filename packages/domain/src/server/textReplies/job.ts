@@ -2,7 +2,7 @@ import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { billingUsageEvents, businesses, contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isReadableTextPicture, TEXT_CHANNELS, textChannelOf, textMediaList, type TextChannel, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
+import { isReadableTextPicture, isWhatsAppRepliesEnabled, TEXT_CHANNELS, textChannelOf, textMediaList, type TextChannel, type TextReplyOutcome, type TextReplyQuietReason } from "@lobbystack/shared";
 
 import { deploymentAppName } from "../branding";
 import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
@@ -385,10 +385,13 @@ const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
   cap_business_day: "The receptionist wrote as many replies as it may in a day for the business, so new texts wait for the team for up to a day. Open the inbox to reply.",
 };
 
+/** What waits once the allowance or the deployment's cap is reached: WhatsApp messages as well as texts, where the deployment answers both. */
+const waitingTexts = () => isWhatsAppRepliesEnabled(process.env) ? "texts and WhatsApp messages" : "texts";
+
 /** The once-a-day alert that the allowance of replies is used up: a pack's lasts the pack's length, a plan's a month. */
 function allowanceAlertBody(plan: string | undefined): string {
   const more = plan === "prepaid" ? "with another pack, or on a monthly plan" : "next month, or on another plan or a pack";
-  return `The receptionist has used all the replies to texts that the business's plan or pack includes, so new texts wait for the team until more are included: ${more}. Open the inbox to reply.`;
+  return `The receptionist has used all the replies to ${waitingTexts()} that the business's plan or pack includes, so new ${waitingTexts()} wait for the team until more are included: ${more}. Open the inbox to reply.`;
 }
 
 /**
@@ -399,12 +402,13 @@ function allowanceAlertBody(plan: string | undefined): string {
  */
 async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date; plan?: string | undefined }): Promise<void> {
   const say = (words: string) => alertWords(input.channel, words);
+  const replies = isWhatsAppRepliesEnabled(process.env) ? "Text and WhatsApp replies" : "Text replies";
   if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueUnansweredAlertInTransaction(tx, input);
   if (input.alert === "allowance") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for the business"), body: say(allowanceAlertBody(input.plan)) });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for the business`, body: allowanceAlertBody(input.plan) });
   }
   if (input.alert === "deployment") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for now"), body: say("The receptionist can't answer texts right now, so new texts wait for the team until it can again. Open the inbox to reply.") });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for now`, body: `The receptionist can't answer ${waitingTexts()} right now, so new ${waitingTexts()} wait for the team until it can again. Open the inbox to reply.` });
   }
   if (input.alert === "cap") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.reason}:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused in a conversation"), body: say(CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply.") });
@@ -438,6 +442,10 @@ export async function recordQuietTextReply(context: DomainContext, input: RunKey
       return true;
     }
     if (input.alert === "loop") await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false });
+    // Out of replies, the receptionist no longer shows as answering in Messages (textRepliesRanOutInTransaction), which an open conversation should say at once.
+    if (input.alert === "allowance" || input.alert === "deployment" || input.alert === "cap") {
+      await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: input.conversationId, dedupeKey: `conversation:${input.conversationId}:replies-ran-out:${input.messageId}`, payload: { type: "conversation.updated", entityId: input.conversationId } });
+    }
     await queueQuietAlertInTransaction(tx, { ...input, now });
     return true;
   });

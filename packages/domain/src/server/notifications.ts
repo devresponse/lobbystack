@@ -439,8 +439,9 @@ export function normalizeOperatorNotificationEventPreferences(value: unknown): O
 const dailySummaryTimePattern = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   voiceMessage: "Voice messages",
-  pausedSms: "Paused SMS",
-  smsFailed: "Failed SMS",
+  // A customer's text or WhatsApp message, and one to a customer: which of the two, an alert doesn't keep.
+  pausedSms: "Messages from customers",
+  smsFailed: "Messages that failed to send",
   calendarSync: "Calendar sync issues",
   transferFailed: "Transfer failures",
   aiReplyFailed: "AI reply failures",

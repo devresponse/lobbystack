@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -60,6 +60,12 @@ describe("WhatsApp chats in the list", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining("&channel=whatsapp&"), expect.anything()));
   });
 
+  it("show the first letters of a name that starts with an emoji whole", async () => {
+    const boss = { ...question, contactName: "👑 Kim" };
+    show(boss, { messages: [boss] });
+    expect(within(await screen.findByRole("button", { name: /Kim/ })).getByText("👑K")).toBeTruthy();
+  });
+
   it("have no filter while the business has no number there", async () => {
     show({ ...question, channel: "sms", messageChannel: "sms" }, { messages: [question] }, { whatsapp: false });
     const row = await screen.findByRole("button", { name: /Ada Chatter/ });
@@ -101,6 +107,41 @@ describe("an open WhatsApp chat", () => {
     await userEvent.type(screen.getByPlaceholderText("page.composerPlaceholderWhatsapp"), "Come at 10.");
     await userEvent.click(screen.getByRole("button", { name: "page.send" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/messages?businessId=business", expect.objectContaining({ method: "POST", body: JSON.stringify({ conversationId: "chat", body: "Come at 10.", channel: "whatsapp" }) })));
+  });
+
+  it("loads the chat again as its 24 hours end, so it takes no reply from then on", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const late = message("m1", "Are you open Saturday?", "inbound", { createdAt: new Date(Date.now() - 23 * 60 * 60_000).toISOString() });
+      show(late, (loads) => ({ messages: [late], textReplies: true, smsReplyHold: loads === 0 ? null : "window_closed" }));
+      fireEvent.click(await screen.findByRole("button", { name: /Ada Chatter/ }));
+      expect(await screen.findByText(/page\.whatsappWindow/)).toBeTruthy();
+
+      await act(async () => { await vi.advanceTimersByTimeAsync(58 * 60_000); });
+      expect(screen.queryByText("page.smsHold.windowClosed")).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60_000); });
+      expect(await screen.findByText("page.smsHold.windowClosed")).toBeTruthy();
+      expect(screen.queryByText(/page\.whatsappWindow/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says when a reply is longer than a message may be, and sends it once it's shorter", async () => {
+    const fetchMock = show(question, { messages: [question], textReplies: true, smsReplyHold: null });
+    await openChat();
+    const box = await screen.findByPlaceholderText("page.composerPlaceholderWhatsapp");
+    fireEvent.change(box, { target: { value: "a".repeat(1_601) } });
+    expect(screen.getByText("page.replyTooLong")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "page.send" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.submit(box.closest("form")!);
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: "POST" }));
+
+    // Spaces around it aren't sent, so they don't count.
+    fireEvent.change(box, { target: { value: ` ${"a".repeat(1_600)} ` } });
+    expect(screen.queryByText("page.replyTooLong")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "page.send" }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/messages?businessId=business", expect.objectContaining({ method: "POST" })));
   });
 
   it("says the 24 hours are over, and takes no reply", async () => {

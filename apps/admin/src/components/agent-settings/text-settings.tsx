@@ -121,7 +121,7 @@ export function AnswerTextsItem({ channel = "sms", saved, canManage, loading, fa
     <Item className={settingItemClassName} variant="default">
       <ItemContent>
         <ItemTitle>{t(`agent:fields.${field}.label`)}</ItemTitle>
-        <ItemDescription>{t(`agent:fields.${field}.hint`, { number: formatPhoneNumberDisplay(whatsapp?.number) })}</ItemDescription>
+        {channel === "sms" || whatsapp ? <ItemDescription>{t(`agent:fields.${field}.hint`, { number: formatPhoneNumberDisplay(whatsapp?.number) })}</ItemDescription> : null}
         {noNumber ? (
           <ItemDescription>
             {t("agent:fields.answerTexts.noCanadianNumber")}{" "}
@@ -180,9 +180,8 @@ export function ReceptionistTextsItem({ answers, businessOn, whatsapp = false, c
     <Item className={settingItemClassName} variant="default">
       <ItemContent>
         <ItemTitle>{t("agent:fields.receptionistTexts.label")}</ItemTitle>
-        <ItemDescription>{t("agent:fields.receptionistTexts.hint")}</ItemDescription>
-        {whatsapp ? <ItemDescription>{t("agent:fields.receptionistTexts.whatsapp")}</ItemDescription> : null}
-        {answers !== undefined && !businessOn ? <ItemDescription>{t("agent:fields.receptionistTexts.businessOff")}</ItemDescription> : null}
+        <ItemDescription>{t(whatsapp ? "agent:fields.receptionistTexts.whatsapp" : "agent:fields.receptionistTexts.hint")}</ItemDescription>
+        {answers !== undefined && !businessOn ? <ItemDescription>{t(whatsapp ? "agent:fields.receptionistTexts.whatsappBusinessOff" : "agent:fields.receptionistTexts.businessOff")}</ItemDescription> : null}
         {status ? <ItemDescription>{status}</ItemDescription> : null}
         {failed && answers === undefined ? <ItemDescription role="status">{t("agent:actions.loadFailed")}</ItemDescription> : null}
       </ItemContent>
@@ -295,7 +294,8 @@ export function SmsInstructionsItem({ profile, canManage, loading, save }: Setti
 export function useTextSettings({ enabled, whatsapp, businessId, settingsOf, receptionistId, canManage, own }: { enabled: boolean; whatsapp: boolean; businessId: string; settingsOf: string; receptionistId: string | null; canManage: boolean; own: SettingProps }): { answer: ReactNode; receptionist: ReactNode; instructions: ReactNode; section: ReactNode } {
   const { t } = useTranslation("agent");
   const setting = useTextReplySetting(businessId, enabled || whatsapp);
-  const onWhatsApp = whatsapp && Boolean(setting.saved?.whatsapp);
+  // Where the deployment answers no texts, a failed read shows Answer WhatsApp with Retry: whether the business has a number there isn't known.
+  const onWhatsApp = whatsapp && (Boolean(setting.saved?.whatsapp) || (!enabled && setting.failed && !setting.saved));
   const listed = setting.saved?.receptionists.find((receptionist) => receptionistId ? receptionist.receptionistId === receptionistId : receptionist.isDefault);
   const [offWhenShown, setOffWhenShown] = useState<string | null>(null);
   useEffect(() => {

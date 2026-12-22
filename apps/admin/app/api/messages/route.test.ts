@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadSmsReachInTransaction: vi.fn(),
   requestConversationTranslation: vi.fn(),
   textRepliesOnInTransaction: vi.fn(),
+  textRepliesRanOutInTransaction: vi.fn(),
   whatsappOptedOutInTransaction: vi.fn(),
   whatsappSenderInTransaction: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
@@ -60,7 +61,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction, whatsappOptedOutInTransaction: mocks.whatsappOptedOutInTransaction, whatsappSenderInTransaction: mocks.whatsappSenderInTransaction };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction, textRepliesRanOutInTransaction: mocks.textRepliesRanOutInTransaction, whatsappOptedOutInTransaction: mocks.whatsappOptedOutInTransaction, whatsappSenderInTransaction: mocks.whatsappSenderInTransaction };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -83,6 +84,7 @@ beforeEach(() => {
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
   mocks.textRepliesOnInTransaction.mockResolvedValue(false);
+  mocks.textRepliesRanOutInTransaction.mockResolvedValue(false);
   mocks.whatsappOptedOutInTransaction.mockResolvedValue(false);
   mocks.whatsappSenderInTransaction.mockResolvedValue(null);
 });
@@ -345,6 +347,23 @@ describe("GET /api/messages?conversationId=", () => {
     // Opting out of WhatsApp says nothing about texts, which have their own consent.
     mocks.rows = [row({ channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" })];
     expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: true });
+  });
+
+  it("doesn't call the receptionist active for a blocked contact, or once its replies ran out, unless the team has the conversation", async () => {
+    const chat = { channel: "whatsapp", messageChannel: "whatsapp", visitorName: null, contactPhone: "+14165550134", automationState: "ai_active" };
+    const textReplies = async () => (await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json() as { textReplies: boolean }).textReplies;
+    mocks.textRepliesOnInTransaction.mockResolvedValue(true);
+    mocks.rows = [row(chat)];
+    mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: false, reason: "blocked" });
+    expect(await textReplies()).toBe(false);
+
+    mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true });
+    mocks.textRepliesRanOutInTransaction.mockResolvedValue(true);
+    expect(await textReplies()).toBe(false);
+    expect(mocks.textRepliesRanOutInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
+    // The team can still give back a conversation it has.
+    mocks.rows = [row({ ...chat, automationState: "human_handoff" })];
+    expect(await textReplies()).toBe(true);
   });
 
   it("names the type of each picture or file a text came with, never where Twilio keeps it, and none once the text's content expired", async () => {

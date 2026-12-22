@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, whatsappOptedOutInTransaction, whatsappSenderInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
+import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, textRepliesRanOutInTransaction, whatsappOptedOutInTransaction, whatsappSenderInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
 import { isTextChannel, isUuid, smsFailureReason, textMediaList } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
@@ -27,7 +27,8 @@ function textMediaTypes(media: unknown, contentExpiresAt: Date | null): Array<{ 
  * Each message carries its translation and whether one is on its way, and translation says the business's
  * language and whether Translate is worth offering (docs/features/translations.md). textReplies says whether the
  * receptionist answers a text conversation now, both switches on (docs/roadmap/sms-ai-replies.md), so Messages
- * offers Take over and Resume AI there; never for a customer who opted out of WhatsApp. Each text names the types of
+ * offers Take over and Resume AI there; never for a customer who opted out of WhatsApp or whom the team blocked, nor
+ * while the receptionist's replies have run out and the team doesn't have the conversation. Each text names the types of
  * the pictures and files it came with (media), and each conversation in the list the type of its latest message's
  * first file (mediaType), or null. The list's whatsapp says whether the business has a WhatsApp number
  * (docs/features/whatsapp.md), so Messages can filter by it.
@@ -45,12 +46,14 @@ export async function GET(request: Request) {
         const closedChat = conversation?.channel === "web_chat" && conversation.conversationStatus !== "open";
         const smsReach = conversation && conversation.channel !== "web_chat" ? await loadSmsReachInTransaction(tx, { businessId, conversationId }) : null;
         const optedOut = conversation?.channel === "whatsapp" && await whatsappOptedOutInTransaction(tx, { businessId, conversationId });
+        const blocked = smsReach !== null && !smsReach.ok && smsReach.reason === "blocked";
         const translation = await loadThreadTranslationStateInTransaction(tx, { businessId, messages: thread });
         return {
           messages: thread.map(({ providerStatus, contentExpiresAt, media, ...message }) => ({ ...message, media: textMediaTypes(media, contentExpiresAt), failureReason: message.status === "failed" || message.status === "undelivered" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
-          textReplies: isTextChannel(conversation?.channel) && !optedOut && await textRepliesOnInTransaction(tx, { businessId, conversationId }),
+          textReplies: isTextChannel(conversation?.channel) && !optedOut && !blocked && await textRepliesOnInTransaction(tx, { businessId, conversationId })
+            && (conversation?.automationState === "human_handoff" || !await textRepliesRanOutInTransaction(tx, { businessId, conversationId })),
           translation: { locale: translation.locale, requestable: translation.requestable },
         };
       }

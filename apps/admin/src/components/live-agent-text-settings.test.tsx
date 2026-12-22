@@ -41,9 +41,9 @@ const PROFILES: Record<string, Record<string, unknown>> = {
 };
 const choice = (id: string, name: string, isDefault: boolean) => ({ id, name, description: "", handle: null, isDefault, status: "active", listed: true, sortOrder: isDefault ? 0 : 1, locale: null, knowledgeScope: "audience" });
 
-type Setup = { textReplies?: boolean; whatsappReplies?: boolean; whatsapp?: { mode: "off" | "always"; number: string } | null; mode?: "off" | "always"; canEdit?: boolean; canadianNumber?: boolean; canManageTenant?: boolean; several?: boolean; failSave?: boolean; keptWithTeam?: number; address?: string; switchedOff?: string[] };
+type Setup = { textReplies?: boolean; whatsappReplies?: boolean; whatsapp?: { mode: "off" | "always"; number: string } | null; mode?: "off" | "always"; canEdit?: boolean; canadianNumber?: boolean; canManageTenant?: boolean; several?: boolean; failSave?: boolean; keptWithTeam?: number; address?: string; switchedOff?: string[]; failReads?: number };
 
-function setup({ textReplies = true, whatsappReplies = false, whatsapp = null, mode = "off", canEdit = true, canadianNumber = true, canManageTenant = true, several = false, failSave = false, keptWithTeam = 0, address = "", switchedOff = [] }: Setup = {}) {
+function setup({ textReplies = true, whatsappReplies = false, whatsapp = null, mode = "off", canEdit = true, canadianNumber = true, canManageTenant = true, several = false, failSave = false, keptWithTeam = 0, address = "", switchedOff = [], failReads = 0 }: Setup = {}) {
   testNavigation.search = address;
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
@@ -62,6 +62,7 @@ function setup({ textReplies = true, whatsappReplies = false, whatsapp = null, m
         return Response.json({ mode: body.mode, keptWithTeam: body.mode === "always" ? keptWithTeam : 0, canEdit: true });
       }
       reads.push(path);
+      if (reads.filter((read) => read === path).length <= failReads) return Response.json({ error: "Nope." }, { status: 500 });
       const receptionists = [{ receptionistId: FRONT_DESK_ID, name: "Front desk", isDefault: true }, ...(several ? [{ receptionistId: KITSILANO_ID, name: "Kitsilano clinic", isDefault: false }] : [])];
       return Response.json({ mode, canEdit, canadianNumber, whatsapp, receptionists: receptionists.map((receptionist) => ({ ...receptionist, answers: !switchedOff.includes(receptionist.receptionistId) })) });
     }
@@ -337,8 +338,15 @@ describe("Answer WhatsApp on AI settings", () => {
     expect(screen.queryByRole("switch", { name: ANSWER })).toBeNull();
     expect(screen.getByText("agent:fields.smsInstructions.label")).toBeTruthy();
     expect(screen.getByRole("switch", { name: "agent:fields.receptionistTexts.label" })).toBeTruthy();
+    // Its words name both channels, and no switch that isn't on the page.
     expect(screen.getByText("agent:fields.receptionistTexts.whatsapp")).toBeTruthy();
+    expect(screen.queryByText("agent:fields.receptionistTexts.hint")).toBeNull();
     // It answers WhatsApp, so not every message waits for the team.
+    expect(screen.queryByText(/usinessOff$/)).toBeNull();
+    cleanup();
+
+    setup({ textReplies: false, whatsappReplies: true, whatsapp: online, several: true });
+    expect(await screen.findByText("agent:fields.receptionistTexts.whatsappBusinessOff")).toBeTruthy();
     expect(screen.queryByText("agent:fields.receptionistTexts.businessOff")).toBeNull();
     cleanup();
 
@@ -348,5 +356,17 @@ describe("Answer WhatsApp on AI settings", () => {
     await waitFor(() => expect(reads.some((path) => path.startsWith("/api/text-reply-settings"))).toBe(true));
     expect(screen.queryByText("agent:fields.smsInstructions.label")).toBeNull();
     expect(screen.queryByRole("heading", { name: "agent:texts.title" })).toBeNull();
+  });
+
+  it("says it couldn't load, with Retry, where the deployment answers WhatsApp but no texts", async () => {
+    setup({ textReplies: false, whatsappReplies: true, whatsapp: online, failReads: 1 });
+    const texts = (await screen.findByRole("heading", { name: "agent:texts.title", level: 2 })).closest("section")!;
+    expect(within(texts).getByText(WHATSAPP)).toBeTruthy();
+    expect(within(texts).getByText("agent:actions.loadFailed")).toBeTruthy();
+    // Its words name the number, which isn't known yet.
+    expect(within(texts).queryByText("agent:fields.answerWhatsapp.hint")).toBeNull();
+    await userEvent.setup().click(within(texts).getByRole("button", { name: "agent:actions.retry" }));
+    await waitFor(async () => expect((await whatsappSwitch()).hasAttribute("data-disabled")).toBe(false));
+    expect(screen.getByText("agent:fields.answerWhatsapp.hint")).toBeTruthy();
   });
 });

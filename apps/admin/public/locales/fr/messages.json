@@ -7,9 +7,11 @@
     "emptyPreview": "Pas encore de messages.",
     "attachmentPreviewPhoto": "Pièce jointe : photo",
     "attachmentPreviewDocument": "Pièce jointe : document",
+    "attachmentPreviewAudio": "Pièce jointe : note vocale",
     "media": {
-      "picture": "Photo {{number}} envoyée par texto",
+      "picture": "Photo {{number}} du client",
       "file": "Télécharger le fichier {{number}}",
+      "audio": "Télécharger la note vocale {{number}}",
       "unavailable": "Cette photo ne peut pas s'afficher ici."
     },
     "loadMore": "Charger plus",
@@ -40,6 +42,7 @@
     "aiWritten": "Réceptionniste IA",
     "send": "Envoyer",
     "sendFailed": "Impossible d'envoyer votre message.",
+    "replyTooLong": "Votre message peut compter jusqu'à {{max}} caractères. Raccourcissez-le pour l'envoyer.",
     "filterAll": "Tous",
     "filterWeb": "Web",
     "filterSms": "SMS",

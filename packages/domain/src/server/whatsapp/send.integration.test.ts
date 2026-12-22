@@ -1,7 +1,9 @@
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { contacts, conversations, messages, operatorNotificationDeliveries, whatsappSenders, type DatabaseTransaction } from "@lobbystack/db";
+import { contacts, conversations, messages, operatorNotificationDeliveries, operatorNotificationPreferences, whatsappSenders, type DatabaseTransaction } from "@lobbystack/db";
 
+import { defaultOperatorNotificationEventPreferences, queueDailyOperatorSummaries } from "../notifications";
 import { loadSmsReachInTransaction, markSmsFailed, markSmsSent, updateSmsDeliveryStatus } from "../sms";
 import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
 
@@ -173,6 +175,24 @@ describe.skipIf(!client)("what becomes of a WhatsApp message", () => {
       expect(await shop.alerts()).toEqual(["WhatsApp delivery failed"]);
       const [alert] = await tx.select({ kind: operatorNotificationDeliveries.eventKind }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
       expect(alert).toEqual({ kind: "smsFailed" });
+    });
+  });
+
+  it("counts in the next day's summary by what it is, a customer's message or one that failed, not as an SMS", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
+      await asOwner(tx);
+      await tx.insert(operatorNotificationPreferences).values({ businessId: shop.businessId, userId: shop.owner, eventPreferences: defaultOperatorNotificationEventPreferences(), dailySummaryEnabled: true, dailySummarySendTime: "00:00" });
+      await shop.receive({ from: vancouverNumber() });
+      await (await sent(tx, shop, "SMnot")).report("failed", "63016");
+      // The next day at the business, by the clock that dated the alerts.
+      const clock = await tx.execute(sql`select now() as now`);
+      const tomorrow = DateTime.fromJSDate(new Date((clock.rows[0] as { now: string | Date }).now)).setZone("America/Vancouver").plus({ days: 1 }).toJSDate();
+      await asWorker(tx);
+      expect(await queueDailyOperatorSummaries({ db: shop.db }, { businessId: shop.businessId, now: tomorrow })).toEqual({ eligible: 1, queued: 1 });
+      await asOwner(tx);
+      const [summary] = await tx.select({ body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(and(eq(operatorNotificationDeliveries.businessId, shop.businessId), eq(operatorNotificationDeliveries.eventKind, "dailyDigest")));
+      expect(summary!.body).toMatch(/had 2 alerts:\n\nMessages from customers: 1\nMessages that failed to send: 1$/);
     });
   });
 

@@ -775,8 +775,8 @@
       "packBlockedDescription": "Plus aucune minute. Les appels sonnent occupé jusqu'à l'achat d'un autre pack de minutes.",
       "packAllowanceBlockedDescription": "Plus rien de disponible. Achetez un autre pack de minutes pour en avoir plus.",
       "aiSmsTitle": "Réponses IA aux SMS",
-      "aiSmsBlockedDescription": "Il n'en reste plus ce mois-ci. Votre équipe répond aux nouveaux SMS jusqu'à la remise à zéro.",
-      "packAiSmsBlockedDescription": "Plus rien de disponible. Votre équipe répond aux nouveaux SMS jusqu'à l'achat d'un autre pack de minutes.",
+      "aiSmsBlockedDescription": "Il n'en reste plus ce mois-ci. Votre équipe répond aux nouveaux messages jusqu'à la remise à zéro.",
+      "packAiSmsBlockedDescription": "Plus rien de disponible. Votre équipe répond aux nouveaux messages jusqu'à l'achat d'un autre pack de minutes.",
       "topUpLeft": "Recharges : {{left}} {{unit}} restant(s) sur {{total}}",
       "buyTopUp": "Acheter une recharge",
       "overageCount": "{{count}} au-dessus de la limite",
@@ -1658,12 +1658,14 @@
     "events": {
       "voiceMessage": {
         "title": "Message vocal capturé",
-        "description": "Quand un appelant laisse un message pendant un appel."
+        "description": "Quand un appelant laisse un message pendant un appel.",
+        "whatsappDescription": "Quand quelqu'un laisse un message à votre équipe pendant un appel, par SMS, sur WhatsApp ou dans le clavardage du site."
       },
       "pausedSms": {
         "title": "Nouveau SMS",
         "description": "Quand un client envoie un SMS à votre numéro d’entreprise.",
-        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe."
+        "answeredDescription": "Quand un client envoie un SMS à votre numéro d’entreprise : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et chaque fois qu'un SMS attend une réponse de votre équipe.",
+        "whatsappDescription": "Quand un client envoie un SMS à votre numéro d’entreprise ou vous écrit sur WhatsApp : une fois par jour pour chaque conversation à laquelle votre réceptionniste répond, et quand un message attend une réponse de votre équipe."
       },
       "surveyCohort": {
         "title": "Réponse de sondage entrée dans une cohorte",
@@ -1675,7 +1677,8 @@
       },
       "smsFailed": {
         "title": "Notification SMS client échouée",
-        "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré."
+        "description": "Quand un SMS de confirmation ou de rappel de rendez-vous échoue ou n'est pas livré.",
+        "whatsappDescription": "Quand un SMS ou un message WhatsApp destiné à un client échoue ou n'est pas livré, comme une confirmation de rendez-vous."
       },
       "calendarSync": {
         "title": "Problème de synchronisation du calendrier",
@@ -1687,7 +1690,8 @@
       },
       "aiReplyFailed": {
         "title": "Réponse IA à un SMS échouée",
-        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation."
+        "description": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau SMS. Aussi quand un opérateur mobile filtre l'une de ses réponses : le client ne la reçoit pas, et votre équipe reprend la conversation.",
+        "whatsappDescription": "Quand un problème survient pendant que votre réceptionniste rédige la réponse au SMS ou au message WhatsApp d'un client, si bien qu'aucune n'est envoyée, et vous recevez aussi l'alerte du nouveau message. Aussi quand un opérateur mobile filtre l'un de ses SMS : le client ne le reçoit pas, et votre équipe reprend la conversation."
       },
       "widgetChat": {
         "title": "Nouveau message sur le clavardage du site",

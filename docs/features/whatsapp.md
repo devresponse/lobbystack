@@ -80,7 +80,7 @@ The caps are the texts' and count both channels together: 20 replies an hour and
 WhatsApp lets a business write freely for 24 hours after a customer's last message. After that it takes only templates that Meta approved, which stage 1 doesn't have.
 
 - The receptionist always answers inside the window, since its job drops a message older than 10 minutes.
-- In **Messages**, a chat whose window closed says so in place of the reply box, and the customer's next message opens it again. The team's alerts about a chat end with the 24 hours too, since someone may read Friday's on Monday.
+- In **Messages**, a chat whose window closed says so in place of the reply box, an open one within a second or two of its end, and the customer's next message opens it again. The team's alerts about a chat end with the 24 hours too, since someone may read Friday's on Monday.
 - The window belongs to the number the customer wrote to. After another number takes its place, a chat can't be answered until the customer writes to the new one, and **Messages** says the number isn't connected.
 - A reply that was still waiting when the window closed fails with the reason instead of waiting (`whatsappReachInTransaction`), as does one Twilio refuses with error 63016.
 
@@ -111,7 +111,8 @@ Each change leaves an audit row, `contact.whatsapp_opted_out` or `contact.whatsa
 
 ## Find it elsewhere
 
-- **Messages** marks WhatsApp chats and filters them, and shows **Read** once the customer opened a reply ([Messages](messages.md)).
+- **Messages** marks WhatsApp chats and filters them, shows **Read** once the customer opened a reply, and names a voice note as one ([Messages](messages.md)). As for texts, a chat shows no **AI Active** once the receptionist stopped there for want of replies, and a message over 1,600 characters can't be sent.
+- **Settings** > **Notifications** has no alerts of WhatsApp's own: the texts' cover both, and say so once the deployment answers WhatsApp.
 - **Public pages** get **Message us on WhatsApp**, and printed QR signs can say "Or text or WhatsApp us at …", both with the sign's code or the listing's number, while the business answers WhatsApp ([public page and QR code](public-profile-and-qr.md#invite-whatsapp-messages)).
 - **The v1 API, webhooks, CLI and MCP server** carry WhatsApp messages as texts with `channel` `whatsapp`, and `whatsapp_mode` turns answering on or off ([API, CLI and integrations](api-cli-integrations.md#turn-answering-texts-on-or-off)).
 

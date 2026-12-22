@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
-import { auditLogs, conversations, receptionistProfiles, textReplyReceptionists, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, conversations, receptionistProfiles, textReplyReceptionists, textReplyRuns, type DatabaseTransaction } from "@lobbystack/db";
 import { isChannelRepliesEnabled, TEXT_CHANNELS, textChannelOf } from "@lobbystack/shared";
 
 import { keepTeamTextsInTransaction, loadTextReplyModeInTransaction } from "./settings";
@@ -63,6 +63,20 @@ export async function textRepliesOnInTransaction(tx: DatabaseTransaction, input:
     && await loadTextReplyModeInTransaction(tx, { ...input, channel }) !== "off"
     && await answeringReceptionistAnswersInTransaction(tx, input)
     && await textReplyNumbersAllowInTransaction(tx, { ...input, channel });
+}
+
+/**
+ * Whether the receptionist's replies ran out in a text conversation: it left
+ * the latest message to the team because the business used up its allowance,
+ * or a cap stopped it. The next message waits for the team too until there
+ * are more, so Messages doesn't say the receptionist has the conversation.
+ */
+export async function textRepliesRanOutInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<boolean> {
+  // An earlier message of several in a row says nothing: the last one's run does.
+  const [run] = await tx.select({ reason: textReplyRuns.reason }).from(textReplyRuns)
+    .where(and(eq(textReplyRuns.conversationId, input.conversationId), eq(textReplyRuns.businessId, input.businessId), sql`${textReplyRuns.reason} is distinct from 'newer_text'`))
+    .orderBy(desc(textReplyRuns.createdAt)).limit(1);
+  return run?.reason === "allowance_used" || run?.reason?.startsWith("cap_") === true;
 }
 
 export type SaveTextReplyReceptionistResult =

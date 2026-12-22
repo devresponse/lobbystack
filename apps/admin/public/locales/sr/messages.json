@@ -7,9 +7,11 @@
     "emptyPreview": "Još nema poruka.",
     "attachmentPreviewPhoto": "Prilog: fotografija",
     "attachmentPreviewDocument": "Prilog: dokument",
+    "attachmentPreviewAudio": "Prilog: glasovna beleška",
     "media": {
-      "picture": "Slika {{number}} poslata SMS-om",
+      "picture": "Slika {{number}} od klijenta",
       "file": "Preuzmite fajl {{number}}",
+      "audio": "Preuzmite glasovnu belešku {{number}}",
       "unavailable": "Ova slika ne može da se prikaže ovde."
     },
     "loadMore": "Učitaj još",
@@ -60,6 +62,7 @@
     "closedTakeOverRefused": "Ovaj razgovor je zatvoren, pa ne može da se preuzme.",
     "send": "Pošalji",
     "sendFailed": "Nije moguće poslati Vašu poruku.",
+    "replyTooLong": "Vaša poruka može da ima najviše {{max}} karaktera. Skratite je da biste je poslali.",
     "uploadFailed": "Nije moguće otpremiti prilog.",
     "maxAttachments": "Najveći broj priloga koji možete poslati odjednom: {{count}}.",
     "partialAttachmentsAdded": "Dodato je samo prvih nekoliko priloga (najviše {{count}}).",

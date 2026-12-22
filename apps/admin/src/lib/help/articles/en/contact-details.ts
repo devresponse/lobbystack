@@ -19,8 +19,8 @@ const article: HelpArticle = {
     { name: "Send a package", description: "Beside **More options**, for everyone but viewers where the app offers info packages: opens a form to email the contact a package that is on. It starts with the contact's email, which you check with them before sending." },
     { name: "More options", description: "The menu at the top right: **Block contact**, or **Unblock contact** for a blocked contact, and **Delete contact**. Only owners and admins can use them." },
     { name: "Phone, Email and First seen", description: "The contact's phone number with a button to copy it, their email, and the date the contact was added. A dash means nothing is saved." },
-    { name: "Totals", description: "**Calls**, **Messages**, **Appointments** and **Conversations** count everything on record for the contact. Each call, text thread and website chat counts as one conversation." },
-    { name: "Activity", description: "The first tab. Calls, messages and appointments in one timeline, latest first, each with how long ago it happened. An appointment sits at its start time, so upcoming appointments come first and show how soon they start. A call shows **Inbound call** or **Web call**, its length and how it ended: **completed**, **failed**, **blocked** or **in progress**, with **Archived** when the call was archived. Select a call to open its page. A text shows **Inbound SMS** or **Outbound SMS**. Other messages show where they came from, such as **Website chat**, or **Dashboard** for a message the receptionist took for your team, with **Sent** or **Received**. An appointment shows **Appointment**, its service, staff member and status. With nothing on record, the tab reads **No interactions recorded yet**." },
+    { name: "Totals", description: "**Calls**, **Messages**, **Appointments** and **Conversations** count everything on record for the contact. Each call, text thread, WhatsApp chat and website chat counts as one conversation." },
+    { name: "Activity", description: "The first tab. Calls, messages and appointments in one timeline, latest first, each with how long ago it happened. An appointment sits at its start time, so upcoming appointments come first and show how soon they start. A call shows **Inbound call** or **Web call**, its length and how it ended: **completed**, **failed**, **blocked** or **in progress**, with **Archived** when the call was archived. Select a call to open its page. A text shows **Inbound SMS** or **Outbound SMS**. Other messages show where they came from, such as **WhatsApp** or **Website chat**, or **Dashboard** for a message the receptionist took for your team, with **Sent** or **Received**. An appointment shows **Appointment**, its service, staff member and status. With nothing on record, the tab reads **No interactions recorded yet**." },
     { name: "Appointments", description: "The second tab. One card per appointment, latest start time first, cancelled ones included. With none, it reads **No appointments for this contact**." },
     { name: "Details", description: "The third tab. The contact's saved information, whether they are blocked, their answer about texts, their keypad PIN and the record's own details." },
   ],
@@ -56,7 +56,7 @@ const article: HelpArticle = {
     },
     {
       title: "SMS consent",
-      description: "On the **Details** tab. Whether the contact agreed to get texts from your business.",
+      description: "On the **Details** tab. Whether the contact agreed to get texts from your business. It says nothing of WhatsApp, where a person stops and starts messages apart from texts: when they stopped them, their chat in **Messages** says so until they write again.",
       fields: [
         { name: "Status", description: "**Subscribed** means the contact agreed to texts, such as appointment reminders. **Declined** means they were asked and said no. **Opted out** means they texted STOP or another opt-out word on its own, such as UNSUBSCRIBE, CANCEL or ARRÊT, the French STOP, or, where the app lets your receptionist answer texts, asked it in their own words to stop the texts. A dash means they were never asked." },
         { name: "Last updated", description: "When the status was last recorded." },
@@ -146,7 +146,7 @@ const article: HelpArticle = {
     "The PIN is stored in a form nobody can read back, so the page only shows whether one is set. The app doesn't send it to the customer: give it to them yourself.",
     "Five wrong PINs in a row, across calls, lock the PIN until someone sets a new one. Nobody is alerted when that happens, so check here when a customer says their PIN stopped working.",
     "In a text conversation where the contact has texted you, your team's replies reach them even when they never agreed to texts or said no, unless they texted STOP or are blocked.",
-    "Blocking stops every text to the contact and hangs up their phone calls at once. It doesn't stop website chats or calls from a browser.",
+    "Blocking stops every text and WhatsApp message to the contact and hangs up their phone calls at once. It doesn't stop website chats or calls from a browser.",
     "A contact with a phone number or email can't be deleted while it has calls, conversations or appointments, so your history stays complete. To remove one call, such as a test call, delete it from its own page.",
     "A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good: their transcripts, recordings, summaries, follow-ups and the messages taken during them. Your usage and bill stay the same. It stays while it has an appointment.",
     "The page shows what was on record when it opened. Reload it to see a call or message that came in since.",

@@ -7,9 +7,11 @@
     "emptyPreview": "No messages yet.",
     "attachmentPreviewPhoto": "Attachment: Photo",
     "attachmentPreviewDocument": "Attachment: Document",
+    "attachmentPreviewAudio": "Attachment: Voice note",
     "media": {
-      "picture": "Picture {{number}} sent by text",
+      "picture": "Picture {{number}} from the customer",
       "file": "Download file {{number}}",
+      "audio": "Download voice note {{number}}",
       "unavailable": "This picture can't be shown here."
     },
     "loadMore": "Load more",
@@ -60,6 +62,7 @@
     "closedTakeOverRefused": "This chat is closed, so it can't be taken over.",
     "send": "Send",
     "sendFailed": "Couldn't send your message.",
+    "replyTooLong": "Your message can be up to {{max}} characters long. Shorten it to send it.",
     "uploadFailed": "Couldn't upload that attachment.",
     "maxAttachments": "You can send up to {{count}} attachments at a time.",
     "partialAttachmentsAdded": "Only the first {{count}} attachment(s) were added.",

@@ -7,9 +7,11 @@
     "emptyPreview": "Aún no hay mensajes.",
     "attachmentPreviewPhoto": "Adjunto: foto",
     "attachmentPreviewDocument": "Adjunto: documento",
+    "attachmentPreviewAudio": "Adjunto: nota de voz",
     "media": {
-      "picture": "Foto {{number}} enviada por SMS",
+      "picture": "Foto {{number}} del cliente",
       "file": "Descargar el archivo {{number}}",
+      "audio": "Descargar la nota de voz {{number}}",
       "unavailable": "Esta foto no se puede mostrar aquí."
     },
     "loadMore": "Cargar más",
@@ -60,6 +62,7 @@
     "closedTakeOverRefused": "Este chat está cerrado, así que no se puede tomar el control.",
     "send": "Enviar",
     "sendFailed": "No se pudo enviar su mensaje.",
+    "replyTooLong": "Su mensaje puede tener hasta {{max}} caracteres. Acórtelo para enviarlo.",
     "uploadFailed": "No se pudo subir ese archivo adjunto.",
     "maxAttachments": "Puede enviar hasta {{count}} archivos adjuntos a la vez.",
     "partialAttachmentsAdded": "Solo se añadieron los primeros {{count}} archivos adjuntos.",

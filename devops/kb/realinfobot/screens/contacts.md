@@ -29,8 +29,8 @@ Owners and admins can also block a contact, which stops texts to them and hangs 
 The columns of the list. They show what is on record and can't be edited.
 
 - **Contact**: The contact's name. Without one, it shows their phone number, then their email, then how they reached you: **Phone caller** for a call from a hidden number, **Web caller** for a call from a browser, **Website visitor**, or **Unknown contact**. The phone number and email also show under the name when it isn't one of them, and a **Blocked** label marks a blocked contact.
-- **Channels**: An icon for each way the contact has reached you: **Phone call**, **Web call** (a call from a browser), **SMS** or **Website chat**. Point at an icon to see its name. A dash means none is recorded.
-- **Activity**: How many messages and calls the contact has, such as **12 messages** and **3 calls**. Messages count texts, website chat messages and messages the receptionist took for your team, in both directions.
+- **Channels**: An icon for each way the contact has reached you: **Phone call**, **Web call** (a call from a browser), **SMS**, **WhatsApp** or **Website chat**. Point at an icon to see its name. A dash means none is recorded.
+- **Activity**: How many messages and calls the contact has, such as **12 messages** and **3 calls**. Messages count texts, WhatsApp and website chat messages, and messages the receptionist took for your team, in both directions.
 - **Appointments**: How many appointments the contact has, cancelled ones included.
 - **Last interaction**: When the contact last called, wrote or got a message, or had an appointment that has started. A contact with no activity yet shows when it was added.
 
@@ -65,15 +65,15 @@ The columns of the list. They show what is on record and can't be edited.
 
 ## Good to know about the Contacts screen
 
-- Blocking stops every text to the contact, your team's replies and appointment confirmations and reminders included, and hangs up their phone calls at once. Their texts still arrive in **Messages**, but your team isn't alerted. Blocking doesn't stop website chats or calls from a browser.
+- Blocking stops every text and WhatsApp message to the contact, your team's replies and appointment confirmations and reminders included, and hangs up their phone calls at once. Their texts and WhatsApp messages still arrive in **Messages**, but your team isn't alerted. Blocking doesn't stop website chats or calls from a browser.
 - The receptionist can block a caller by itself when it ends a phone call because the caller was abusive, and the call's page then says **Blocked by your receptionist**. Unblock the contact if that was a mistake.
 - Owners and admins can also block or unblock a caller's number from a call's page, with **Block number** and **Unblock number**. It blocks the same contact.
 - A contact with a phone number or email can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.
 - A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good, with their transcripts, recordings and summaries. Your usage and bill stay the same. It stays while it has an appointment.
-- One phone number belongs to one contact, so calls and texts from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact.
 
 ## Good to know about the Contacts screen (continued)
 
+- One phone number belongs to one contact, so calls, texts and WhatsApp messages from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact. Someone who hides their number on WhatsApp keeps one contact there, which gets the number once they share it.
 - Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves the name a caller gives when the contact had none, or only the name of a WhatsApp profile.
 - The list updates by itself when a call ends or a message comes in.
 - With several AI agents, the list shows the contacts of every receptionist together. It has no receptionist filter, and a contact doesn't say which receptionist it talked to.

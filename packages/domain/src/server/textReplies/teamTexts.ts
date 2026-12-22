@@ -1,18 +1,19 @@
-import { and, desc, eq, gt, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
 
 import { conversations, messages, type DatabaseTransaction } from "@lobbystack/db";
-import { TEXT_CHANNELS } from "@lobbystack/shared";
 
 /**
- * The latest text, or WhatsApp message, someone on the team sent a
- * conversation's contact since a time, in any of the contact's conversations: in the text conversation, or
+ * The latest text someone on the team sent a conversation's contact since a
+ * time, in any of the contact's conversations: in the text conversation, or
  * from a call's page in Messages, which texts the customer from the call's
  * own conversation while their reply comes to the text conversation. With
  * otherConversationsOnly, only those sent from another conversation.
- * Undefined when there's none, or the conversation has no contact.
+ * Undefined when there's none, or the conversation has no contact. A WhatsApp
+ * chat goes by the team's WhatsApp messages alone, and texts by their texts:
+ * each has its own Take over and Resume AI.
  */
 export async function teamTextToContactSince(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; since: Date; otherConversationsOnly?: boolean }): Promise<{ createdAt: Date; sentByUserId: string | null } | undefined> {
-  const [conversation] = await tx.select({ contactId: conversations.contactId }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1);
+  const [conversation] = await tx.select({ contactId: conversations.contactId, channel: conversations.channel }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1);
   if (!conversation?.contactId) return undefined;
   const [text] = await tx.select({ createdAt: messages.createdAt, sentByUserId: messages.sentByUserId })
     .from(messages)
@@ -20,7 +21,7 @@ export async function teamTextToContactSince(tx: DatabaseTransaction, input: { b
     .where(and(
       eq(messages.businessId, input.businessId),
       eq(conversations.contactId, conversation.contactId),
-      inArray(messages.channel, TEXT_CHANNELS),
+      eq(messages.channel, conversation.channel),
       eq(messages.direction, "outbound"),
       isNotNull(messages.sentByUserId),
       gt(messages.createdAt, input.since),

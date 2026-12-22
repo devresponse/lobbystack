@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { billingAccounts, billingUsageEvents, contacts, conversations, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
+import { setAutomationState } from "../conversations";
 import { listHandoffConversations } from "../operatorActivity";
 import { recordSmsProviderPricing } from "../sms";
 import { decideTextReply } from "../textReplies/decide";
@@ -12,7 +13,7 @@ import { prepareTextReplyInTransaction } from "../textReplies/prepare";
 import { saveTextReplyReceptionistInTransaction } from "../textReplies/receptionists";
 import { loadTextReplyModeInTransaction, saveTextReplyModeInTransaction } from "../textReplies/settings";
 import { holdTextReplyUsage, textReplyUsageKey } from "../textReplies/usage";
-import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId, type WhatsAppShop } from "./fixtures.testing";
+import { asApp, asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId, type WhatsAppShop } from "./fixtures.testing";
 import { whatsappStopReply } from "./keywords";
 
 // The texts' reply job in a WhatsApp chat (docs/features/whatsapp.md): the
@@ -253,24 +254,44 @@ describe.skipIf(!client)("Answer WhatsApp and the team", () => {
     });
   });
 
-  it("leaves a customer the team is texting, or writing to on WhatsApp, to the team on the other channel", async () => {
+  it("leaves each of a customer's chats to whoever has it: the team's texts don't take their WhatsApp chat, nor its messages there their texts", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx, { mode: "always" });
-      const chat = await shop.chat();
-      const [texts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: chat.contactId, channel: "sms" }).returning({ id: conversations.id });
+      const { contactId, conversationId: chat } = await shop.chat();
+      const [texts] = (await tx.insert(conversations).values({ businessId: shop.businessId, contactId, channel: "sms" }).returning({ id: conversations.id })).map((row) => row.id);
       const prepare = async (conversationId: string, channel: "sms" | "whatsapp") => {
         const messageId = await shop.insert(conversationId, { body: "Hi", direction: "inbound", at: new Date(), channel });
         await asWorker(tx);
         return await withBusinessTransaction(shop.db, { businessId: shop.businessId, actorType: "worker" }, async (worker) => await prepareTextReplyInTransaction(worker, { businessId: shop.businessId, conversationId, messageId, to: shop.number, hasMedia: false, channel }));
       };
-      expect(await prepare(chat.conversationId, "whatsapp")).toBe(true);
-      await shop.insert(texts!.id, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner, channel: "sms" });
-      expect(await prepare(chat.conversationId, "whatsapp")).toBe(false);
+      const state = async (conversationId: string) => (await shop.conversations()).find((row) => row.id === conversationId)!.state;
+      await shop.insert(texts!, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner, channel: "sms" });
+      expect(await prepare(chat, "whatsapp")).toBe(true);
+      expect(await state(chat)).toBe("ai_active");
 
-      const other = await shop.chat({ from: vancouverNumber() });
-      const [otherTexts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: other.contactId, channel: "sms" }).returning({ id: conversations.id });
-      await shop.insert(other.conversationId, { body: "On our way.", direction: "outbound", at: minutesAgo(30), sentByUserId: shop.owner });
-      expect(await prepare(otherTexts!.id, "sms")).toBe(false);
+      // A reply in the chat takes it over, and Resume AI gives it back for good.
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      await shop.write(chat, "It's $180.");
+      expect(await prepare(chat, "whatsapp")).toBe(false);
+      expect(await state(chat)).toBe("human_handoff");
+      expect(await prepare(texts!, "sms")).toBe(true);
+      await asApp(tx);
+      await setAutomationState({ db: shop.db }, { businessId: shop.businessId, userId: shop.owner, conversationId: chat, state: "ai_active" });
+      expect(await prepare(chat, "whatsapp")).toBe(true);
+      expect(await prepare(chat, "whatsapp")).toBe(true);
+      expect(await state(chat)).toBe("ai_active");
+    });
+  });
+
+  it("sends the receptionist's answer though the team wrote to the customer on the other channel meanwhile", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { mode: "always" });
+      const chat = await shop.chat();
+      const [texts] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId: chat.contactId, channel: "sms" }).returning({ id: conversations.id });
+      await shop.insert(texts!.id, { body: "You're welcome!", direction: "outbound", at: minutesAgo(0.5), sentByUserId: shop.owner, channel: "sms" });
+      await asWorker(tx);
+      expect(await saveTextReply({ db: shop.db }, { ...chat.keys, body: "A crown is $1,400.", segments: 1 })).toMatchObject({ saved: true });
+      expect((await shop.thread()).at(-1)).toMatchObject({ channel: "whatsapp", body: "A crown is $1,400.", aiGenerated: true });
     });
   });
 

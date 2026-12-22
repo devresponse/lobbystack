@@ -2,7 +2,7 @@ import type { CsvCell } from "@lobbystack/shared";
 
 import { formatDateTime } from "@/lib/locale";
 import { requestJson } from "@/lib/request-json";
-import { deliveryBounceKey, deliveryStatusKey, packageDeliveriesUrl, type PackageDelivery, type PackageDeliveryPage, type PackageSentFilter } from "./package-queries";
+import { deliveryReason, deliveryStatusKey, packageDeliveriesUrl, type PackageDelivery, type PackageDeliveryPage, type PackageSentFilter } from "./package-queries";
 
 // The Sent log as the rows of a spreadsheet (docs/features/info-packages.md#the-sent-log):
 // one row to a package email, a request or a chat's link, newest first, under the filter the
@@ -22,7 +22,7 @@ export type PackageSentExportColumn = (typeof packageSentExportColumns)[number];
 export type PackageSentExportWords = {
   columns: Record<PackageSentExportColumn, string>;
   /** A word of the Sent log's own, by its key in packages.json. */
-  word: (key: string) => string;
+  word: (key: string, options?: { code: string }) => string;
   /** A moment as the clock at the business shows it. */
   moment: (value: string) => string;
 };
@@ -56,7 +56,6 @@ export function packageSentExportRows(deliveries: readonly PackageDelivery[], wo
     packageSentExportColumns.map((column) => columns[column]),
     ...deliveries.map((row): CsvCell[] => {
       const when = row.sentAt ?? row.createdAt;
-      const bounce = deliveryBounceKey(row);
       const requested = row.status === "requested";
       return [
         words.moment(when),
@@ -67,7 +66,7 @@ export function packageSentExportRows(deliveries: readonly PackageDelivery[], wo
         word(`sent.channel.${row.channel}`),
         word(`sent.request.${row.request}`),
         word(deliveryStatusKey(row)),
-        bounce ? word(bounce) : row.statusReason ?? "",
+        deliveryReason(row, word) ?? "",
         requested ? "" : row.downloads,
         requested ? "" : word(`sent.export.link.${row.linkState}`),
         row.callId ?? "",

@@ -94,7 +94,7 @@ describe("the Sent log", () => {
 
   it("says why a send again was refused, by a code the page translates", async () => {
     const params = { params: Promise.resolve({ deliveryId: DELIVERY }) };
-    for (const [reason, status, code] of [["unsubscribed", 409, "info_package_unsubscribed"], ["recipient_limit", 429, "info_package_rate_limited"], ["monthly_limit", 429, "info_package_monthly_limit"], ["sending_paused", 409, "info_package_paused"]] as const) {
+    for (const [reason, status, code] of [["unsubscribed", 409, "info_package_unsubscribed"], ["recipient_limit", 429, "info_package_recipient_limit"], ["daily_limit", 429, "info_package_daily_limit"], ["deployment_limit", 429, "info_package_rate_limited"], ["monthly_limit", 429, "info_package_monthly_limit"], ["sending_paused", 409, "info_package_paused"]] as const) {
       fixture.resend.mockResolvedValueOnce({ status: "refused", reason });
       const response = await act(post(`/api/package-deliveries/${DELIVERY}`, { action: "resend" }), params);
       expect(response.status, reason).toBe(status);

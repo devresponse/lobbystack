@@ -105,9 +105,14 @@ export function deliveryStatusKey(delivery: Pick<PackageDelivery, "status" | "st
   return delivery.status === "suppressed" && delivery.statusReason === "provider_suppressed" ? "sent.status.providerSuppressed" : `sent.status.${delivery.status}`;
 }
 
-/** What a bounce's kind means, for the status's tooltip, or null when there is no kind to name. */
-export function deliveryBounceKey(delivery: Pick<PackageDelivery, "status" | "statusReason">): string | null {
-  return delivery.status === "bounced" && (delivery.statusReason === "permanent" || delivery.statusReason === "transient" || delivery.statusReason === "undetermined") ? `sent.bounce.${delivery.statusReason}` : null;
+const BOUNCES = new Set(["permanent", "transient", "undetermined"]);
+/** Why an email failed when the team can put it right, or stopped it itself. Any other reason is one for support. */
+const FAILURES = new Set(["package_off", "sending_paused", "not_ready", "link_off", "blocked"]);
+
+/** Why an email bounced, failed or wasn't sent, for the status's tooltip and the export, or undefined when there is no reason to give. */
+export function deliveryReason({ status, statusReason: code }: Pick<PackageDelivery, "status" | "statusReason">, t: (key: string, options: { code: string }) => string): string | undefined {
+  if (code && status === "failed") return t(`sent.failure.${FAILURES.has(code) ? code : "other"}`, { code });
+  return code && status === "bounced" && BOUNCES.has(code) ? t(`sent.bounce.${code}`, { code }) : code ?? undefined;
 }
 
 export type PackageDeliveryAction = "resend" | "turnLinkOff" | "dismiss";

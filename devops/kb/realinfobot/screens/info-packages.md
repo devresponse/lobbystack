@@ -33,7 +33,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 
 ## What you see on the Autoresponders screen (continued)
 
-- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** or **Failed** to see why. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
 
 ## What you see on the Autoresponders screen (continued)
 
@@ -132,7 +132,7 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 ## Good to know about the Autoresponders screen (continued)
 
 - A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that it goes at once, where the receptionist waits 30 seconds after the last email of the same package to the same address, and its email counts in the month's package emails.
-- A call, chat or text conversation emails two packages at most, and a website visitor can ask for five package emails an hour, in chats and website calls together. The same address gets at most four package emails a day from the business, so a person whose email was deleted, went to spam or never came can have the package sent again up to three more times. A call, chat or text conversation sends a package again only to the address it first went to. A person's texts stay one conversation for as long as they keep texting, so the team sends any further package by hand. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
+- A call, chat or text conversation emails two packages at most, and a website visitor can ask for five package emails an hour, in chats and website calls together. The same address gets at most four package emails a day from the business, so a person whose email was deleted, went to spam or never came can have the package sent again up to three more times. A call, chat or text conversation sends a package again only to the address it first went to. A person's texts stay one conversation for as long as they keep texting, so only its last 24 hours count there. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
 - Every package email names the business, shows the mailing address and has an unsubscribe link.
 
 ## Good to know about the Autoresponders screen (continued)
@@ -188,7 +188,7 @@ The person used the unsubscribe link in an earlier package email from the busine
 
 ## Why did Send again fail? (Autoresponders screen)
 
-The message says why: the address unsubscribed, or its emails bounced; the person already got four package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.
+The message says why: the address unsubscribed, or its emails bounced; the person already got four package emails today; your business sent a quarter of the month's package emails in the last 24 hours; your plan's package emails for the month are used up; or package emails are paused for the business.
 
 ## A package email says Bounced. What happened? (Autoresponders screen)
 
@@ -197,6 +197,10 @@ The person's mail server turned the email away. Hold the pointer over **Bounced*
 ## A package email says Not sent: bounced before. What happened? (Autoresponders screen)
 
 The email service held it back, because earlier emails to that address bounced or were marked as spam. No package goes to that address again.
+
+## A package email says Failed. What happened? (Autoresponders screen)
+
+It didn't go out. Hold the pointer over **Failed** to see why: the package or all package emails were paused, the package or the sending settings were incomplete, your team turned its link off or blocked the contact, or the app couldn't send it. Put that right, check the address and select **Send again**. When it fails again, give support the code at the end of the message.
 
 ## Why are package emails paused? (Autoresponders screen)
 

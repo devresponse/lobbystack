@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
-import { deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
+import { deliveryReason, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
 import { PackageSentExportButton } from "./package-sent-export-button";
 import { PackagesNav } from "./packages-nav";
 import { SendPackageDialog } from "./send-package-dialog";
@@ -197,7 +197,7 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
               </TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
-                  <Badge title={deliveryBounceKey(row) ? t(deliveryBounceKey(row)!) : row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+                  <Badge title={deliveryReason(row, t)} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
                   {row.linkState === "on" || row.status === "requested" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>

@@ -86,7 +86,7 @@ export async function applyInfoPackageEmailEventInTransaction(tx: DatabaseTransa
   const [updated] = await tx.update(infoPackageDeliveries).set({
     status: change.status,
     statusReason: change.reason,
-    // An email the worker marked failed, such as on a timeout, may still have gone out.
+    // One that Resend first reported failed may have gone out after all. One the worker marked failed never gets here, as it has no Resend ID.
     ...(wentOut ? { sentAt: sql`coalesce(${infoPackageDeliveries.sentAt}, ${now})` } : {}),
     updatedAt: now,
   }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.providerMessageId, input.emailId), inArray(infoPackageDeliveries.status, [...change.from])))

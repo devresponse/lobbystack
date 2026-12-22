@@ -241,6 +241,14 @@
       "transient": "The mailbox turned it away for now, such as when it is full.",
       "undetermined": "The mail server turned it away without saying why."
     },
+    "failure": {
+      "package_off": "The package was paused or archived before it went out. Switch it on, then send it again.",
+      "sending_paused": "Package emails were paused before it went out. Resume sending, then send it again.",
+      "not_ready": "The package or the sending settings were incomplete when it was to go out. Complete them, then send it again.",
+      "link_off": "Your team turned its link off before it went out.",
+      "blocked": "Your team blocked the contact before it went out.",
+      "other": "It couldn't be sent. Check the address, then send it again. If it fails again, contact support with this code: {{code}}."
+    },
     "openCall": "Open the call",
     "downloads_one": "{{count}} download",
     "downloads_other": "{{count}} downloads",
@@ -328,6 +336,8 @@
     "sent": "This package was sent, so it is kept for its history. Archive it instead.",
     "sendingPaused": "Package emails are paused for this business. Resume sending in the sending settings.",
     "rateLimited": "Too many emails were sent just now. Try again later.",
+    "recipientLimit": "This address already got as many package emails as it can in a day. Try again tomorrow.",
+    "dailyLimit": "Your business already sent as many package emails as it can in a day. Try again tomorrow.",
     "notReady": "The package can't be sent yet: switch it on, and fill in the sending settings.",
     "emailOff": "This deployment can't send email yet.",
     "name": "Give the package a name of up to 80 characters.",

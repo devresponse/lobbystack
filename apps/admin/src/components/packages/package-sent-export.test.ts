@@ -12,7 +12,7 @@ const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
 });
 
 /** The English words, looked up by key as the button's t does. */
-const word = (key: string): string => key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], en) as string;
+const word = (key: string, options?: { code: string }): string => (key.split(".").reduce<unknown>((node, part) => (node as Record<string, unknown>)[part], en) as string).replace("{{code}}", options?.code ?? "");
 const words: PackageSentExportWords = {
   columns: Object.fromEntries(packageSentExportColumns.map((column) => [column, en.sent.export.columns[column].replace("{{zone}}", "America/Vancouver")])) as PackageSentExportWords["columns"],
   word,
@@ -29,13 +29,15 @@ describe("an export's rows", () => {
     expect(row).toEqual(["at 2026-12-06T18:30:05.000Z", "2026-12-06T18:30:05.000Z", "Move-in package", "jane@example.com", "Jane", "Call", "Asked for it", "Delivered", "", 2, "On", "c1", ""]);
   });
 
-  it("says why an email bounced, and gives an email that wasn't sent the time it was made", () => {
-    const [, bounced, held, queued] = packageSentExportRows([
+  it("says why an email bounced or failed, and gives an email that wasn't sent the time it was made", () => {
+    const [, bounced, failed, held, queued] = packageSentExportRows([
       delivery({ status: "bounced", statusReason: "permanent", linkState: "expired" }),
+      delivery({ status: "failed", statusReason: "invalid_api_key", sentAt: null, downloads: 0 }),
       delivery({ status: "suppressed", statusReason: "provider_suppressed", downloads: 0, sentAt: null, channel: "chat", request: "accepted_offer", callId: null, conversationId: "v9" }),
       delivery({ status: "queued", sentAt: null, request: "team", channel: "dashboard", callId: null, linkState: "off" }),
     ], words);
     expect(bounced!.slice(7, 11)).toEqual(["Bounced", en.sent.bounce.permanent, 2, "Expired"]);
+    expect(failed!.slice(7, 9)).toEqual(["Failed", "It couldn't be sent. Check the address, then send it again. If it fails again, contact support with this code: invalid_api_key."]);
     expect(held).toEqual(["at 2026-12-06T18:30:00.000Z", "2026-12-06T18:30:00.000Z", "Move-in package", "jane@example.com", "Jane", "Chat", "Accepted the offer", "Not sent: bounced before", "provider_suppressed", 0, "On", "", "v9"]);
     expect(queued!.slice(5, 11)).toEqual(["Dashboard", "Sent by the team", "Queued", "", 2, "Off"]);
   });

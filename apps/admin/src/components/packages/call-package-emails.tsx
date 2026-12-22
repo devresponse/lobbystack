@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { requestJson } from "@/lib/request-json";
 
-import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryBounceKey, deliveryStatusKey, deliveryStatusVariants, PACKAGES_SENT_PATH, type PackageDelivery, type PackageDeliveryPage } from "./package-queries";
+import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryReason, deliveryStatusKey, deliveryStatusVariants, PACKAGES_SENT_PATH, type PackageDelivery, type PackageDeliveryPage } from "./package-queries";
 import { SendPackageDialog } from "./send-package-dialog";
 
 /**
@@ -42,7 +42,7 @@ export function CallPackageEmails({ businessId, callId, canSend = false }: { bus
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" key={row.id}>
             <span className="type-item-title">{row.packageName}</span>
             {row.recipientEmail ? <span className="type-body-muted ph-mask min-w-0 truncate">{row.recipientEmail}</span> : <span className="type-body-muted">{t(row.status === "shared" ? "sent.linkInChat" : "sent.noAddress")}</span>}
-            <Badge title={deliveryBounceKey(row) ? t(deliveryBounceKey(row)!) : row.statusReason ?? undefined} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+            <Badge title={deliveryReason(row, t)} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
             {row.status === "requested" && canSend ? (
               <Button className="ml-auto" onClick={() => setSending({ request: row, open: true })} size="sm" variant="outline"><Send data-icon="inline-start" />{t("sent.sendRequest")}</Button>
             ) : null}

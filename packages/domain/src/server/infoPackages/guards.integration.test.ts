@@ -100,7 +100,7 @@ describe.skipIf(!client)("info package guards on PostgreSQL", () => {
       await apply(tx, maple, full, "email.bounced", { bounceType: "Transient" });
       expect(await delivery(tx, full.id)).toMatchObject({ status: "bounced", statusReason: "transient" });
       expect(await globallySuppressed(tx, full.hash)).toBeNull();
-      // The worker marked one failed, but Resend delivered it after all.
+      // Resend reported one failed, but delivered it after all.
       await apply(tx, maple, refused, "email.failed", { failedReason: "Reached daily quota" });
       expect(await delivery(tx, refused.id)).toMatchObject({ status: "failed", statusReason: "reached_daily_quota" });
       await apply(tx, maple, refused, "email.delivered");

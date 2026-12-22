@@ -40,7 +40,7 @@ export function PackageSentExportButton({ businessId, filter, timeZone, disabled
       const zone = timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone;
       const words: PackageSentExportWords = {
         columns: Object.fromEntries(packageSentExportColumns.map((column) => [column, t(`sent.export.columns.${column}`, { zone })])) as PackageSentExportWords["columns"],
-        word: (key) => t(key),
+        word: (key, options) => t(key, { ...options }),
         moment: (value) => formatPackageMoment(value, locale, timeZone),
       };
       saveFile(new Blob([csvDocument(packageSentExportRows(deliveries, words))], { type: "text/csv;charset=utf-8" }), packageSentExportFileName(filter, packageExportToday(timeZone)));

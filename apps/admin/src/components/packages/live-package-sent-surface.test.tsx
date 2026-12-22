@@ -93,12 +93,24 @@ describe("the Sent log", () => {
     expect(toast.success).toHaveBeenCalledWith(en.toast.resent);
   });
 
+  it("says why an email failed, with the code support needs when the team can't put it right", async () => {
+    const reasons = { package_off: "paused or archived", sending_paused: "Resume sending", not_ready: "incomplete", link_off: "turned its link off", blocked: "blocked the contact", monthly_quota_exceeded: "contact support with this code: monthly_quota_exceeded" };
+    await setup({ pages: [{ deliveries: Object.keys(reasons).map((statusReason) => delivery({ id: statusReason, status: "failed", statusReason })), nextCursor: null }] });
+    for (const [reason, words] of Object.entries(reasons)) {
+      const row = document.querySelector(`[data-delivery="${reason}"]`) as HTMLElement;
+      expect(within(row).getByText(en.sent.status.failed).getAttribute("title"), reason).toContain(words);
+    }
+  });
+
   it("says in the person's words why a send again was refused", async () => {
-    await setup({ respond: Response.json({ error: "This address unsubscribed.", code: "info_package_unsubscribed" }, { status: 409 }) });
-    await userEvent.click(screen.getByRole("button", { name: "More options for the email to jane@example.com" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.resend }));
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en.sent.resendDialog.confirm }));
-    expect(toast.error).toHaveBeenCalledWith(en.errors.unsubscribed);
+    for (const [code, words] of Object.entries({ info_package_unsubscribed: en.errors.unsubscribed, info_package_recipient_limit: "This address already got as many package emails as it can in a day. Try again tomorrow.", info_package_daily_limit: "Your business already sent as many package emails as it can in a day. Try again tomorrow." })) {
+      await setup({ respond: Response.json({ error: "Refused.", code }, { status: 409 }) });
+      await userEvent.click(screen.getByRole("button", { name: "More options for the email to jane@example.com" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.resend }));
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en.sent.resendDialog.confirm }));
+      expect(toast.error).toHaveBeenLastCalledWith(words);
+      cleanup();
+    }
   });
 
   it("offers no send again for a test, no turning off a link that is already off, and nothing to a viewer", async () => {

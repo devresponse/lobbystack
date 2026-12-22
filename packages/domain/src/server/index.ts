@@ -25,6 +25,7 @@ export * from "./branding";
 export * from "./analytics";
 export * from "./booking";
 export * from "./businessActivity";
+export * from "./contactActivity";
 export * from "./businessCancellation";
 export * from "./businessDeletion";
 export * from "./businessDetails";

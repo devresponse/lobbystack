@@ -4,6 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { appointments, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, messages, services, staff, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
+import { refreshContactActivity } from "./contactActivity";
 import { findOrCreateContactByPhone } from "./contacts";
 
 // contacts.last_activity_at (migrations 0197-0199): the time the Contacts list
@@ -295,5 +296,41 @@ describe.skipIf(!client)("the worker's five-minute pass over contacts' last acti
       await client!.db.delete(businesses).where(eq(businesses.id, seeded.businessId));
       await client!.db.delete(users).where(eq(users.id, seeded.userId));
     }
+  });
+});
+
+describe.skipIf(!client)("refreshContactActivity, the worker's pass", () => {
+  /** The worker's domain context on the test's transaction: each pass runs in a savepoint of it. */
+  async function asWorkerContext<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
+    await tx.execute(sql`set local role lobbystack_worker`);
+    try { return await run({ db: tx as unknown as Database }); } finally { await tx.execute(sql`reset role`); }
+  }
+
+  async function threeContactsWithoutATime(tx: DatabaseTransaction) {
+    const seeded = await seedBusiness(tx);
+    const contactIds = [await addContact(tx, seeded), await addContact(tx, seeded), await addContact(tx, seeded)];
+    for (const contactId of contactIds) await addCall(tx, seeded, contactId, FIRST_CALL);
+    await tx.update(contacts).set({ lastActivityAt: null }).where(eq(contacts.businessId, seeded.businessId));
+    return contactIds;
+  }
+
+  it("fills in missing times a batch at a time until none is left", async () => {
+    await rollbackTest(async (tx) => {
+      const contactIds = await threeContactsWithoutATime(tx);
+      const outcome = await asWorkerContext(tx, (context) => refreshContactActivity(context, { batch: 1 }));
+      expect(outcome.filled).toBe(3);
+      for (const contactId of contactIds) expect(await stored(tx, contactId)).toEqual(FIRST_CALL);
+    });
+  });
+
+  it("leaves the rest for its next run once its time is spent", async () => {
+    await rollbackTest(async (tx) => {
+      const contactIds = await threeContactsWithoutATime(tx);
+      const readings = [0, 60_000];
+      const outcome = await asWorkerContext(tx, (context) => refreshContactActivity(context, { batch: 1, budgetMs: 30_000, clock: () => readings.shift() ?? 60_000 }));
+      expect(outcome.filled).toBe(1);
+      const left = await Promise.all(contactIds.map((contactId) => stored(tx, contactId)));
+      expect(left.filter((time) => time === null)).toHaveLength(2);
+    });
   });
 });

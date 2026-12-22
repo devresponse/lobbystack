@@ -385,6 +385,32 @@ export function withoutTextPackageLinks(body: string): string {
 }
 
 /** What an item of a package is, as the email and the download page name it. */
+/** Characters a file name can't hold on a device or in a mail app, that would read as a path, or that turn its text around to hide its type. */
+const UNSAFE_FILE_NAME = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069\\/:*?"<>|]+/gu;
+
+/** How a file of each type a package takes may end; a name without its type's gets the first. */
+const FILE_ENDINGS: Readonly<Record<string, readonly string[]>> = {
+  "application/pdf": [".pdf"],
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": [".docx"],
+  "image/jpeg": [".jpg", ".jpeg"],
+  "image/png": [".png"],
+};
+
+/**
+ * An attached or downloaded file's name as the person reads it: the item's
+ * name in the package, which the email lists too, ending with the file's
+ * type, never with what the uploaded file was called. The stored key's own
+ * name lost its accents and spaces (planUpload).
+ */
+export function infoPackageFileName(item: { name: string; objectKey: string; contentType: string | null }): string {
+  // Words of dots alone go too, so "../" leaves nothing of a path behind.
+  const words = item.name.normalize("NFC").replace(UNSAFE_FILE_NAME, " ").split(/\s+/).filter((word) => word && !/^\.+$/.test(word)).join(" ").replace(/^\.+/, "");
+  // Cut between characters: half of one can't go in a download's header.
+  const name = [...words].slice(0, 100).join("").trim() || item.objectKey.split("/").at(-1) || "file";
+  const endings = FILE_ENDINGS[item.contentType ?? ""] ?? [];
+  return !endings.length || endings.some((ending) => name.toLowerCase().endsWith(ending)) ? name : `${name}${endings[0]}`;
+}
+
 export type InfoPackageItemKind = "pdf" | "word" | "image" | "file" | "link";
 
 /** What kind of item a file is, by its content type. */

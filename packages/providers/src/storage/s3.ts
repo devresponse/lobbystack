@@ -13,6 +13,8 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { registerStorageHttpEndpoint, withSpan } from "@lobbystack/telemetry/node";
 
+import { attachmentDisposition } from "./disposition";
+
 export type S3StorageConfig = {
   bucket: string;
   region: string;
@@ -164,10 +166,17 @@ export class S3StorageProvider {
     return await result.Body.transformToByteArray();
   }
 
-  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. */
-  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string> {
+  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. Served as `contentType`, whatever type an uploader sent the bucket, and saved under `fileName` when given. */
+  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date; contentType?: string; fileName?: string }): Promise<string> {
     await this.ensureBucket();
-    return await this.run("create_download", async () => await getSignedUrl(this.client, new GetObjectCommand({ Bucket: this.bucket, Key: input.key, ...(input.range ? { Range: input.range } : {}) }), { expiresIn: Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.signedAt ? { signingDate: input.signedAt } : {}) }));
+    const command = new GetObjectCommand({
+      Bucket: this.bucket,
+      Key: input.key,
+      ...(input.range ? { Range: input.range } : {}),
+      ...(input.contentType ? { ResponseContentType: input.contentType } : {}),
+      ...(input.fileName ? { ResponseContentDisposition: attachmentDisposition(input.fileName) } : {}),
+    });
+    return await this.run("create_download", async () => await getSignedUrl(this.client, command, { expiresIn: Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.signedAt ? { signingDate: input.signedAt } : {}) }));
   }
 
   async deleteObject(input: { key: string }): Promise<void> {

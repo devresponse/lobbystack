@@ -361,7 +361,8 @@ describe.skipIf(!client)("the download page", () => {
 
       const [file, link] = page.items;
       const opened = await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, itemId: file!.id }));
-      expect(opened).toEqual({ kind: "file", objectKey: expect.stringMatching(new RegExp(`^${maple.businessId}/package/`)) });
+      // Saved under the item's name in the package, as the email lists it.
+      expect(opened).toEqual({ kind: "file", objectKey: expect.stringMatching(new RegExp(`^${maple.businessId}/package/`)), fileName: "Bylaws.pdf", contentType: "application/pdf" });
       expect(await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, itemId: link!.id }))).toEqual({ kind: "link", url: "https://maple.example/elevator" });
       const otherPackage = await activePackage(tx, maple, "Price list");
       const [foreignItem] = await tx.select({ id: infoPackageItems.id }).from(infoPackageItems).where(eq(infoPackageItems.packageId, otherPackage)).limit(1);

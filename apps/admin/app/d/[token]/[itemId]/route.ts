@@ -25,7 +25,7 @@ async function follow(token: string, itemId: string, count: boolean): Promise<Re
   let location: string | null;
   try {
     const target = await followInfoPackageDownload(domain, { token, itemId, count: false });
-    location = !target ? null : target.kind === "link" ? target.url : await getStorageProvider().createDownloadUrl({ key: target.objectKey, expiresInSeconds: FILE_URL_SECONDS });
+    location = !target ? null : target.kind === "link" ? target.url : await getStorageProvider().createDownloadUrl({ key: target.objectKey, expiresInSeconds: FILE_URL_SECONDS, contentType: target.contentType, fileName: target.fileName });
   } catch (error) {
     void reportServerError(error, { operation: "info_package.download", route });
     return new Response("The document couldn't open. Try again in a moment.", { status: 503, headers: { ...NO_STORE, "content-type": "text/plain; charset=utf-8", "retry-after": "5" } });

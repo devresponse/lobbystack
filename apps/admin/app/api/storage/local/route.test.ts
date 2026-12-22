@@ -60,6 +60,31 @@ describe("local storage HTTP route", { concurrent: false }, () => {
     expect(await pinnedResponse.text()).toBe("route");
   });
 
+  it("serves a file as the type its link was signed with, never as the type it was stored with", async () => {
+    const storage = createStorageProvider();
+    const key = "business/package/object/guide.pdf";
+    // As an upload before fork PR #382 could leave it: a browser reads the last type of the list and opens a web page.
+    const contentType = "application/pdf;,text/html";
+    const body = "<script>document.title = 'mine'</script>";
+    const upload = await storage.createUpload({ key, contentType, length: body.length });
+    expect((await PUT(new Request(upload.url, { method: "PUT", headers: { "content-type": contentType }, body }))).status).toBe(204);
+
+    const saved = await GET(new Request(await storage.createDownloadUrl({ key, expiresInSeconds: 60, contentType: "application/pdf", fileName: "Règlement 2026.pdf" })));
+    expect(saved.headers.get("content-type")).toBe("application/pdf");
+    expect(saved.headers.get("content-disposition")).toBe("attachment; filename=\"R_glement 2026.pdf\"; filename*=UTF-8''R%C3%A8glement%202026.pdf");
+    await saved.body?.cancel();
+
+    // A recording plays in the page, so it comes with its type and no name to save it under.
+    const played = await GET(new Request(await storage.createDownloadUrl({ key, expiresInSeconds: 60, contentType: "audio/wav" })));
+    expect(played.headers.get("content-type")).toBe("audio/wav");
+    expect(played.headers.get("content-disposition")).toBeNull();
+    await played.body?.cancel();
+
+    const untyped = await GET(new Request(await storage.createDownloadUrl({ key, expiresInSeconds: 60 })));
+    expect(untyped.headers.get("content-type")).toBe("application/octet-stream");
+    await untyped.body?.cancel();
+  });
+
   it("rejects tampered tokens and checksum mismatches", async () => {
     const storage = createStorageProvider();
     const upload = await storage.createUpload({ key: "business/knowledge/object/file.txt", contentType: "text/plain", length: 4, checksum: "invalid" });

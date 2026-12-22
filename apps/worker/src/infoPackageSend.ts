@@ -2,7 +2,7 @@ import type { JobEnvelope } from "@lobbystack/contracts";
 import { createInfoPackageLinkToken, createInfoPackageUnsubscribeToken, deploymentAppName, finishInfoPackageSend, loadInfoPackageSend, type DomainContext, type InfoPackageSendWork } from "@lobbystack/domain";
 import { renderInfoPackageEmail } from "@lobbystack/providers/email/infoPackageEmail";
 import { PackageMailerError, type PackageEmailMessage, type PackageMailer } from "@lobbystack/providers/email/packageMailer";
-import { envFlag, INFO_PACKAGE_ATTACH_MAX_BYTES, infoPackageItemKind, packageEmailSender } from "@lobbystack/shared";
+import { envFlag, INFO_PACKAGE_ATTACH_MAX_BYTES, infoPackageFileName, infoPackageItemKind, packageEmailSender } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -39,23 +39,6 @@ const RECORD_RETRY_DELAYS_MS = [250, 1000, 4000] as const;
  */
 const FILE_REFUSAL = /^(?:invalid_attachment|validation_error|attachment_unavailable|smtp_5\d\d)$/;
 
-/** Characters a file name can't hold in a mail app, that would read as a path, or that turn its text around to hide its type. */
-const UNSAFE_NAME = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069\\/:*?"<>|]+/gu;
-
-/**
- * An attached file's name as the person reads it: the item's name in the
- * package, which the email lists too, with the uploaded file's extension.
- * The stored key's own name lost its accents and spaces (planUpload).
- */
-export function attachmentFileName(item: { name: string; objectKey: string }): string {
-  const stored = item.objectKey.split("/").at(-1) || "file";
-  const extension = /\.[A-Za-z0-9]{1,8}$/.exec(stored)?.[0] ?? "";
-  // Words of dots alone go too, so "../" leaves nothing of a path behind.
-  const name = item.name.normalize("NFC").replace(UNSAFE_NAME, " ").split(/\s+/).filter((word) => word && !/^\.+$/.test(word)).join(" ").replace(/^\.+/, "").slice(0, 100).trim();
-  if (!name) return stored;
-  return extension && !name.toLowerCase().endsWith(extension.toLowerCase()) ? `${name}${extension}` : name;
-}
-
 function appBaseUrl(env: Readonly<Record<string, string | undefined>> = process.env): string {
   return (env.APP_BASE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 }
@@ -71,7 +54,7 @@ async function attachments(work: InfoPackageSendWork, storage: Storage | undefin
   const total = files.reduce((sum, file) => sum + (file.sizeBytes ?? Number.POSITIVE_INFINITY), 0);
   if (!files.length || total > INFO_PACKAGE_ATTACH_MAX_BYTES) return undefined;
   return await Promise.all(files.map(async (file) => ({
-    filename: attachmentFileName({ name: file.name, objectKey: file.objectKey! }),
+    filename: infoPackageFileName({ name: file.name, objectKey: file.objectKey!, contentType: file.contentType }),
     path: await storage.createDownloadUrl({ key: file.objectKey!, expiresInSeconds: ATTACHMENT_URL_SECONDS, signedAt: work.delivery.createdAt }),
   })));
 }

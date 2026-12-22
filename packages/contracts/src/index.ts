@@ -86,10 +86,19 @@ const uploadContentTypes = {
 
 export type UploadPurpose = keyof typeof uploadContentTypes;
 
-export function isAllowedUploadContentType(purpose: string, contentType: string): boolean {
+/**
+ * The type on the list that an upload's Content-Type names, or null. Only this
+ * is ever kept or served: a browser can read what follows it as another type,
+ * and open a "PDF" as a web page of whoever serves it.
+ */
+export function allowedUploadContentType(purpose: string, contentType: string): string | null {
   const allowed = uploadContentTypes[purpose as UploadPurpose];
   const normalized = contentType.split(";", 1)[0]?.trim().toLowerCase() ?? "";
-  return Boolean(allowed?.has(normalized as never));
+  return allowed?.has(normalized as never) ? normalized : null;
+}
+
+export function isAllowedUploadContentType(purpose: string, contentType: string): boolean {
+  return allowedUploadContentType(purpose, contentType) !== null;
 }
 
 export const uploadCreateRequestSchema = z.object({

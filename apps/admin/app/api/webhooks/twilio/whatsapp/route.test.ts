@@ -94,11 +94,20 @@ it("checks Twilio's signature against this route beside the texts' public addres
 it("refuses a form far larger than any message before reading it, since anyone can post one", async () => {
   const declared = signed(message);
   declared.headers.set("content-length", String(300 * 1024));
-  const read = vi.spyOn(declared, "text");
+  const read = vi.spyOn(declared.body!, "getReader");
   expect((await POST(declared)).status).toBe(413);
   expect(read).not.toHaveBeenCalled();
   expect((await POST(signed({ ...message, Extra: "x".repeat(257 * 1024) }))).status).toBe(413);
   expect(mocks.execute).not.toHaveBeenCalled();
+});
+
+it("stops reading a form that doesn't say how long it is at the same length, so none fills the server's memory", async () => {
+  let sent = 0;
+  const cancel = vi.fn();
+  const form = new ReadableStream<Uint8Array>({ pull: (controller) => { sent += 1; if (sent > 100) controller.close(); else controller.enqueue(new Uint8Array(64 * 1024)); }, cancel });
+  expect((await POST(new Request(ENDPOINT, { method: "POST", body: form, duplex: "half" } as RequestInit))).status).toBe(413);
+  expect(cancel).toHaveBeenCalled();
+  expect(sent).toBeLessThan(10);
 });
 
 it("answers without saving anything when no business has the number, and says so in the log", async () => {

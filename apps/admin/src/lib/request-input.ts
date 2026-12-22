@@ -25,6 +25,25 @@ export async function readJson(request: Request): Promise<unknown> {
   }
 }
 
+/** A body as text, read no further than the limit, so that one of any length never fills the server's memory. Null when it is longer. */
+export async function readTextUpTo(request: Request, maxBytes: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length") ?? 0) > maxBytes) return null;
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const reader = request.body?.getReader();
+  while (reader) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > maxBytes) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  return Buffer.concat(chunks).toString("utf8");
+}
+
 /** A caller's mistake, named: 400 with the field that is wrong, never a 500 with an error ID. */
 function invalidInput(details: Array<{ path: string; message: string }>): NextResponse {
   const first = details[0];

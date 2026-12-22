@@ -66,6 +66,8 @@ export function parseWhatsAppSenderArgs(argv: string[]): WhatsAppSenderOptions {
 const details = (sender: WhatsAppSender) =>
   [`Status: ${sender.status}.`, sender.displayName && `Name customers see: ${sender.displayName}.`, sender.providerSenderId && `Twilio sender: ${sender.providerSenderId}.`].filter(Boolean).join(" ");
 
+const STILL_ARRIVE = "Messages to it still arrive, as it's the business's phone number too: to stop them, delete its WhatsApp sender in Twilio's console.";
+
 /** Runs one command, and says what the business has now. */
 export async function runWhatsAppSender(db: Database, options: WhatsAppSenderOptions): Promise<string> {
   const { businessId } = options;
@@ -74,20 +76,21 @@ export async function runWhatsAppSender(db: Database, options: WhatsAppSenderOpt
     if (!business) throw new Error("No business has that ID.");
     return { ...business, sender: await whatsappSenderInTransaction(tx, { businessId }) };
   });
+  /** Whether messages to a number it no longer answers from still come to it, as they do to its phone number. */
+  const stillReached = async (number: string) => (await db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${number}) as business_id`)).rows[0]?.business_id === businessId;
   if (options.command === "link") {
     if (status !== "active") throw new Error(`${name} isn't active, so messages to its number would reach nobody.`);
     const { command: _command, ...input } = options;
     const linked = await linkWhatsAppSender({ db }, input);
     const replies = linked.status === "online" ? ", and its replies go out from it." : ". Nothing goes out from it until it is linked again with --status online.";
-    const replaced = sender && sender.number !== linked.number ? ` It takes the place of ${sender.number}.` : "";
+    const replaced = sender && sender.number !== linked.number ? ` It takes the place of ${sender.number}.${await stillReached(sender.number) ? ` ${STILL_ARRIVE}` : ""}` : "";
     return `WhatsApp messages to ${linked.number} now reach ${name}${replies}${replaced}\n${details(linked)}`;
   }
   if (!sender) return `${name} has no WhatsApp number.`;
   if (options.command === "show") return `${name}'s WhatsApp number is ${sender.number}.\n${details(sender)}`;
   await unlinkWhatsAppSender({ db }, { businessId });
-  const reached = await db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${sender.number}) as business_id`);
-  if (reached.rows[0]?.business_id !== businessId) return `WhatsApp messages to ${sender.number} no longer reach ${name}.`;
-  return `${name} no longer answers WhatsApp from ${sender.number}. Messages to it still arrive, as it's the business's phone number too: to stop them, delete its WhatsApp sender in Twilio's console.`;
+  if (!await stillReached(sender.number)) return `WhatsApp messages to ${sender.number} no longer reach ${name}.`;
+  return `${name} no longer answers WhatsApp from ${sender.number}. ${STILL_ARRIVE}`;
 }
 
 async function main(argv: string[]): Promise<void> {

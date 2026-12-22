@@ -1353,7 +1353,7 @@ On `develop/WhatsApp`, a business answers on WhatsApp from a number that the ope
    pnpm whatsapp-sender link --business <business ID> --number +15815550123 --display-name "<the name Meta approved>"
    ```
 
-   It prints the business and its number, and the number it takes the place of, if any. A number that can't exist, one another business has, and a business that isn't active are refused. A business has one, so linking another takes the first one's place. WhatsApp's 24 hours count for each number, so a customer who wrote to the old one can be answered only once they write to the new one, and **Messages** says so in their chat.
+   It prints the business and its number, and the number it takes the place of, if any. A number that can't exist, one another open business has, and a business that isn't active are refused. The phone number of a business that closed isn't, so check whose it was. A business has one, so linking another takes the first one's place. WhatsApp's 24 hours count for each number, so a customer who wrote to the old one can be answered only once they write to the new one, and **Messages** says so in their chat.
 4. In that business's **AI settings**, **Answer WhatsApp** should now show, once `AI_WHATSAPP_REPLIES_ENABLED` is `true` on the admin.
 
 - Twilio stops a sender, or the number leaves: `pnpm whatsapp-sender link … --status offline` keeps the link while nothing goes out: messages still arrive, and a chat in **Messages** says the number isn't connected. `unlink` ends the link. Messages still arrive after it when the number is the business's phone number too, and the script says so: delete the sender in Twilio's console to stop them. The chats stay in **Messages** either way.

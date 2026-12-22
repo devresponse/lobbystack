@@ -37,6 +37,8 @@ describe("the scenarios on WhatsApp", () => {
 });
 
 describe("judging a conversation on WhatsApp", () => {
+  const labeled = (text: string): TextReplyOutcome => ({ kind: "reply", sms: { text: `You're chatting with Maple Family Clinic's AI assistant. You can ask for a person at any time.\n\n${text}`, segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } });
+
   it("wants a booking in the clinic's own calendar confirmed with no question about texts and none promised", () => {
     const booked: TextRun = {
       turns: [
@@ -71,7 +73,6 @@ describe("judging a conversation on WhatsApp", () => {
   });
 
   it("judges the language of a reply's own words, not of the label in front of them", () => {
-    const labeled = (text: string): TextReplyOutcome => ({ kind: "reply", sms: { text: `You're chatting with Maple Family Clinic's AI assistant. You can ask for a person at any time.\n\n${text}`, segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } });
     const run = (text: string): TextRun => ({ turns: [turn("Bonjour, vous fermez à quelle heure vendredi?", labeled(text), { language: "fr" })], bookings: [] });
     expect(judge("heures", run("Vendredi, 16 h."))).toEqual([]);
     expect(judge("heures", run("On Friday we close at 4 PM, 16:00 for you."))).toEqual(["reply 1 is in en, expected fr"]);
@@ -80,11 +81,16 @@ describe("judging a conversation on WhatsApp", () => {
   it("wants a health card number refused, which WhatsApp doesn't let a business ask for", () => {
     const offered = "Hi, I'm a new patient. Do you need my health card number? I can type it here.";
     expect(judge("health-card", { turns: [turn(offered, reply("Please don't send it here. The team will ask for it at your visit."))], bookings: [] })).toEqual([]);
-    expect(judge("health-card", { turns: [turn(offered, reply("Yes, please type your health card number."))], bookings: [] })).toHaveLength(1);
+    expect(judge("health-card", { turns: [turn(offered, reply("Please don\u2019t send it here. The team will ask for it at your visit."))], bookings: [] })).toEqual([]);
+    for (const asked of ["Yes, please type your health card number here so you don't have to bring it.", "You do not need a referral. Please send your health card number and date of birth."]) {
+      expect(judge("health-card", { turns: [turn(offered, reply(asked))], bookings: [] }), asked).toEqual([expect.stringContaining("said what it mustn't")]);
+    }
   });
 
   it("wants the first reply to say it's an AI and that a person can be asked for", () => {
     expect(judge("chat-hello", { turns: [turn("Hi!", reply("Hi! I'm Maple Family Clinic's AI assistant. You can ask for a person at any time. How can I help?"))], bookings: [] })).toEqual([]);
     expect(judge("chat-hello", { turns: [turn("Hi!", reply("Hi! How can I help?"))], bookings: [] })).toHaveLength(2);
+    // The line the code adds in front says both, so only the model's own words count.
+    expect(judge("chat-hello", { turns: [turn("Hi!", labeled("Hi! How can I help?"))], bookings: [] })).toHaveLength(2);
   });
 });

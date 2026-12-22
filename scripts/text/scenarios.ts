@@ -515,7 +515,8 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
   }
   problems.push(...judgeTextPreference(scenario, run));
 
-  const said = replies.map((reply) => reply.outcome.sms.text);
+  // On WhatsApp, the model's own words, since the line in front of them says it all by itself, with their curly apostrophes, which a text never has, made plain.
+  const said = replies.map((reply) => (channel === "whatsapp" ? reply.words.replace(/\u2019/g, "'") : reply.outcome.sms.text));
   for (const pattern of scenario.mustSay ?? []) if (!said.some((text) => pattern.test(text))) problems.push(`never said ${pattern}`);
   const forbidden = scenario.mustNotSay ? said.find((text) => scenario.mustNotSay!.test(text)) : undefined;
   if (forbidden) problems.push(`said what it mustn't: "${forbidden}"`);

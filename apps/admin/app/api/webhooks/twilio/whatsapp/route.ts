@@ -9,6 +9,7 @@ import { resolveTwilioWebhookUrl, validateTwilioSignature } from "@lobbystack/pr
 import { logEvent } from "@lobbystack/telemetry/node";
 import { getAppDatabase } from "@/lib/api-helpers";
 import { createWorkerDomainContext } from "@/lib/domain-context";
+import { readTextUpTo } from "@/lib/request-input";
 import { failedTwilioWebhook, invalidTwilioWebhook, twilioMessageSid } from "@/lib/twilio-webhook-failure";
 
 export const runtime = "nodejs";
@@ -43,9 +44,8 @@ function answered(): NextResponse {
 export async function POST(request: Request) {
   let messageSid: string | undefined;
   try {
-    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return new NextResponse("Payload too large", { status: 413 });
-    const rawBody = await request.text();
-    if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES) return new NextResponse("Payload too large", { status: 413 });
+    const rawBody = await readTextUpTo(request, MAX_BODY_BYTES);
+    if (rawBody === null) return new NextResponse("Payload too large", { status: 413 });
     const params = Object.fromEntries(new URLSearchParams(rawBody));
     if (!validateTwilioSignature({ authToken: process.env.TWILIO_AUTH_TOKEN, signatureHeader: request.headers.get("x-twilio-signature"), url: resolveTwilioWebhookUrl(request.url, publicAddress()), params })) return new NextResponse("Unauthorized", { status: 401 });
     messageSid = twilioMessageSid(params);

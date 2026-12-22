@@ -34,8 +34,9 @@ const takenNumber = () => new Error("Another business has that number.");
  * Links a WhatsApp number to a business, in place of the one it had, so
  * messages to it land in the business's Messages and its replies go out from
  * it. Naming the same number again changes only what is given. Refuses a
- * number that can't exist, such as one a digit short, and one that is another
- * business's, on WhatsApp or as its phone number.
+ * number that can't exist, such as one a digit short, one that is another open
+ * business's, on WhatsApp or as its phone number, and one a closed business
+ * still has on WhatsApp.
  */
 export async function linkWhatsAppSender(
   context: DomainContext,

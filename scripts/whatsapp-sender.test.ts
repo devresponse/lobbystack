@@ -86,8 +86,12 @@ describe.skipIf(!testUrl)("as the worker's role", () => {
     const number = vancouverNumber();
     await tx.insert(phoneNumbers).values({ businessId: id, e164: number });
     await tx.execute(sql`set local session authorization lobbystack_worker`);
+    const next = vancouverNumber();
+    const arrive = "Messages to it still arrive, as it's the business's phone number too: to stop them, delete its WhatsApp sender in Twilio's console.";
     await run("link", "--number", number);
-    expect(await run("unlink")).toBe(`Maple Dental no longer answers WhatsApp from ${number}. Messages to it still arrive, as it's the business's phone number too: to stop them, delete its WhatsApp sender in Twilio's console.`);
+    expect(await run("link", "--number", next)).toBe(`WhatsApp messages to ${next} now reach Maple Dental, and its replies go out from it. It takes the place of ${number}. ${arrive}\nStatus: online.`);
+    await run("link", "--number", number);
+    expect(await run("unlink")).toBe(`Maple Dental no longer answers WhatsApp from ${number}. ${arrive}`);
   }));
 
   it("refuses to link a number to a business that closed, which messages wouldn't reach", () => rollbackTest(async (tx) => {

@@ -79,7 +79,7 @@ const proposals: SurveyFillProposal[] = [
 ];
 
 function job(businessId: string, payload: Record<string, unknown>): JobEnvelope {
-  return { jobId: randomUUID(), type: "survey.fill", queue: "default", businessId, payload, trace: {}, idempotencyKey: randomUUID(), scheduled: false };
+  return { jobId: randomUUID(), type: "survey.fill", queue: "survey-answers", businessId, payload, trace: {}, idempotencyKey: randomUUID(), scheduled: false };
 }
 
 function finishedCall(overrides: Partial<CallSurveyFillInput> = {}): CallSurveyFillInput {

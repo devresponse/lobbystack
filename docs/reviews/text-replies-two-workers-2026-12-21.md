@@ -107,4 +107,4 @@ Two copies, 80 texts at once, 5 s a reply, and at 12 s one copy holding 8 replie
 ## Know what's left
 
 - **A real model and real sending.** The stand-in tells nothing about the provider's limits or Twilio's. A first week in production tells more: watch `text_reply.failed` lines, `lobbystack.worker.job_wait_ms` for `text-replies` and `default`, and the queues on the fleet status address ([observability](../features/observability.md#chart-the-copies-load)).
-- **A queue for the other jobs that wait on the model,** the first limit above: done for translations by fork PR #374, left for call summaries and survey answers ([open items](../project/open-items.md#build-these-when-theyre-needed)).
+- **A queue for the other jobs that wait on the model,** the first limit above: done for translations by fork PR #374, and for call summaries and survey answers by fork PR #376 ([its measurements](call-summaries-survey-answers-queues-2026-12-21.md)).

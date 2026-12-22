@@ -2,7 +2,7 @@ import { assertDatabaseRole, businesses, createDatabaseClient, databaseHealthChe
 import { createBusinessHoursExtractor, createBusinessSummarizer, createCallSummarizer, createConversationTranslator, createSurveyAnswerReader, createTextReplyWriter, recordedGreetingEnabled } from "@lobbystack/agent-core";
 import { assertProductionSecrets, brandEmailLogo, brandStartupReport, currentBrand, emailSender, envFlag, isMaintenanceMode } from "@lobbystack/shared";
 import type { OnboardingFollowupSender } from "@lobbystack/domain";
-import { createQueue, createRedisConnection, enqueueJob, jobQueues, type FleetQueueCounts, type JobQueue } from "@lobbystack/jobs";
+import { createRedisConnection, enqueueJob, type FleetQueueCounts } from "@lobbystack/jobs";
 import { createEmbeddingProvider } from "@lobbystack/providers/ai/embeddingProvider";
 import { FirecrawlProvider } from "@lobbystack/providers/crawling/firecrawl";
 import { createPackageMailer } from "@lobbystack/providers/email/packageMailer";
@@ -25,7 +25,7 @@ import { startHealthServer } from "./health";
 import { createJobProcessor } from "./jobProcessor";
 import { createLiveCallHandler, liveDrainTimeoutMs } from "./liveCalls";
 import { OutboxDispatcher } from "./outboxDispatcher";
-import { startQueueWorkers } from "./queueWorkers";
+import { openCopyQueues } from "./queueWorkers";
 import { configureSchedulers, type Schedule } from "./scheduler";
 import { workerSettingErrors } from "./settings";
 import { getWorkerSnapshotCache } from "./snapshot-cache";
@@ -128,12 +128,11 @@ async function main(): Promise<void> {
   const dispatcherDatabase = createDatabaseClient("lobbystack_dispatcher");
   await Promise.all([assertDatabaseRole(database), assertDatabaseRole(dispatcherDatabase)]);
   const realtime = createRedisConnection({ prefix: process.env.REDIS_PREFIX ?? "lobbystack" });
-  const queues = new Map<JobQueue, ReturnType<typeof createQueue>>();
-  for (const queueName of jobQueues) {
-    const queue = createQueue(queueName);
-    queue.on("error", (error) => console.error(JSON.stringify({ event: "queue.error", queue: queueName, message: redactOtelExceptionText(error.message) })));
-    queues.set(queueName, queue);
-  }
+  // This copy's handle on every queue, and below their workers, all on one Redis connection: a queue
+  // costs the copy one connection more, its worker's blocking wait, where each used to cost three
+  // (docs/architecture/overview.md#know-the-worker-queues).
+  const copyQueues = openCopyQueues();
+  const queues = copyQueues.queues;
   const appliedSchedulers = new Map<string, Schedule>();
   const refreshSchedulers = async () => {
     const businessRows = await listSchedulerBusinesses(dispatcherDatabase.db);
@@ -230,9 +229,11 @@ async function main(): Promise<void> {
     },
   };
   // One BullMQ worker per queue, each with its own slots: the replies to texts
-  // take AI_TEXT_REPLIES_CONCURRENCY of them and the translations
-  // AI_TRANSLATION_CONCURRENCY, so neither holds up the default queue.
-  const workers = startQueueWorkers((queueName) => createJobProcessor(queueName, dependencies, state));
+  // take AI_TEXT_REPLIES_CONCURRENCY of them, the translations
+  // AI_TRANSLATION_CONCURRENCY, the call summaries AI_CALL_SUMMARIES_CONCURRENCY
+  // and the survey answers AI_SURVEY_ANSWERS_CONCURRENCY, so none of them holds
+  // up the default queue.
+  const workers = copyQueues.startWorkers((queueName) => createJobProcessor(queueName, dependencies, state));
   const dispatcher = new OutboxDispatcher(dispatcherDatabase.db, new Map(queues));
   const abort = new AbortController();
   const dispatchLoop = dispatcher.run(abort.signal).catch((error) => console.error("outbox dispatcher stopped", redactOtelExceptionText(error instanceof Error ? error.message : String(error))));
@@ -323,7 +324,8 @@ async function main(): Promise<void> {
     // at once that this copy is shutting down, and keeps beating while it is.
     await Promise.allSettled([heartbeat.drain(), liveCalls.drain(liveDrainTimeoutMs()), dispatchLoop, ...workers.map((worker) => worker.close())]);
     // Its last beat says it was shutting down, so the fleet knows it left on purpose.
-    await Promise.allSettled([heartbeat.stop(), ...[...queues.values()].map((queue) => queue.close()), realtime.quit(), database.pool.end(), dispatcherDatabase.pool.end(), new Promise<void>((resolve) => health.close(() => resolve())), shutdownTelemetry()]);
+    // The queues' handles close and then the connection they shared with the workers, which have closed by now.
+    await Promise.allSettled([heartbeat.stop(), copyQueues.close(), realtime.quit(), database.pool.end(), dispatcherDatabase.pool.end(), new Promise<void>((resolve) => health.close(() => resolve())), shutdownTelemetry()]);
   };
   process.once("SIGINT", () => void shutdown().finally(() => process.exit(0)));
   process.once("SIGTERM", () => void shutdown().finally(() => process.exit(0)));

@@ -96,6 +96,8 @@ Before fork PR #84, the worker saved each finished turn without waiting for it, 
 
 Since fork PR #106, the summary request also lists the questions the receptionist said it couldn't answer, and the job saves them for the team once it has finalized the call ([unanswered questions](unanswered-questions.md)). So every call but a prospect demo gets the request, even one whose booking or message already describes it; the summary shown stays the booking or message.
 
+Since fork PR #376, on `releases/r3.1`, the summary job runs on a queue of its own, `call-summaries`, with `AI_CALL_SUMMARIES_CONCURRENCY` slots on each copy of the worker, 8 unless set. It shared the `default` queue before, where each summary held a slot for as long as the model took, so calls that ended in the same seconds held up the live dashboard updates and alerts behind them, and the summaries of the calls themselves ([the worker queues](../architecture/overview.md#know-the-worker-queues)). A call still shows as ended at once: the write that ends it sends its own live update, on `default`. Its summary, the email after the call and the `call.completed` webhook follow once the job has run.
+
 ## End calls politely at the time limit
 
 Before fork PR #54, website calls stopped after 5 minutes, and the goodbye could start mid-sentence and be cut 4 seconds later. Now:

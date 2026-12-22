@@ -3898,7 +3898,7 @@ The consent page itself is `/{locale}/oauth/consent` (section 5), its answer goe
 
 ## 11. Sign-in service (Better Auth)
 
-Better Auth 1.7.7 serves everything under `/api/auth/` through one catch-all route (`api/auth/[...all]/route.ts`, GET, POST and OPTIONS). It is set up in `apps/admin/src/lib/auth.ts` (email and password, email codes) and `apps/admin/src/lib/oauth-provider.ts` (the OAuth server for MCP). Endpoints not listed under a cap fall under Better Auth's general limit of 30 requests a minute. Since fork PR #104 the routes below write an `auth.*` line when they succeed or fail, Better Auth's own limit (429 with `X-Retry-After`) logs `auth.rate_limited`, and an exception inside Better Auth reaches error tracking as `auth.better_auth` ([observability](../features/observability.md#follow-a-sign-in)). Docs today: `settings/account.mdx` and `getting-started/account-setup.mdx` for accounts, `ai/mcp.mdx` for OAuth.
+Better Auth 1.7.16 serves everything under `/api/auth/` through one catch-all route (`api/auth/[...all]/route.ts`, GET, POST and OPTIONS). It is set up in `apps/admin/src/lib/auth.ts` (email and password, email codes) and `apps/admin/src/lib/oauth-provider.ts` (the OAuth server for MCP). Endpoints not listed under a cap fall under Better Auth's general limit of 30 requests a minute. Since fork PR #104 the routes below write an `auth.*` line when they succeed or fail, Better Auth's own limit (429 with `X-Retry-After`) logs `auth.rate_limited`, and an exception inside Better Auth reaches error tracking as `auth.better_auth` ([observability](../features/observability.md#follow-a-sign-in)). Docs today: `settings/account.mdx` and `getting-started/account-setup.mdx` for accounts, `ai/mcp.mdx` for OAuth.
 
 ### Used by the app's screens
 

@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, phoneNumbers, smsConsentEvents, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { OPERATOR_SMS_DISCLOSURE_VERSION } from "@lobbystack/shared";
 
@@ -257,6 +257,50 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
       // A failed text stays failed: another run of the send changes nothing.
       await shop.fail(messageId, { rejected: 21610 });
       expect(await shop.replies(conversationId)).toEqual([{ status: "failed", providerStatus: "held:opted_out" }]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("texts that come at once", () => {
+  /** A committed business with a caller who never texted, as each text comes in its own connection and transaction. */
+  async function withCaller(run: (caller: { businessId: string; contactId: string; text: (body: string) => ReturnType<typeof receiveInboundSms> }) => Promise<void>) {
+    const businessId = randomUUID();
+    const from = phone();
+    const to = `+1437${digits(7)}`;
+    try {
+      await client!.db.insert(businesses).values({ id: businessId, slug: businessId, name: "Texts at once", timezone: "UTC", businessType: "test", telemetryEnabled: false });
+      const [contact] = await client!.db.insert(contacts).values({ businessId, phone: from, name: "Ana" }).returning({ id: contacts.id });
+      await run({ businessId, contactId: contact!.id, text: (body) => receiveInboundSms({ db: client!.db }, { businessId, providerMessageId: `SM${randomUUID()}`, from, to, body, payload: { From: from, To: to, Body: body } }) });
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, businessId));
+    }
+  }
+
+  it("open one conversation for a caller who never texted before", async () => {
+    await withCaller(async ({ businessId, text }) => {
+      await Promise.all(Array.from({ length: 8 }, (_, index) => text(`Text ${index}`)));
+      expect(await client!.db.$count(conversations, eq(conversations.businessId, businessId))).toBe(1);
+      expect(await client!.db.$count(messages, eq(messages.businessId, businessId))).toBe(8);
+    });
+  });
+
+  it("never deadlock with a reply being saved with the customer's answer, which holds the conversation and then the contact", async () => {
+    await withCaller(async ({ businessId, contactId, text }) => {
+      await text("Yes please");
+      let next: ReturnType<typeof text> | undefined;
+      await client!.db.transaction(async (tx) => {
+        await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.businessId, businessId)).for("update");
+        next = text("And Sunday?");
+        await vi.waitFor(async () => {
+          const waiting = await tx.execute(sql`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+          expect(waiting.rows.length).toBeGreaterThan(0);
+        }, { timeout: 5_000, interval: 50 });
+        // Sooner than PostgreSQL looks for a deadlock, which the text's transaction would be tried again after.
+        await tx.execute(sql`set local lock_timeout = '500ms'`);
+        await tx.update(contacts).set({ smsConsentStatus: "subscribed" }).where(eq(contacts.id, contactId));
+      });
+      expect(await next).toMatchObject({ duplicate: false });
+      expect(await client!.db.$count(messages, eq(messages.businessId, businessId))).toBe(2);
     });
   });
 });

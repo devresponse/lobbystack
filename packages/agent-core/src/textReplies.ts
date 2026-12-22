@@ -165,7 +165,7 @@ const BETWEEN = String.raw`[\s\-(),:']+`;
 const SAYS_AI = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])(?:${AI_NAME}${BETWEEN}(?:\p{L}+${BETWEEN})?${ASSISTANT_NAME}|${ASSISTANT_NAME}${BETWEEN}(?:\p{L}+${BETWEEN}){0,2}${AI_NAME}|(?:[Aa]n|[Uu]ne|[Uu]na|[Uu]n)\s+${AI_NAME})(?![\p{L}\p{N}])`, "u");
 
 /** Whether a reply's start already says it comes from an AI, in English, French, Spanish or Serbian. */
-function namesAi(text: string): boolean {
+export function namesAi(text: string): boolean {
   // On WhatsApp a word can stand between the marks of bold or italics.
   const start = text.slice(0, 200).replace(/[*_~]/g, "");
   return SAYS_AI.test(start) || /\b(virtual assistant|assistant virtuel|assistante virtuelle|asistente virtual|virtuelni asistent)\b/i.test(start);
@@ -321,10 +321,11 @@ export type SmsText = {
 /** A STOP and HELP line, as the reminder question and every appointment text end with. */
 const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
 
-/** What a channel makes of a reply: the model's words in the channel's own marks, the AI label, and what one reply holds and takes of the allowance. */
+/** What a channel makes of a reply: the model's words in the channel's own marks, the AI label and what already says it, and what one reply holds and takes of the allowance. */
 export type ReplyForm = {
   write: (reply: string) => string;
   labels: Record<InterfaceLocale, (businessName: string) => string>;
+  introduces: (reply: string) => boolean;
   fits: (text: string) => boolean;
   segments: (text: string) => number;
 };
@@ -340,7 +341,7 @@ export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegm
   const addresses = options.known ? keepKnownAddresses(written, options.known) : { text: written, removed: 0 };
   const body = tidy(addresses.text);
   // The label goes first, so the links leave it room: a first reply that is only a link still says it's an AI.
-  const label = options.aiLabel && !namesAi(body) ? form.labels[options.aiLabel.locale](options.aiLabel.businessName) : "";
+  const label = options.aiLabel && !form.introduces(body) ? form.labels[options.aiLabel.locale](options.aiLabel.businessName) : "";
   const question = options.question && body && !OPT_OUT_LINE.test(body) ? plainCharacters(options.question) : "";
   const lines = options.links?.length ? linkLines(options.links, form.fits, [label.trimEnd(), question].filter(Boolean).join(" ")) : [];
   const links = lines.join("\n");
@@ -356,5 +357,5 @@ export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegm
 /** A model's reply as a text (cleanReply): plain, and at most 4 segments. */
 export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
   const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
-  return cleanReply(reply, options, { write: (words) => plainCharacters(plainText(words)), labels: AI_LABELS, fits: (text) => estimateSmsSegments(text) <= max, segments: estimateSmsSegments });
+  return cleanReply(reply, options, { write: (words) => plainCharacters(plainText(words)), labels: AI_LABELS, introduces: namesAi, fits: (text) => estimateSmsSegments(text) <= max, segments: estimateSmsSegments });
 }

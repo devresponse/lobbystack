@@ -132,7 +132,7 @@ async function run(scenario: TextScenario): Promise<RunResult> {
     error = cause instanceof Error ? cause.message : String(cause);
   }
   const conversation: TextRun = { turns, bookings: scheduler?.bookings ?? [], ...(packages ? { links: packages.links, sends: packages.sends } : {}), ...(error ? { error } : {}) };
-  return { ...conversation, scenario, problems: judgeRun(scenario, conversation, day, snapshot.timezone), latencyMs };
+  return { ...conversation, scenario, problems: judgeRun(scenario, conversation, day, snapshot.timezone, channel), latencyMs };
 }
 
 /** One line for what came of a text. */

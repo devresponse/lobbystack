@@ -60,7 +60,7 @@ Shown only where the app lets your receptionist answer texts. With one reception
 
 ## Texts, on the AI settings screen (continued)
 
-- **Answer WhatsApp**: Shown once your business has a WhatsApp number, which the people who run the app connect for you. Off to start with. Turn it on and your receptionist answers the messages customers with a Canadian or US number send your business on WhatsApp, a few seconds after each one, at any hour. It works as **Answer texts** does: a message from your team takes the chat over, **Resume AI** on the **Messages** screen gives it back, and each chat your team wrote in during the last 12 hours stays with your team when you turn it on. The two switches are separate, so you can have either one alone. Shared by every AI agent.
+- **Answer WhatsApp**: Shown once your business has a WhatsApp number, which the people who run the app connect for you. Off to start with. Turn it on and your receptionist answers the messages customers with a Canadian or US number send your business on WhatsApp, a few seconds after each one, at any hour. It works as **Answer texts** does: a message from your team takes the chat over, **Resume AI** on the **Messages** screen gives it back, and each chat your team wrote in during the last 12 hours stays with your team when you turn it on. The two switches are separate, so you can have either one alone. WhatsApp doesn't allow asking for payment card, bank account or ID card numbers, so the receptionist never does there, whatever your rules say. Shared by every AI agent.
 
 ## Texts, on the AI settings screen (continued)
 

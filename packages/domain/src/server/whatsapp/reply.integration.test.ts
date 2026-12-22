@@ -185,6 +185,8 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
       expect((await shop.conversations())[0]).toMatchObject({ state: "human_handoff", teamRequestedAt: expect.any(Date) });
       const [alert] = await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
       expect(alert).toMatchObject({ subject: "A customer is asking for a person", body: expect.stringContaining("Someone writing to the business on WhatsApp") });
+      // The team may read it on Monday, when WhatsApp takes no answer any more.
+      expect(alert?.body).toContain("Reply from Messages: the receptionist won't answer this conversation until someone does. WhatsApp lets you reply only within 24 hours of their last message.");
       expect(alert?.body).toContain("What they need: A crown");
       expect(alert?.body).not.toMatch(/\btext/i);
     });
@@ -214,6 +216,8 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
       await quiet(chat.messageId);
       for (const minutes of [8, 7]) await quiet(await shop.insert(chat.conversationId, { body: "Hello?", direction: "inbound", at: minutesAgo(minutes) }));
       expect(await shop.alerts()).toEqual(["New message needs a reply"]);
+      const [alert] = await tx.select({ body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
+      expect(alert?.body).toBe("A customer sent a message. Open the inbox to respond. WhatsApp lets you reply only within 24 hours of their last message.");
       // One whose reply failed says so each time, and the chat still alerts once.
       const failed = await shop.insert(chat.conversationId, { body: "Anyone?", direction: "inbound", at: minutesAgo(6) });
       await asWorker(tx);

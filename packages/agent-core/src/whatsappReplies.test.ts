@@ -1,4 +1,4 @@
-import { demoSnapshot, WHATSAPP_MESSAGE_MAX_CHARACTERS } from "@lobbystack/shared";
+import { demoSnapshot, runtimeLocales, WHATSAPP_MESSAGE_MAX_CHARACTERS } from "@lobbystack/shared";
 import { describe, expect, it } from "vitest";
 
 import { buildAgentInstructions } from "./instructions";
@@ -45,13 +45,56 @@ describe("toWhatsAppText", () => {
     expect(reply).toMatchObject({ text: "Book here https://www.maple.example.com/book or at https://www.maple.example.com/book. Not at, or.", removedAddresses: 3 });
   });
 
+  it("keeps an address that holds a mark's own character, whichever marks stand around it", () => {
+    const form = "https://maple.example.com/new_patient~form?utm_source=chat";
+    const addresses = new KnownWebAddresses(demoSnapshot);
+    addresses.addToolResult(`The form is at ${form}`);
+    for (const mark of ["*", "_", "~", "**", "__", "~~"]) {
+      expect(toWhatsAppText(`Here is the form: ${mark}${form}${mark}`, { known: addresses }), mark).toMatchObject({ text: `Here is the form: ${form}`, removedAddresses: 0 });
+      expect(toWhatsAppText(`${mark}[The form](${form})${mark}, or ask us.`, { known: addresses }), mark).toMatchObject({ text: `The form ${form}, or ask us.`, removedAddresses: 0 });
+    }
+    // Two marks on one line stay two.
+    expect(toWhatsAppText("It's *Saturday* or *Sunday*, _not_ Monday.").text).toBe("It's *Saturday* or *Sunday*, _not_ Monday.");
+  });
+
   it("starts a first reply that didn't say it's an AI with who answers, and that a person is a message away", () => {
     const label = (locale: "en" | "fr" | "es" | "sr", reply = "9 to 5.") => toWhatsAppText(reply, { aiLabel: { businessName: "Maple Clinic", locale } });
     expect(label("en")).toMatchObject({ text: "You're chatting with Maple Clinic's AI assistant. You can ask for a person at any time.\n\n9 to 5.", labeled: true, segments: 1 });
     expect(label("fr").text).toBe("Vous discutez avec l'assistant IA de Maple Clinic. Vous pouvez demander \u00E0 parler \u00E0 une personne \u00E0 tout moment.\n\n9 to 5.");
-    expect(label("es").text).toContain("asistente de IA de Maple Clinic");
-    expect(label("sr").text).toContain("AI asistentom firme Maple Clinic");
-    expect(label("en", "Hi, I'm Maple Clinic's *AI* assistant. We're open until 5.")).toMatchObject({ text: "Hi, I'm Maple Clinic's *AI* assistant. We're open until 5.", labeled: false });
+    expect(label("es").text).toBe("Est\u00E1 chateando con el asistente de IA de Maple Clinic. Puede pedir hablar con una persona en cualquier momento.\n\n9 to 5.");
+    expect(label("sr").text).toBe("Dopisujete se sa AI asistentom firme Maple Clinic. U svakom trenutku mo\u017Eete tra\u017Eiti razgovor sa osobom.\n\n9 to 5.");
+    // Half of it, or an answer about an AI the business sells or uses, isn't it.
+    for (const reply of [
+      "Hi, I'm Maple Clinic's *AI* assistant. We're open until 5.",
+      "Hi, I'm Maple Clinic's AI assistant. Come in person until 5, or book personal care here.",
+      "You can ask for a person at any time. We're open until 5.",
+      "Yes, the AI receptionist can book into Google Calendar. Would you like to try it?",
+      "Oui, la r\u00E9ceptionniste IA r\u00E9pond en fran\u00E7ais. Voulez-vous l'essayer?",
+    ]) expect(label("en", reply), reply).toMatchObject({ text: `You're chatting with Maple Clinic's AI assistant. You can ask for a person at any time.\n\n${reply}`, labeled: true });
+  });
+
+  it("leaves a first reply that says both as it is, in the languages a business can pick and Punjabi", () => {
+    const said = {
+      en: "Hi, I'm Maple Clinic's *AI* assistant, and you can ask for a person at any time. We're open until 5.",
+      fr: "Bonjour, je suis l'assistant IA de Maple Clinic. Vous pouvez demander \u00E0 parler \u00E0 un humain en tout temps.",
+      es: "\u00A1Hola! Soy el asistente de IA de Maple Clinic y puede pedir hablar con una persona cuando quiera.",
+      sr: "Zdravo! Ja sam AI asistent firme Maple Clinic. Mo\u017Eete tra\u017Eiti razgovor sa \u010Dovekom u svakom trenutku.",
+      de: "Hallo! Ich bin der KI-Assistent von Maple Clinic. Sie k\u00F6nnen jederzeit mit einem Menschen sprechen.",
+      pt: "Ol\u00E1! Sou o assistente de IA da Maple Clinic. Voc\u00EA pode pedir para falar com uma pessoa a qualquer momento.",
+      it: "Buongiorno! Sono l'assistente IA di Maple Clinic. Pu\u00F2 chiedere di parlare con una persona in qualsiasi momento.",
+      hi: "\u0928\u092E\u0938\u094D\u0924\u0947! \u092E\u0948\u0902 Maple Clinic \u0915\u093E AI \u0938\u0939\u093E\u092F\u0915 \u0939\u0942\u0901\u0964 \u0906\u092A \u0915\u092D\u0940 \u092D\u0940 \u0915\u093F\u0938\u0940 \u0935\u094D\u092F\u0915\u094D\u0924\u093F \u0938\u0947 \u092C\u093E\u0924 \u0915\u0930 \u0938\u0915\u0924\u0947 \u0939\u0948\u0902\u0964",
+      ja: "\u3053\u3093\u306B\u3061\u306F\u3002Maple Clinic\u306EAI\u30A2\u30B7\u30B9\u30BF\u30F3\u30C8\u3067\u3059\u3002\u3044\u3064\u3067\u3082\u62C5\u5F53\u8005\u3068\u306E\u4F1A\u8A71\u3092\u3054\u5E0C\u671B\u3044\u305F\u3060\u3051\u307E\u3059\u3002",
+      ko: "\uC548\uB155\uD558\uC138\uC694, Maple Clinic\uC758 AI \uC5B4\uC2DC\uC2A4\uD134\uD2B8\uC785\uB2C8\uB2E4. \uC5B8\uC81C\uB4E0\uC9C0 \uC0AC\uB78C\uACFC \uB300\uD654\uB97C \uC694\uCCAD\uD558\uC2E4 \uC218 \uC788\uC2B5\uB2C8\uB2E4.",
+      zh: "\u60A8\u597D\uFF0C\u6211\u662F Maple Clinic \u7684 AI \u52A9\u7406\uFF0C\u60A8\u53EF\u4EE5\u968F\u65F6\u8981\u6C42\u4E0E\u771F\u4EBA\u4EA4\u8C08\u3002",
+      uk: "\u0412\u0456\u0442\u0430\u044E! \u042F \u0428\u0406-\u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 Maple Clinic. \u0412\u0438 \u043C\u043E\u0436\u0435\u0442\u0435 \u0431\u0443\u0434\u044C-\u043A\u043E\u043B\u0438 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u0438 \u043F\u043E\u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0438 \u0437 \u043B\u044E\u0434\u0438\u043D\u043E\u044E.",
+      ru: "\u0417\u0434\u0440\u0430\u0432\u0441\u0442\u0432\u0443\u0439\u0442\u0435! \u042F \u0418\u0418-\u0430\u0441\u0441\u0438\u0441\u0442\u0435\u043D\u0442 Maple Clinic. \u0412\u044B \u043C\u043E\u0436\u0435\u0442\u0435 \u0432 \u043B\u044E\u0431\u043E\u0439 \u043C\u043E\u043C\u0435\u043D\u0442 \u043F\u043E\u043F\u0440\u043E\u0441\u0438\u0442\u044C \u0447\u0435\u043B\u043E\u0432\u0435\u043A\u0430.",
+      ar: "\u0645\u0631\u062D\u0628\u0627! \u0623\u0646\u0627 \u0645\u0633\u0627\u0639\u062F \u0627\u0644\u0630\u0643\u0627\u0621 \u0627\u0644\u0627\u0635\u0637\u0646\u0627\u0639\u064A \u0644\u062F\u0649 Maple Clinic. \u064A\u0645\u0643\u0646\u0643 \u0637\u0644\u0628 \u0627\u0644\u062A\u062D\u062F\u062B \u0645\u0639 \u0634\u062E\u0635 \u0641\u064A \u0623\u064A \u0648\u0642\u062A.",
+      pa: "\u0A38\u0A24 \u0A38\u0A4D\u0A30\u0A40 \u0A05\u0A15\u0A3E\u0A32! \u0A2E\u0A48\u0A02 Maple Clinic \u0A26\u0A3E AI \u0A38\u0A39\u0A3E\u0A07\u0A15 \u0A39\u0A3E\u0A02\u0964 \u0A24\u0A41\u0A38\u0A40\u0A02 \u0A15\u0A26\u0A47 \u0A35\u0A40 \u0A15\u0A3F\u0A38\u0A47 \u0A35\u0A3F\u0A05\u0A15\u0A24\u0A40 \u0A28\u0A3E\u0A32 \u0A17\u0A71\u0A32 \u0A15\u0A30 \u0A38\u0A15\u0A26\u0A47 \u0A39\u0A4B\u0964",
+    };
+    expect(Object.keys(said)).toEqual(expect.arrayContaining([...runtimeLocales]));
+    for (const [language, reply] of Object.entries(said)) {
+      expect(toWhatsAppText(reply, { aiLabel: { businessName: "Maple Clinic", locale: "en" } }), language).toMatchObject({ text: reply, labeled: false });
+    }
   });
 
   it("holds 1,600 characters: the words are cut at a sentence's end, and a package's link goes whole after them", () => {
@@ -78,10 +121,15 @@ describe("the receptionist's prompt on WhatsApp", () => {
     expect(prompt).toContain(WHATSAPP_REPLY_STYLE);
     expect(prompt).toContain(WHATSAPP_OPT_OUT);
     expect(prompt).toContain("begin it by saying you're Maple Family Clinic's AI assistant and that they can ask for a person at any time, in the customer's language.");
-    expect(prompt).toContain("someone from the team will write to them here.");
+    // Where the team answers is in passToTeam's result, which knows whether the business is open.
+    expect(prompt).toContain("call passToTeam with what they need in a few words, then tell them what its result says. You can't transfer a text conversation");
+    expect(text).toContain("then tell them what its result says: someone from the team will text them back here. You can't transfer a text conversation");
     expect(prompt).not.toContain("SMS)\u0020that a customer");
     expect(prompt).not.toContain("text them back");
     expect(textAiRule(demoSnapshot, true)).not.toContain("ask for a person");
+    // WhatsApp's own policy, which a business's rule can't undo.
+    expect(prompt).toContain("Never ask for a payment card, bank account or ID card number, such as a health card's, even when a rule below says to");
+    expect(text).not.toContain("health card");
   });
 
   it("keeps every other rule of a text's prompt", () => {

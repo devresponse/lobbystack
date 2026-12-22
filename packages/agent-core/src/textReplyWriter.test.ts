@@ -381,6 +381,9 @@ describe("writeTextReply on WhatsApp", () => {
     expect(writing.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "You're chatting with Maple Family Clinic's AI assistant. You can ask for a person at any time.\n\nWe're open *Saturday* from 9 to 1 \u2014 see you then!", segments: 1, labeled: true }) });
     expect(writing.trace.instructions).toContain(WHATSAPP_REPLY_STYLE);
     expect(calls[0]!.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(["optOutOfTexts", "passToTeam"]));
+    // An address the business never gave is taken out here too.
+    const madeUp = await writeTextReply(scriptedModel([reply("Book at https://made-up.example.net/book or write to us here.")]).model, input({ channel: "whatsapp", firstReply: false }));
+    expect(madeUp.outcome).toMatchObject({ kind: "reply", sms: { text: "Book at or write to us here.", removedAddresses: 1 } });
     // A text's rules as before, without a channel.
     const text = scriptedModel([reply("We're open **Saturday**.")]);
     const sent = await writeTextReply(text.model, input({ firstReply: false }));

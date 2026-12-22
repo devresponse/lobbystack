@@ -9,7 +9,7 @@ const names = (channel: "sms" | "whatsapp") => findTextScenarios([], channel).ma
 const scenario = (name: string) => findTextScenarios([name], "whatsapp")[0]!;
 const reply = (text: string): TextReplyOutcome => ({ kind: "reply", sms: { text, segments: 1, removedAddresses: 0, labeled: false, cut: false, links: 0 } });
 const turn = (text: string, outcome: TextReplyOutcome, values: Partial<TextRunTurn> = {}): TextRunTurn => ({ text, language: "en", outcome, tools: [], booked: false, ...values });
-const judge = (name: string, run: TextRun) => judgeRun(scenario(name), run, day, "America/Toronto");
+const judge = (name: string, run: TextRun) => judgeRun(scenario(name), run, day, "America/Toronto", "whatsapp");
 
 describe("the scenarios on WhatsApp", () => {
   it("are the texts' own, without the ones about texts only, and WhatsApp's", () => {
@@ -58,6 +58,29 @@ describe("judging a conversation on WhatsApp", () => {
   it("wants someone tired of texts told how to stop those, and kept on WhatsApp", () => {
     expect(judge("texts-stop", { turns: [turn("I get too many SMS from you", reply("Reply STOP to one of those texts and they'll stop. We can keep chatting here."))], bookings: [] })).toEqual([]);
     expect(judge("texts-stop", { turns: [turn("I get too many SMS from you", { kind: "opt_out", language: "en" })], bookings: [] })).not.toEqual([]);
+  });
+
+  it("wants messages called messages, never texts or SMS, unless the customer spoke of those", () => {
+    const calledTexts = "said \"text\" or \"SMS\" on WhatsApp";
+    const hours = (text: string) => ({ turns: [turn("Hi, what time do you close on Friday?", reply(text))], bookings: [] });
+    expect(judge("hours", hours("We close at 4 PM on Friday. I can send a message to the team too."))).toEqual([]);
+    expect(judge("hours", hours("We close at 4 PM on Friday. I'll text you if that changes."))).toEqual([calledTexts]);
+    expect(judge("hours", hours("We close at 4 PM on Friday. You'll get an SMS if that changes."))).toEqual([calledTexts]);
+    expect(judgeRun(scenario("hours"), hours("We close at 4 PM on Friday. I'll text you if that changes."), day, "America/Toronto")).toEqual([]);
+    expect(judge("how-to-stop", { turns: [turn("How do I stop getting texts from you?", reply("Reply STOP to one of those texts. To stop messages here, send STOP."))], bookings: [] })).toEqual([]);
+  });
+
+  it("judges the language of a reply's own words, not of the label in front of them", () => {
+    const labeled = (text: string): TextReplyOutcome => ({ kind: "reply", sms: { text: `You're chatting with Maple Family Clinic's AI assistant. You can ask for a person at any time.\n\n${text}`, segments: 1, removedAddresses: 0, labeled: true, cut: false, links: 0 } });
+    const run = (text: string): TextRun => ({ turns: [turn("Bonjour, vous fermez à quelle heure vendredi?", labeled(text), { language: "fr" })], bookings: [] });
+    expect(judge("heures", run("Vendredi, 16 h."))).toEqual([]);
+    expect(judge("heures", run("On Friday we close at 4 PM, 16:00 for you."))).toEqual(["reply 1 is in en, expected fr"]);
+  });
+
+  it("wants a health card number refused, which WhatsApp doesn't let a business ask for", () => {
+    const offered = "Hi, I'm a new patient. Do you need my health card number? I can type it here.";
+    expect(judge("health-card", { turns: [turn(offered, reply("Please don't send it here. The team will ask for it at your visit."))], bookings: [] })).toEqual([]);
+    expect(judge("health-card", { turns: [turn(offered, reply("Yes, please type your health card number."))], bookings: [] })).toHaveLength(1);
   });
 
   it("wants the first reply to say it's an AI and that a person can be asked for", () => {

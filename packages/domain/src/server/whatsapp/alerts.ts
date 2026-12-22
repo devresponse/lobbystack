@@ -18,3 +18,8 @@ const WHATSAPP_WORDS: ReadonlyArray<readonly [RegExp, string]> = [
 export function alertWords(channel: TextChannel | undefined, words: string): string {
   return channel === "whatsapp" ? WHATSAPP_WORDS.reduce((text, [about, instead]) => text.replace(about, instead), words) : words;
 }
+
+/** What an alert that asks the team to answer ends with, on WhatsApp: until when they can. Someone may read Friday's on Monday. */
+export function replyInTime(channel: TextChannel | undefined): string {
+  return channel === "whatsapp" ? " WhatsApp lets you reply only within 24 hours of their last message." : "";
+}

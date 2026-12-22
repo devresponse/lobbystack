@@ -22,7 +22,7 @@ import { saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
-import { alertWords } from "../whatsapp/alerts";
+import { alertWords, replyInTime } from "../whatsapp/alerts";
 import { lockWhatsAppContactInTransaction } from "../whatsapp/contacts";
 import { isTextKeyword, isWhatsAppStart, isWhatsAppStop, whatsappStopReply } from "../whatsapp/keywords";
 import { setWhatsAppOptOutInTransaction } from "../whatsapp/optOut";
@@ -375,7 +375,8 @@ export async function queueUnansweredAlertInTransaction(tx: DatabaseTransaction,
       .orderBy(desc(messages.createdAt)).limit(1);
     key = `${answer?.id ?? input.conversationId}:${await alertDay(tx, input.businessId, input.now ?? new Date())}`;
   }
-  await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, key));
+  const alert = unansweredTextAlert(input.businessId, key);
+  await queueOperatorAlertInTransaction(tx, { ...alert, body: `${alert.body}${replyInTime(input.channel)}` });
 }
 
 const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
@@ -509,7 +510,7 @@ export async function saveTextReply(context: DomainContext, input: RunKeys & { b
           eventKind: "pausedSms",
           eventKey: `pausedSms:person:${input.conversationId}:${now.getTime()}`,
           subject: "A customer is asking for a person",
-          body: [say(`Someone texting the business asked to talk with a person. ${told} Reply from Messages: the receptionist won't answer this conversation until someone does.`), reason ? `What they need: ${reason}` : ""].filter(Boolean).join("\n\n"),
+          body: [say(`Someone texting the business asked to talk with a person. ${told} Reply from Messages: the receptionist won't answer this conversation until someone does.${replyInTime(input.channel)}`), reason ? `What they need: ${reason}` : ""].filter(Boolean).join("\n\n"),
         });
       } else {
         await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:ai:${input.conversationId}:${await alertDay(tx, input.businessId, now)}`, subject: say("New text conversation"), body: say("Your receptionist is answering a customer's texts. Open the inbox to read the conversation or take it over.") });

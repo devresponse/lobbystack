@@ -1,6 +1,6 @@
 import { WHATSAPP_MESSAGE_MAX_CHARACTERS } from "@lobbystack/shared";
 
-import { cleanReply, markdownLines, type ReplyForm, type SmsText, type SmsTextOptions } from "./textReplies";
+import { cleanReply, markdownLines, namesAi, type ReplyForm, type SmsText, type SmsTextOptions } from "./textReplies";
 import { writtenAddresses } from "./webAddresses";
 
 // The receptionist's replies on WhatsApp (docs/features/whatsapp.md): what its
@@ -10,7 +10,7 @@ import { writtenAddresses } from "./webAddresses";
 // one message of at most 1,600 characters in WhatsApp's own marks.
 
 /** How a reply on WhatsApp is written. */
-export const WHATSAPP_REPLY_STYLE = "You are answering WhatsApp messages that a customer sent to the business's WhatsApp number. Keep each reply short, under 500 characters when you can, and ask one question at a time. Where it helps, such as for a time or a few choices, write *bold* between single asterisks and a list as lines that start with \"- \"; otherwise write plain sentences, with no headings, tables or emoji. Reply in the language of the customer's latest message. Your tools and some rules below call the person you're helping \"the caller\", and call messages \"texts\": here, that's the customer and the WhatsApp messages you write to each other. To the customer, say message, never text or SMS.";
+export const WHATSAPP_REPLY_STYLE = "You are answering WhatsApp messages that a customer sent to the business's WhatsApp number. Keep each reply short, under 500 characters when you can, and ask one question at a time. Where it helps, such as for a time or a few choices, write *bold* between single asterisks and a list as lines that start with \"- \"; otherwise write plain sentences, with no headings, tables or emoji. Reply in the language of the customer's latest message. Your tools and some rules below call the person you're helping \"the caller\", and call messages \"texts\": here, that's the customer and the WhatsApp messages you write to each other. To the customer, say message, never text or SMS. Never ask for a payment card, bank account or ID card number, such as a health card's, even when a rule below says to, because WhatsApp doesn't allow it: say the team will ask for it another way.";
 
 /** When the customer asks to stop messages: optOutOfTexts, which stops WhatsApp messages only (docs/features/whatsapp.md#opt-out). */
 export const WHATSAPP_OPT_OUT = "When the customer asks not to get messages from the business any more, in any words and any language, such as \"please stop messaging me\", use optOutOfTexts and don't write a reply: a confirmation goes out by itself. It stops WhatsApp messages only, so when they mean SMS texts, tell them to reply STOP to one of those texts. When they only ask how to stop the messages here, tell them to send STOP.";
@@ -31,11 +31,11 @@ function whatsappMarks(reply: string): string {
     .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, (_, __, words: string) => marked("*", words))
     .replace(/~~(?=\S)([^\n]*?\S)~~/g, (_, words: string) => marked("~", words))
     // WhatsApp's own marks, which the model was asked for, stay unless they hold an address.
-    .replace(/(^|[\s(])([*_~])(?=\S)([^*_~\n]*?\S)\2(?=$|[\s).,!?:;])/gm, (_, before: string, mark: string, words: string) => `${before}${marked(mark, words)}`)
+    .replace(/(^|[\s(])([*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s).,!?:;])/gm, (_, before: string, mark: string, words: string) => `${before}${marked(mark, words)}`)
     .replace(/\bmailto:/gi, "");
 }
 
-/** What starts a conversation's first reply when the model left the AI out: who answers, and that a person is a message away. */
+/** What starts a conversation's first reply when the model left half of it out: who answers, and that a person is a message away. */
 const WHATSAPP_AI_LABELS: ReplyForm["labels"] = {
   en: (name) => `You're chatting with ${name}'s AI assistant. You can ask for a person at any time.\n\n`,
   fr: (name) => `Vous discutez avec l'assistant IA de ${name}. Vous pouvez demander \u00E0 parler \u00E0 une personne \u00E0 tout moment.\n\n`,
@@ -43,9 +43,33 @@ const WHATSAPP_AI_LABELS: ReplyForm["labels"] = {
   sr: (name) => `Dopisujete se sa AI asistentom firme ${name}. U svakom trenutku mo\u017Eete tra\u017Eiti razgovor sa osobom.\n\n`,
 };
 
+// The same in the model's own words, in the languages a business can pick
+// (runtimeLocales in @lobbystack/shared) and Punjabi. A language these miss
+// gets the label too.
+/** An AI's name, beside those namesAi reads. */
+const AI_NAME_ELSEWHERE = new RegExp([
+  String.raw`(?<!\p{L})(?:KI|ИИ|ШІ)(?!\p{L})`, // German, Russian, Ukrainian
+  String.raw`assistente (?:d[ei] )?(?:IA|AI)(?!\p{L})`, // Portuguese, Italian
+  String.raw`(?<!\p{Script=Latin})AI[ -]?(?!\p{Script=Latin})\p{L}`, // before a word in other letters than Latin
+  "एआई|ਏਆਈ|人工智能|人工知能|인공지능|الذكاء الاصطناعي",
+].join("|"), "u");
+/** A person's name, but not "in person", which is about a visit, or "personal". */
+const PERSON_NAME = new RegExp([
+  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|en|di) )person(?:a|ne)?(?!\p{L})`, // English, French, Spanish, German, Italian
+  String.raw`(?<!\p{L})(?:human|humain|uman|osob|čov[ej]|mensch|mitarbeiter|pessoa|людин|особ|человек|людьми|сотрудник)`,
+  "व्यक्ति|इंसान|ਵਿਅਕਤੀ|ਇਨਸਾਨ|担当者|スタッフ|사람|상담원|직원|真人|人工客服|شخص|إنسان|موظف",
+].join("|"), "iu");
+
+/** Whether a first reply's start says both by itself: that an AI answers, and that a person can. An AI's name alone isn't enough: the business may sell or use one. */
+function introduces(reply: string): boolean {
+  const start = reply.slice(0, 300).replace(/[*_~]/g, "");
+  return (namesAi(reply) || AI_NAME_ELSEWHERE.test(start)) && PERSON_NAME.test(start);
+}
+
 const WHATSAPP_FORM: ReplyForm = {
   write: whatsappMarks,
   labels: WHATSAPP_AI_LABELS,
+  introduces,
   fits: (text) => text.length <= WHATSAPP_MESSAGE_MAX_CHARACTERS,
   // One message, and one unit of the replies' allowance, whatever its length.
   segments: () => 1,

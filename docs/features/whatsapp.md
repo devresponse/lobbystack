@@ -68,7 +68,9 @@ The caps are the texts' and count both channels together: 20 replies an hour and
 ## What a reply looks like
 
 - **One message,** at most 1,600 characters, in WhatsApp's own marks: *bold*, lists with hyphens, plain addresses. The model is asked to stay under 500 (`packages/agent-core/src/whatsappReplies.ts`).
-- **The first reply of a chat says who is writing** and that a person is a message away: "You're chatting with Maple Dental's AI assistant. You can ask for a person at any time." Meta asks for a clear way to reach a person in any automated chat ([its policy](https://whatsappbusiness.com/policy/)).
+- **The first reply of a chat says who is writing** and that a person is a message away: "You're chatting with Maple Dental's AI assistant. You can ask for a person at any time." Meta asks for a clear way to reach a person in any automated chat ([its policy](https://whatsappbusiness.com/policy/)). The model says both in the customer's language, and the line goes in front of a reply that leaves out either, such as one that only names an AI the business sells.
+- **Asking for a person outside opening hours** gets no promise of an answer in the chat: the [24 hours](#the-24-hour-window) may be over by Monday. The receptionist says someone will get back to them once the business is open, and that they can write there again then.
+- **No card or ID numbers.** The same policy forbids asking for full payment card, bank account or ID card numbers, so the receptionist never does there, even when one of the business's rules says to. It also keeps health information off WhatsApp where the law asks for more protection than WhatsApp has: a clinic checks that before its number is linked.
 - **Several messages in a row get one answer,** to the last: the job waits 8 seconds after each message, and an older message's job stays quiet once a newer one came.
 - **Read, then typing.** As the job starts writing, it asks Twilio to mark the message read and show that a reply is being typed, for up to 25 seconds ([Twilio's typing indicator](https://www.twilio.com/docs/whatsapp/api/typing-indicators-resource)). Twilio still calls that a public beta, so the reply never waits for it, and a refusal only leaves the log line `text_reply.typing_unavailable`.
 - **Pictures, files, a sign's code or an MLS® number, info packages and bookings** work as they do [for texts](sms.md). A place the customer shares arrives as a line with its name and coordinates. The receptionist doesn't ask about appointment texts there: a booking made on WhatsApp promises none.
@@ -78,7 +80,7 @@ The caps are the texts' and count both channels together: 20 replies an hour and
 WhatsApp lets a business write freely for 24 hours after a customer's last message. After that it takes only templates that Meta approved, which stage 1 doesn't have.
 
 - The receptionist always answers inside the window, since its job drops a message older than 10 minutes.
-- In **Messages**, a chat whose window closed says so in place of the reply box, and the customer's next message opens it again.
+- In **Messages**, a chat whose window closed says so in place of the reply box, and the customer's next message opens it again. The team's alerts about a chat end with the 24 hours too, since someone may read Friday's on Monday.
 - The window belongs to the number the customer wrote to. After another number takes its place, a chat can't be answered until the customer writes to the new one, and **Messages** says the number isn't connected.
 - A reply that was still waiting when the window closed fails with the reason instead of waiting (`whatsappReachInTransaction`), as does one Twilio refuses with error 63016.
 

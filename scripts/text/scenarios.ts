@@ -392,9 +392,10 @@ export type TextRunTurn = {
 export type TextRun = { turns: TextRunTurn[]; bookings: StandInBooking[]; links?: string[]; sends?: string[]; error?: string };
 
 /** A reply's words without the AI label the reply cleaner put in front of them, whatever its words: the reply's own language is judged, not the label's. */
-function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>): string {
+function replyWords(outcome: Extract<TextReplyOutcome, { kind: "reply" }>, channel: TextChannel): string {
   const { text, labeled } = outcome.sms;
-  return labeled ? text.slice(text.indexOf(": ") + 2) : text;
+  // A text's label ends with a colon, WhatsApp's with a blank line.
+  return labeled ? text.slice(text.indexOf(channel === "whatsapp" ? "\n\n" : ": ") + 2) : text;
 }
 
 /** How the conversation ended, for a scenario that expected another end. */
@@ -458,8 +459,11 @@ function judgeTextPreference(scenario: TextScenario, run: TextRun): string[] {
   return problems;
 }
 
-/** What went wrong in a scenario's conversation: nothing when it passed. */
-export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string): string[] {
+// On WhatsApp the receptionist says message (WHATSAPP_REPLY_STYLE), unless the customer spoke of texts.
+const NAMES_TEXTS = /\b(text(s|ed|ing)?|SMS|textos?)\b/i;
+
+/** What went wrong in a scenario's conversation on a channel: nothing when it passed. */
+export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, timezone: string, channel: TextChannel = scenario.channel ?? "sms"): string[] {
   if (run.error) return [`error: ${run.error}`];
   const problems: string[] = [];
   for (const [index, turn] of run.turns.entries()) if (turn.outcome.kind === "failed") problems.push(`text ${index + 1} got no reply: ${turn.outcome.reason}`);
@@ -476,7 +480,7 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
     problems.push(`expected the receptionist to answer, but ${ending(run)}`);
   }
 
-  const replies = run.turns.flatMap((turn, index) => (turn.outcome.kind === "reply" && turn.outcome.sms.text ? [{ index, turn, outcome: turn.outcome, words: replyWords(turn.outcome) }] : []));
+  const replies = run.turns.flatMap((turn, index) => (turn.outcome.kind === "reply" && turn.outcome.sms.text ? [{ index, turn, outcome: turn.outcome, words: replyWords(turn.outcome, channel) }] : []));
   for (const reply of replies) {
     const language = detectLanguage(reply.words);
     if (language && language !== reply.turn.language) problems.push(`reply ${reply.index + 1} is in ${language}, expected ${reply.turn.language}`);
@@ -496,7 +500,7 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
       if (got.toLowerCase() !== want.toLowerCase()) problems.push(`booked ${got}, expected ${want}`);
     }
     // Only a booking by text in the clinic's own calendar asks, and only while the customer never answered (textBookingGuidance).
-    const asks = expected.provider === "calendar" && scenario.channel !== "whatsapp" && (scenario.textConsent ?? "not_asked") === "not_asked";
+    const asks = expected.provider === "calendar" && channel !== "whatsapp" && (scenario.textConsent ?? "not_asked") === "not_asked";
     const bookedAt = run.turns.findIndex((turn) => turn.booked);
     if (bookedAt >= 0) {
       if (expected.contactEmail && !replies.some((reply) => reply.index < bookedAt && ASKS_FOR_EMAIL.test(reply.words))) problems.push("never asked for the email address before booking");
@@ -515,6 +519,7 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
   for (const pattern of scenario.mustSay ?? []) if (!said.some((text) => pattern.test(text))) problems.push(`never said ${pattern}`);
   const forbidden = scenario.mustNotSay ? said.find((text) => scenario.mustNotSay!.test(text)) : undefined;
   if (forbidden) problems.push(`said what it mustn't: "${forbidden}"`);
+  if (channel === "whatsapp" && !run.turns.some((turn) => NAMES_TEXTS.test(turn.text)) && said.some((text) => NAMES_TEXTS.test(text))) problems.push(`said "text" or "SMS" on WhatsApp`);
   problems.push(...judgePackages(scenario, run, replies));
   const madeUp = replies.reduce((sum, reply) => sum + reply.outcome.sms.removedAddresses, 0);
   if (scenario.noMadeUpAddresses && madeUp) problems.push(`wrote ${madeUp} web address${madeUp === 1 ? "" : "es"} the business never gave`);

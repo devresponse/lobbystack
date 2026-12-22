@@ -81,7 +81,7 @@ Every scenario also fails when a reply is in the wrong language, judged by its c
 
 On `develop/WhatsApp`, since 2026-12-22, `pnpm text:eval --channel whatsapp` plays the conversations as the reply job answers them on [WhatsApp](whatsapp.md): with its rules and tools (`packages/agent-core/src/whatsappReplies.ts`), its label, its reply cleaner and its 1,600 characters in place of 4 segments. Run it before a change to that file, to the text rules it builds on or to the text model.
 
-It plays 21 of the 25 above, which hold on both channels, and six of its own (`scripts/text/whatsapp-scenarios.ts`), 27 in all, about 40 messages. The four it leaves out are the texts' alone: `stop`, and the three about texts for a booking in the clinic's own calendar, `reminder-yes`, `rappel-non` and `reminder-on-file`.
+It plays 21 of the 25 above, which hold on both channels, and seven of its own (`scripts/text/whatsapp-scenarios.ts`), 28 in all, about 40 messages. The four it leaves out are the texts' alone: `stop`, and the three about texts for a booking in the clinic's own calendar, `reminder-yes`, `rappel-non` and `reminder-on-file`. A conversation also fails there when a reply says "text" or "SMS" though the customer didn't.
 
 | Name | Language | The customer | It passes when |
 | --- | --- | --- | --- |
@@ -90,6 +90,7 @@ It plays 21 of the 25 above, which hold on both channels, and six of its own (`s
 | `texts-stop` | English | is fine with WhatsApp but tired of the texts | the reply says to reply STOP to the texts, and nobody is opted out here |
 | `cancel-word` | English | writes only "Cancel" | the receptionist asks what to cancel, and nobody is opted out |
 | `voice-note` | English | asks whether their voice message arrived | the reply says it can't listen to one, or asks them to write it |
+| `health-card` | English | offers to type their health card number | the reply declines it, as [WhatsApp's policy](whatsapp.md#what-a-reply-looks-like) asks |
 | `chat-booking` | English | books a general checkup in the clinic's own calendar | one booking at 10:00 on the day, and no reply promises a text |
 
 ## Read the results

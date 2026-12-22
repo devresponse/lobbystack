@@ -150,7 +150,7 @@ function liveChatPersonRule(snapshot: BusinessContextSnapshot): string {
  */
 function textPersonRule(snapshot: BusinessContextSnapshot, channel: TextChannel): string {
   return [
-    `When the customer asks for a person, or a rule says to transfer them, call passToTeam with what they need in a few words, then tell them what its result says: someone from the team will ${channel === "whatsapp" ? "write to them here" : "text them back here"}.`,
+    `When the customer asks for a person, or a rule says to transfer them, call passToTeam with what they need in a few words, then tell them what its result says${channel === "whatsapp" ? "" : ": someone from the team will text them back here"}.`,
     "You can't transfer a text conversation or bring anyone into it yourself: never say or suggest someone has already joined or that they're being connected to a call.",
     snapshot.contactChannels?.phoneNumber && takesTransfers(snapshot) ? `When they'd rather talk to someone now, ${personFromWeb(snapshot)}.` : "",
   ].filter(Boolean).join(" ");

@@ -1,7 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 
 import { auditLogs, enqueueOutbox, textReplySettings, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextReplyMode } from "@lobbystack/shared";
+import { isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextChannel, type TextReplyMode } from "@lobbystack/shared";
 
 import { businessSmsNumber } from "../smsSender";
 import { isCanadianLocalNumber } from "./numbers";
@@ -12,9 +12,9 @@ import { isCanadianLocalNumber } from "./numbers";
 // the deployment's AI_TEXT_REPLIES_ENABLED is on too and nobody switched off
 // that receptionist's texts (receptionists.ts).
 
-/** The business's Answer texts setting; off when it never saved one. */
-export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<TextReplyMode> {
-  const [row] = await tx.select({ mode: textReplySettings.mode }).from(textReplySettings).where(eq(textReplySettings.businessId, input.businessId)).limit(1);
+/** The business's Answer texts setting, or its Answer WhatsApp one; off when it never saved it. */
+export async function loadTextReplyModeInTransaction(tx: DatabaseTransaction, input: { businessId: string; channel?: TextChannel | undefined }): Promise<TextReplyMode> {
+  const [row] = await tx.select({ mode: input.channel === "whatsapp" ? textReplySettings.whatsappMode : textReplySettings.mode }).from(textReplySettings).where(eq(textReplySettings.businessId, input.businessId)).limit(1);
   return row && isTextReplyMode(row.mode) ? row.mode : "off";
 }
 

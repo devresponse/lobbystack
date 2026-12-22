@@ -133,6 +133,8 @@ export default defineRailway((ctx) => {
       PACKAGES_ENABLED: "false",
       // Answering texts with the receptionist: each business's Answer texts setting, and the worker's replies; off until set. The worker takes the same value.
       AI_TEXT_REPLIES_ENABLED: "false",
+      // The same for WhatsApp messages: each business's Answer WhatsApp setting, and the worker's replies.
+      AI_WHATSAPP_REPLIES_ENABLED: "false",
       // The most package emails the deployment sends in an hour; empty means 500. The worker takes the admin's.
       PACKAGE_EMAILS_PER_HOUR: preserve(),
       // GPT-Live answers browser and phone calls; the worker runs each call.
@@ -197,6 +199,7 @@ export default defineRailway((ctx) => {
       PACKAGES_ENABLED: "${{admin.PACKAGES_ENABLED}}",
       // Answering texts: the worker answers only when the admin's switch is on.
       AI_TEXT_REPLIES_ENABLED: "${{admin.AI_TEXT_REPLIES_ENABLED}}",
+      AI_WHATSAPP_REPLIES_ENABLED: "${{admin.AI_WHATSAPP_REPLIES_ENABLED}}",
       // The most replies to texts the deployment sends in a day, every business together; empty means 2,000.
       AI_TEXT_REPLIES_PER_DAY: preserve(),
       // How many replies to texts each copy writes at once, on their own queue; empty means 8.

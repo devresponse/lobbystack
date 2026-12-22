@@ -1,0 +1,62 @@
+import { and, eq, or } from "drizzle-orm";
+
+import { contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
+import type { WhatsAppParty } from "@lobbystack/shared";
+
+// Whose WhatsApp message it is (docs/features/whatsapp.md#contacts). WhatsApp
+// gives every customer a user ID for the business, and their number too unless
+// they hide it behind a username, so a contact is known by either and gets the
+// other once a message brings both.
+
+/** What a message's contact decides: whether it's blocked, or opted out of WhatsApp. */
+export type WhatsAppContact = { id: string; blockedAt: Date | null; optedOutAt: Date | null };
+
+const contactColumns = { id: contacts.id, operatorBlockedAt: contacts.operatorBlockedAt, whatsappOptedOutAt: contacts.whatsappOptedOutAt, name: contacts.name, phone: contacts.phone, whatsappUserId: contacts.whatsappUserId, whatsappProfileName: contacts.whatsappProfileName };
+
+const PROFILE_NAME_MAX_CHARACTERS = 120;
+
+/** A profile name as the dashboard shows it: one line without control or text-direction characters, and not too long. Null when nothing is left. */
+function cleanProfileName(value: string | undefined): string | null {
+  const line = (value ?? "").replace(/[\p{Cc}\s\u202a-\u202e\u2066-\u2069]+/gu, " ").trim();
+  return [...line].slice(0, PROFILE_NAME_MAX_CHARACTERS).join("").trim() || null;
+}
+
+/**
+ * The business's contact for a WhatsApp customer, created when missing and
+ * locked until the caller's transaction ends, so a customer's messages that
+ * come at once take turns. Their number finds it first, then their user ID.
+ * When the two are different contacts, as for a caller who first wrote with
+ * their number hidden, the number's contact takes over the ID, the WhatsApp
+ * chats, the opt-out and the block. The profile name fills an empty name.
+ */
+export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; from: WhatsAppParty; userId?: string | undefined; profileName?: string | undefined }): Promise<{ contact: WhatsAppContact; created: boolean }> {
+  const phone = "phone" in input.from ? input.from.phone : null;
+  const userId = input.userId ?? ("userId" in input.from ? input.from.userId : null);
+  const profileName = cleanProfileName(input.profileName);
+  const own = (id: string) => and(eq(contacts.id, id), eq(contacts.businessId, input.businessId));
+  const matches = or(phone ? eq(contacts.phone, phone) : undefined, userId ? eq(contacts.whatsappUserId, userId) : undefined);
+  // Twice: a contact another message is creating right now is found once that message is saved.
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const known = await tx.select(contactColumns).from(contacts).where(and(eq(contacts.businessId, input.businessId), matches)).orderBy(contacts.id).for("update");
+    const holder = userId ? known.find((row) => row.whatsappUserId === userId) : undefined;
+    const contact = phone ? known.find((row) => row.phone === phone) ?? (holder?.phone === null ? holder : undefined) : holder;
+    const other = holder && holder !== contact ? holder : undefined;
+    // A user ID is one contact's in a business, so the other lets go of it first.
+    if (other) await tx.update(contacts).set({ whatsappUserId: null, updatedAt: new Date() }).where(own(other.id));
+    const next = {
+      name: contact?.name?.trim() ? contact.name : profileName ?? other?.name ?? null,
+      phone: contact?.phone ?? phone,
+      whatsappUserId: userId ?? contact?.whatsappUserId ?? null,
+      whatsappProfileName: profileName ?? contact?.whatsappProfileName ?? other?.whatsappProfileName ?? null,
+      whatsappOptedOutAt: contact?.whatsappOptedOutAt ?? other?.whatsappOptedOutAt ?? null,
+      operatorBlockedAt: contact?.operatorBlockedAt ?? other?.operatorBlockedAt ?? null,
+    };
+    let id = contact?.id;
+    if (!contact) id = (await tx.insert(contacts).values({ businessId: input.businessId, ...next }).onConflictDoNothing().returning({ id: contacts.id }))[0]?.id;
+    else if ((Object.keys(next) as Array<keyof typeof next>).some((key) => next[key] !== contact[key])) await tx.update(contacts).set({ ...next, updatedAt: new Date() }).where(own(contact.id));
+    if (!id) continue;
+    if (other) await tx.update(conversations).set({ contactId: id }).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, other.id), eq(conversations.channel, "whatsapp")));
+    return { contact: { id, blockedAt: next.operatorBlockedAt, optedOutAt: next.whatsappOptedOutAt }, created: !contact };
+  }
+  throw new Error("The WhatsApp contact could not be created.");
+}

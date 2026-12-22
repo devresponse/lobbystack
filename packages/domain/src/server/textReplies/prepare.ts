@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 
 import { conversations, enqueueOutbox, type DatabaseTransaction } from "@lobbystack/db";
-import { TEXT_REPLY_DELAY_MS, TEXT_TEAM_QUIET_MS } from "@lobbystack/shared";
+import { TEXT_REPLY_DELAY_MS, TEXT_TEAM_QUIET_MS, type TextChannel } from "@lobbystack/shared";
 
 import { returnQuietTeamConversationInTransaction } from "../teamHandBack";
 import { isCanadianLocalNumber } from "./numbers";
@@ -30,11 +30,14 @@ export const TEXT_REPLY_JOB = "sms.answer";
  * goes to the team, as from that text. The team's texts in the text
  * conversation itself are left to the conversation's state, which their
  * reply, Take over and Resume AI set, so Resume AI gives it back at once.
+ *
+ * A WhatsApp message (channel) follows the business's Answer WhatsApp instead,
+ * at any number it has there (docs/features/whatsapp.md).
  */
-export async function prepareTextReplyInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; messageId: string; to: string; hasMedia: boolean; now?: Date }): Promise<boolean> {
+export async function prepareTextReplyInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; messageId: string; to: string; hasMedia: boolean; channel?: TextChannel; now?: Date }): Promise<boolean> {
   const now = input.now ?? new Date();
   if (await loadTextReplyModeInTransaction(tx, input) === "off") return false;
-  if (!isCanadianLocalNumber(input.to)) return false;
+  if (input.channel !== "whatsapp" && !isCanadianLocalNumber(input.to)) return false;
   if (!await answeringReceptionistAnswersInTransaction(tx, input)) return false;
   const [conversation] = await tx.select({ automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1);
   if (!conversation) return false;

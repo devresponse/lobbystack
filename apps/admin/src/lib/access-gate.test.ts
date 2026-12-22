@@ -32,6 +32,7 @@ afterEach(() => {
 describe("the routes that stay open", () => {
   it.each([
     "/api/webhooks/twilio/sms",
+    "/api/webhooks/twilio/whatsapp",
     "/api/webhooks/twilio/status",
     "/api/webhooks/polar",
     "/api/webhooks/stripe",

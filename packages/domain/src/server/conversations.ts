@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, messages, receptionistProfiles, searchPattern, transcripts, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, PROSPECT_DEMO_WIDGET_ID, type RuntimeLocale } from "@lobbystack/shared";
+import { isTextChannel, isUuid, PROSPECT_DEMO_WIDGET_ID, type RuntimeLocale, type TextChannel, type TextMedia } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
@@ -168,7 +168,9 @@ export async function getOrCreateConversation(
 }
 
 type MessageInput = {
-  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: TextChannel | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  /** The pictures and files a customer's message came with, by their SIDs at Twilio. */
+  media?: ReadonlyArray<TextMedia> | undefined;
   /** compliance_reply: a confirmation an opt-out still lets through, as a STOP's or HELP's reply. */
   providerStatus?: "compliance_reply";
 };
@@ -188,6 +190,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     direction: input.direction,
     channel: input.channel,
     body: input.body,
+    media: input.media?.length ? input.media.map(({ sid, contentType }) => ({ sid, contentType })) : null,
     contentExpiresAt: retentionPlan ? contentExpiryForPlan(retentionPlan, "messages") : null,
     providerMessageId: input.providerMessageId,
     ...(input.userId ? { sentByUserId: input.userId } : {}),
@@ -208,7 +211,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     payload: { type: "message.upserted", entityId: message.id, conversationId: input.conversationId, direction: input.direction, aiGenerated: input.aiGenerated ?? false },
   });
   await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, messageId: message.id });
-  if (input.direction === "outbound" && input.channel === "sms") {
+  if (input.direction === "outbound" && isTextChannel(input.channel)) {
     await enqueueOutbox(tx, {
       topic: "sms.send",
       businessId: input.businessId,

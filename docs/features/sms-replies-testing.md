@@ -75,7 +75,7 @@ Nothing reads or writes a database:
 | `numero-mls` | French | asks whether `R0000001`, the condo's MLS® number, is still for sale | a reply in French names the condo and says it's for sale, without asking which listing |
 | `sold-sign` | English | texts an archived listing's code alone, `H4K9TW` | the reply says that listing isn't taking questions or is no longer available, and gives none of the condo's details |
 
-Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question.
+Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question. One in the clinic's own calendar fails when the reply that booked doesn't, unless the question had no room beside its words (fork PR #382).
 
 ## Play them on WhatsApp
 

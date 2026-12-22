@@ -331,7 +331,7 @@ export type SmsText = {
 };
 
 /** A STOP and HELP line, as the reminder question and every appointment text end with. */
-const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
+export const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
 
 /** What a channel makes of a reply: the model's words in the channel's own marks, the AI label and what already says it, and what one reply holds and takes of the allowance. */
 export type ReplyForm = {

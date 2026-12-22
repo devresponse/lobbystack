@@ -244,7 +244,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
       ...(pictures ? { pictures } : {}),
       ...(packageLinkUrl ? { packageLinkUrl } : {}),
       // A WhatsApp chat asks nothing about texts: a booking there promises none.
-      ...(work.channel === "whatsapp" ? { channel: work.channel } : { textConsent: work.textConsent }),
+      ...(work.channel === "whatsapp" ? { channel: work.channel } : { textConsent: work.textConsent, ...(work.bookedByText ? { bookedByText: true } : {}) }),
       ...(work.textCode ? { textCode: work.textCode } : {}),
     });
   } catch (error) {

@@ -210,6 +210,12 @@ describe("judging a conversation", () => {
     expect(judgeRun(scenario("reminder-yes"), remindedRun(), day, "America/Toronto")).toEqual([]);
   });
 
+  it("misses no question about texts in a reply that had no room for it whole", () => {
+    const full = remindedRun();
+    full.turns[1] = { ...full.turns[1]!, outcome: reply("Merci François! You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM. Please bring your health card and come ten minutes early.") };
+    expect(judgeRun(scenario("reminder-yes"), full, day, "America/Toronto")).toEqual([]);
+  });
+
   it("names a question about texts not asked, the wrong answer saved, or one saved with the reply to another text", () => {
     const unasked = remindedRun();
     unasked.turns[1] = { ...unasked.turns[1]!, outcome: reply("You're booked for a General Checkup on Tuesday, January 8 at 10:00 AM.") };

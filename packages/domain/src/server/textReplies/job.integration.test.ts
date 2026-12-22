@@ -3,7 +3,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, entryLinks, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, billingAccounts, billingUsageEvents, businessMemberships, businesses, contacts, conversations, createDatabaseClient, entryLinks, messages, operatorNotificationDeliveries, outboxMessages, phoneNumbers, receptionistProfiles, schedulerBookings, schedulerConnections, services, smsConsentEvents, staff, textReplyRuns, textReplySettings, unitEconomicsEvents, unitEconomicsRollups, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { entryLinkCode } from "@lobbystack/shared";
 
 import { appendMessage } from "../conversations";
@@ -301,6 +301,42 @@ describe.skipIf(!client)("what the reply job reads", () => {
       await asOwner(tx);
       await tx.update(contacts).set({ smsConsentStatus: "subscribed", operatorBlockedAt: new Date() }).where(eq(contacts.id, shop.contactId));
       expect(await read()).toBe("opted_out");
+    });
+  });
+
+  it("knows a visit to come that the customer booked by text, while they haven't said whether they want texts about it", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const [member] = await tx.insert(staff).values({ businessId: shop.businessId, name: "Sam", timezone: "America/Toronto" }).returning();
+      const [service] = await tx.insert(services).values({ businessId: shop.businessId, name: "Cleaning", slug: "cleaning", durationMinutes: 30 }).returning();
+      const booking = { businessId: shop.businessId, contactId: shop.contactId, staffId: member!.id, serviceId: service!.id, startsAt: minutesAgo(-60), endsAt: minutesAgo(-90), timezone: "America/Toronto", status: "confirmed", sourceChannel: "sms" };
+      const [visit] = await tx.insert(appointments).values(booking).returning();
+      const read = async () => {
+        await asWorker(tx);
+        return (await loadWork({ db: shop.db }, { businessId: shop.businessId, messageId: shop.textId, hasMedia: false }))?.bookedByText;
+      };
+      const change = async (values: Partial<typeof booking>) => {
+        await asOwner(tx);
+        await tx.update(appointments).set(values).where(eq(appointments.id, visit!.id));
+      };
+      expect(await read()).toBe(true);
+      // One that was cancelled, has started or was booked another way leaves nothing to ask in a text.
+      for (const values of [{ status: "canceled" }, { startsAt: minutesAgo(1) }, { sourceChannel: "voice" }]) {
+        await change(values);
+        expect(await read(), JSON.stringify(values)).toBe(false);
+        await change(booking);
+      }
+      // A customer who answered isn't asked again.
+      await tx.update(contacts).set({ smsConsentStatus: "declined" }).where(eq(contacts.id, shop.contactId));
+      expect(await read()).toBe(false);
+      await asOwner(tx);
+      await tx.update(contacts).set({ smsConsentStatus: null }).where(eq(contacts.id, shop.contactId));
+      expect(await read()).toBe(true);
+      // Cal.com and Calendly confirm and remind by email.
+      await asOwner(tx);
+      const [connection] = await tx.insert(schedulerConnections).values({ businessId: shop.businessId, provider: "calcom", externalAccountId: "7" }).returning();
+      await tx.insert(schedulerBookings).values({ appointmentId: visit!.id, businessId: shop.businessId, connectionId: connection!.id, provider: "calcom", externalBookingId: "uid" });
+      expect(await read()).toBe(false);
     });
   });
 

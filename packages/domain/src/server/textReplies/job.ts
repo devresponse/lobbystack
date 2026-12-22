@@ -18,7 +18,7 @@ import type { TextMediaFile } from "../textMedia";
 import { handToTeamInTransaction } from "./handOff";
 import { teamTextToContactSince } from "./teamTexts";
 import { isDeploymentNumber } from "./texterNumbers";
-import { saveTextPreferenceInTransaction } from "./preference";
+import { hasTextBookingAheadInTransaction, saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
@@ -81,6 +81,8 @@ export type TextReplyWork = {
   firstReply: boolean;
   /** The customer's answer on file about texts about their appointments: the reply asks after a booking only while it's not_asked (preference.ts). */
   textConsent: SmsConsentOnFile;
+  /** Whether the customer who never answered has a visit booked by text to come: the reply asks what that booking's had no room for (preference.ts). */
+  bookedByText: boolean;
   /** The code that names who the texts the reply answers are about, a sign's or an MLS® number (textCodes.ts); null when they hold none. */
   textCode: TextCode | null;
   /** The pictures of the customer's texts since the last reply, which the receptionist looks at where it reads pictures (unansweredPictures). */
@@ -119,7 +121,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     // A text already decided has nothing left to do: a job run again once its run is saved neither holds a segment nor answers.
     const [decided] = await tx.select({ outcome: textReplyRuns.outcome }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, text.id))).limit(1);
     if (decided && decided.outcome !== WRITING) return null;
-    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt })
+    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, contactId: contacts.id, phone: contacts.phone, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt })
       .from(conversations)
       .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
       .where(and(eq(conversations.id, text.conversationId), eq(conversations.businessId, input.businessId)))
@@ -133,6 +135,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     const earlierReplies = await earlierRepliesInTransaction(tx, { businessId: input.businessId, upToText, later });
     const reading = withEarlierReplies(upToText, earlierReplies);
     const files = textMediaList(text.media);
+    const textConsent = smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined);
     return {
       messageId: text.id,
       conversationId: text.conversationId,
@@ -160,7 +163,8 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       },
       history: textReplyHistory(reading, now),
       firstReply: isFirstTextReply(rows, now),
-      textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
+      textConsent,
+      bookedByText: textConsent === "not_asked" && conversation.contactId !== null && await hasTextBookingAheadInTransaction(tx, { businessId: input.businessId, contactId: conversation.contactId, now }),
       textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(reading) }),
       pictures: unansweredPictures(reading),
       unansweredFiles: unansweredFileCount(reading),

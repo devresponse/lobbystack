@@ -294,6 +294,20 @@ describe("writeTextReply", () => {
       expect(await said(await write("Which day works for you?", { steps: [] }))).toBe("Which day works for you?");
     });
 
+    it("asks in the next reply a customer whose booking's reply had no room for the question", async () => {
+      const said = async (words: string, values: Parameters<typeof write>[1] = {}) => {
+        const { outcome } = await write(words, { steps: [], bookedByText: true, history: [{ role: "assistant", content: "Merci, François. C'est réservé pour mardi à 14 h." }, { role: "user", content: "Thanks!" }], ...values });
+        return outcome.kind === "reply" ? outcome.sms.text : "";
+      };
+      expect(await said("You're welcome! See you Tuesday.")).toBe(`You're welcome! See you Tuesday. ${question}`);
+      // Beside another question, a yes could answer either; and what the reply just did comes first.
+      expect(await said("Sure. Which day suits you?")).toBe("Sure. Which day suits you?");
+      expect(await said("Your mother is booked.", { steps: [toolCall("bookAppointment", { ...book, contactPhone: "+14165550199" })] })).toBe("Your mother is booked.");
+      // Asked once in the conversation, answered or not.
+      expect(await said("You're welcome!", { history: [{ role: "assistant", content: `C'est réservé. ${question}` }, { role: "user", content: "Thanks!" }] })).toBe("You're welcome!");
+      expect(await said("You're welcome!", { textConsent: "declined" })).toBe("You're welcome!");
+    });
+
     it("adds no second question when the model asked it anyway", async () => {
       const writing = await write(`You're booked for Tuesday at 10. ${question}`);
       expect(writing.outcome).toMatchObject({ sms: { text: `You're booked for Tuesday at 10. ${question}` } });

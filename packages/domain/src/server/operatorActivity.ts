@@ -1,7 +1,7 @@
-import { and, asc, desc, eq, gte, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { appointments, calls, contacts, conversations, services, staff, type DatabaseTransaction } from "@lobbystack/db";
-import { isTextRepliesEnabled } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, TEXT_CHANNELS } from "@lobbystack/shared";
 
 import { loadTextReplyModeInTransaction } from "./textReplies/settings";
 
@@ -34,12 +34,14 @@ export async function listRecentCalls(tx: DatabaseTransaction, businessId: strin
  * deployment's AI_TEXT_REPLIES_ENABLED, the business's Answer texts and the
  * answering receptionist's own switch), or while the customer waits for a
  * person: otherwise every text is the team's to answer, and one handed over
- * before replies went off needs nothing more than the others.
+ * before replies went off needs nothing more than the others. A WhatsApp chat
+ * counts the same way, by its own switches.
  */
 export async function listHandoffConversations(tx: DatabaseTransaction, businessId: string, limit = 6) {
-  const repliesOn = isTextRepliesEnabled(process.env) && await loadTextReplyModeInTransaction(tx, { businessId }) !== "off";
-  const receptionistAnswersTexts = repliesOn
-    ? sql`coalesce((select switch.answers from public.text_reply_receptionists switch where switch.business_id = ${conversations.businessId} and switch.receptionist_id = app.effective_receptionist(${conversations.businessId}, ${conversations.receptionistId})), true)`
+  const answered: string[] = [];
+  for (const channel of TEXT_CHANNELS) if (isChannelRepliesEnabled(channel, process.env) && await loadTextReplyModeInTransaction(tx, { businessId, channel }) !== "off") answered.push(channel);
+  const receptionistAnswersTexts = answered.length > 0
+    ? sql`${inArray(conversations.channel, answered)} and coalesce((select switch.answers from public.text_reply_receptionists switch where switch.business_id = ${conversations.businessId} and switch.receptionist_id = app.effective_receptionist(${conversations.businessId}, ${conversations.receptionistId})), true)`
     : sql`false`;
   return await tx.select({
     id: conversations.id,
@@ -52,7 +54,7 @@ export async function listHandoffConversations(tx: DatabaseTransaction, business
     eq(conversations.automationState, "human_handoff"),
     eq(conversations.status, "open"),
     isNull(conversations.archivedAt),
-    or(ne(conversations.channel, "sms"), isNotNull(conversations.teamRequestedAt), receptionistAnswersTexts),
+    or(notInArray(conversations.channel, [...TEXT_CHANNELS]), isNotNull(conversations.teamRequestedAt), receptionistAnswersTexts),
   )).orderBy(desc(conversations.updatedAt)).limit(limit);
 }
 

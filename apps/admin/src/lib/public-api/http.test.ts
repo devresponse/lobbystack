@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 
 const domain = vi.hoisted(() => ({
   runIdempotent: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("@lobbystack/domain", async () => ({
 
 import { PlatformKeyConfigError, PublicApiError, type ResolvedApiKey, type ResolvedPlatformKey } from "@lobbystack/domain";
 
-import { handleApiRequest } from "./http";
+import { handleApiRequest, readApiBody } from "./http";
 
 const businessA = "5d0bd9a4-7e1c-4a51-9a50-8e1b2c3d4e5f";
 const businessB = "9e8d7c6b-5a49-4382-a716-1f2e3d4c5b6a";
@@ -106,6 +107,14 @@ describe("v1 request pipeline", () => {
     expect(replay.headers.get("idempotent-replayed")).toBe("true");
     expect(await replay.json()).toEqual({ data: { id: "c1" } });
     expect(handler).toHaveBeenCalledTimes(1);
+  });
+
+  it("reads the body again when PostgreSQL ended the transaction in a deadlock, which runs the handler again", async () => {
+    domain.runIdempotent.mockImplementationOnce(async (_context, _scope, _hash, run) => { await run({ db: {} }); return { replayed: false, response: await run({ db: {} }) }; });
+    const init = { method: "POST", body: JSON.stringify({ phone: "+14165550134" }), headers: { authorization: "Bearer lsk_x", "idempotency-key": "retry-3" } };
+    const response = await handleApiRequest(request("/contacts", init), "createContact", async ({ request: sent }) => ({ body: await readApiBody(sent, z.object({ phone: z.string() })) }), { resolveKey: async () => key, rateLimit: allow });
+    expect(await response.json()).toEqual({ phone: "+14165550134" });
+    expect(response.status).toBe(201);
   });
 
   it("returns the error when the idempotent transaction fails", async () => {

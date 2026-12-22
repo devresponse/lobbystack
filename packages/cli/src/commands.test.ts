@@ -84,7 +84,7 @@ describe("text-replies", () => {
     const turnedOn = await runCli(["text-replies", "set", "--mode", "always"], { fetch: api.fetch });
     expect(turnedOn.code).toBe(exitCodes.ok);
     expect(api.sent[1]).toMatchObject({ method: "PATCH", path: "/api/v1/text-reply-settings", body: { mode: "always" } });
-    expect(turnedOn.out).toBe("The receptionist answers texts from Canadian phones (mode always).\n2 text conversations the team answered in the last 12 hours stay with it until someone selects Resume AI in Messages.");
+    expect(turnedOn.out).toBe("The receptionist answers texts from Canadian phones (mode always).\n2 conversations the team answered in the last 12 hours stay with it until someone selects Resume AI in Messages.");
     expect(JSON.parse((await runCli(["text-replies", "get", "--json"], { fetch: api.fetch })).out)).toEqual({ mode: "off", canadian_number: true });
   });
 
@@ -94,6 +94,22 @@ describe("text-replies", () => {
     const help = await runCli(["text-replies", "set", "--help"], { fetch: api.fetch });
     expect(help.out).toMatch(/--mode <[^>]*>\s+(?!Required).*One of: off, always\./);
     expect(help.out).toMatch(/--receptionists <[^>]*>\s+.*JSON for one item or a JSON list/);
+  });
+
+  it("says who answers on WhatsApp where the business has a number there, and turns those replies on", async () => {
+    const onWhatsApp = async (settings: Record<string, unknown>) => {
+      const api = fakeApi({ "GET /api/v1/text-reply-settings": { body: { data: { mode: "off", canadian_number: true, ...settings } } } });
+      return (await runCli(["text-replies", "get"], { fetch: api.fetch })).out.split("\n").slice(1);
+    };
+    expect(await onWhatsApp({ whatsapp_mode: "off", whatsapp_number: null })).toEqual([]);
+    expect(await onWhatsApp({ whatsapp_mode: "off", whatsapp_number: "+16045550100" })).toEqual(["The team answers every WhatsApp message to +16045550100 (whatsapp_mode off)."]);
+    expect(await onWhatsApp({ whatsapp_mode: "always", whatsapp_number: null })).toEqual(["The receptionist stays quiet on WhatsApp until the business has a WhatsApp number online (whatsapp_mode always)."]);
+
+    const api = fakeApi({ "PATCH /api/v1/text-reply-settings": (request) => ({ body: { data: { mode: "off", canadian_number: true, whatsapp_number: "+16045550100", ...(request.body as object), kept_with_team: 0 } } }) });
+    const turnedOn = await runCli(["text-replies", "set", "--whatsapp-mode", "always"], { fetch: api.fetch });
+    expect(turnedOn.code).toBe(exitCodes.ok);
+    expect(api.sent[0]).toMatchObject({ method: "PATCH", path: "/api/v1/text-reply-settings", body: { whatsapp_mode: "always" } });
+    expect(turnedOn.out).toBe("The team answers every text (mode off).\nThe receptionist answers WhatsApp messages to +16045550100 (whatsapp_mode always).");
   });
 
   it("lists each receptionist's own switch where there are several, and switches one", async () => {
@@ -124,7 +140,7 @@ describe("text-replies", () => {
       "The receptionist answers texts from Canadian phones (mode always).",
       `Front desk (default) answers its texts. Its id: ${frontDesk}`,
       `Kitsilano clinic answers its texts. Its id: ${kitsilano}`,
-      "1 text conversation the team answered in the last 12 hours stays with it until someone selects Resume AI in Messages.",
+      "1 conversation the team answered in the last 12 hours stays with it until someone selects Resume AI in Messages.",
     ].join("\n"));
 
     // One receptionist that answers needs no line of its own.

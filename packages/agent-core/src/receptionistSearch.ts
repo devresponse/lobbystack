@@ -1,5 +1,5 @@
 import { findListedReceptionists, type ReceptionistSearch, type ReceptionistSearchResult } from "@lobbystack/domain";
-import type { BusinessContextSnapshot } from "@lobbystack/shared";
+import { isTextChannel, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
@@ -94,7 +94,7 @@ export function createReceptionistSearchTools(context: Pick<AgentToolContext, "d
   if (!findsReceptionists(snapshot)) return {};
   const find = context.receptionistSearch ?? (async (input: ReceptionistSearch) => await findListedReceptionists(domain, input));
   const listings = snapshot.listing === true;
-  const links = context.channel === "web_chat" || context.channel === "sms";
+  const links = context.channel === "web_chat" || isTextChannel(context.channel);
   // A call can't use a link, and an unpublished business page has none.
   const pageUrl = links ? snapshot.publicPageUrl : undefined;
   const businessId = snapshot.businessId;

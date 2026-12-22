@@ -40,12 +40,16 @@ const MAX_LABEL_LENGTH = 60;
 const SKIPPED_FIELDS = new Set(["infoPackages", "packagesOffered"]);
 
 // An http(s) address written in text ends at a space, a quote, an angle
-// bracket or a bracket, as Markdown's [text](address) ends one. One class of
-// characters, so a long run of text takes no longer than a short one.
-const WRITTEN_ADDRESS = /https?:\/\/[^\s"'<>()[\]{}`|\\^]+/gi;
+// bracket or a bracket, as Markdown's [text](address) ends one, and at a dash,
+// an emoji, or a mark or letter that Chinese, Japanese, Korean, Hindi or Arabic
+// writes right after it, unless the site's own name has such letters: then it
+// ends at the next space or bracket. Two classes of characters, so a long run
+// of text takes no longer than a short one.
+const ADDRESS_ENDS = String.raw`\s"'<>()[\]{}\x60|\\^\u00AB\u00BB\u060C\u061B\u061F\u06D4\u0964\u0965\u2000-\uFFFF`;
+const WRITTEN_ADDRESS = new RegExp(String.raw`https?://(?:[^${ADDRESS_ENDS}./]+\.[^${ADDRESS_ENDS}]+|[^\s"'<>()[\]{}\x60|\\^]+)`, "gi");
 // Words that may be an address written without https://, such as example.com
 // or www.example.com/book.
-const WORD = /[^\s"'<>()[\]{}`|\\^,;!?*]+/g;
+const WORD = new RegExp(`[^${ADDRESS_ENDS},;!?*]+`, "g");
 // A file's name, such as menu.pdf, is written as a site's name is, but isn't one.
 const FILE_ENDINGS = new Set(["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "odt", "ods", "jpg", "jpeg", "png", "gif", "svg", "webp", "heic", "mp3", "mp4", "m4a", "wav", "avi", "mov", "zip", "rar", "gz", "htm", "html", "php", "aspx", "json", "js", "css", "xml", "md", "exe", "dmg", "apk", "msi", "ics", "vcf", "eml"]);
 
@@ -62,10 +66,10 @@ function readAddress(value: string): URL | undefined {
   }
 }
 
-/** The punctuation that ends a sentence, not the address before it. */
+/** The punctuation that ends a sentence, or bold, not the address before it. */
 function withoutTrailingPunctuation(value: string): string {
   let end = value.length;
-  while (end > 0 && ".,:;!?".includes(value[end - 1]!)) end -= 1;
+  while (end > 0 && ".,:;!?*".includes(value[end - 1]!)) end -= 1;
   return value.slice(0, end);
 }
 

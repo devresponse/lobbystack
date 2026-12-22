@@ -10,7 +10,7 @@ Also known as: alerts, email alerts, text alerts, SMS alerts, notification setti
 
 ## What the Notifications screen is for
 
-Alerts tell you when something needs your attention: a caller left a message, a customer sent a text, a survey response joined a cohort your team follows, one QR sign brought many survey responses in a short time, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
+Alerts tell you when something needs your attention: a caller left a message, a customer sent a text or a WhatsApp message, a survey response joined a cohort your team follows, one QR sign brought many survey responses in a short time, or something didn't work, such as a call transfer. This tab decides which alerts reach you, and whether they come by email, by text message or both.
 
 Notifications are personal. Each person on the team sets their own, for each business they belong to, and your choices never change what anyone else gets.
 
@@ -21,7 +21,7 @@ Owners and admins also decide whether the team can get an email after each call,
 - **Channels**: Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way.
 - **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
 - **Emails after each call**: For owners and admins only. Sets who on the team can get an email after each call and what it holds.
-- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**.
+- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**.
 
 ## Channels, on the Notifications screen
 
@@ -32,13 +32,13 @@ Owners and admins also decide whether the team can get an email after each call,
 
 Tick the box in the **Email** or **SMS** column to get an alert that way. Each column shows only while its channel is on.
 
-- **Voice message captured**: When a caller leaves a message during a call.
-- **New text message**: When a customer texts your business number. Where your receptionist answers texts, it comes once a day for each conversation the receptionist answers, and whenever a text needs a reply from your team, such as when a customer asks for a person or the receptionist stops answering for a while.
+- **Voice message captured**: When a caller leaves a message during a call, and when someone leaves one for your team in a website chat, by text or on WhatsApp.
+- **New text message**: When a customer texts your business number, or writes to its WhatsApp number. Where your receptionist answers texts, it comes once a day for each conversation the receptionist answers, and whenever a text needs a reply from your team, such as when a customer asks for a person or the receptionist stops answering for a while. A WhatsApp chat left to your team brings one alert, then another after someone has answered in it and the customer writes back. While nobody answers in the chat, it brings one an hour at most.
 - **Survey response joined a cohort**: When a new response to a survey joins a cohort that alerts the team. An owner or admin turns that on for a cohort with **Alert the team**, on the survey's results. The alert names the survey and the cohort and holds none of the answers, and its email has a button that opens the response. An alert for a repeat, another response from a person the survey already counts, says that it is one.
-- **Many survey responses from one QR sign**: When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign.
 
 ## Communication, on the Notifications screen (continued)
 
+- **Many survey responses from one QR sign**: When one QR sign brings 10 responses to a survey within an hour, which is worth a look before you trust the survey's numbers. Test conversations and repeat responses are not counted. The alert names the survey and the sign and holds none of the answers, and its email has a button that opens the survey's results at that sign. It comes at most once a day for each sign.
 - **Call summary or Call transcript**: An email after each call in which the caller spoke, with what happened and either a link to the call or the whole conversation. With several AI agents, or when the one that answered has a location of its own, it says which receptionist answered, with its street and city. It goes by email only, so its **SMS** box is a dash, and it starts off. If your business doesn't send it to you, the row says why and you can't turn it on, though you can still turn it off.
 
 ## Emails after each call, on the Notifications screen
@@ -52,10 +52,10 @@ Shown to owners and admins. These choices apply to everyone on the team, and eac
 
 Tick the box in the **Email** or **SMS** column to get an alert that way.
 
-- **Customer SMS notification failed**: When an appointment confirmation or reminder text to a customer fails or isn't delivered.
+- **Customer SMS notification failed**: When a text or WhatsApp message to a customer fails or isn't delivered, such as an appointment confirmation or reminder.
 - **Calendar sync issue**: When an appointment can't sync to the calendar and needs attention.
 - **Live call transfer failed**: When the receptionist tried to transfer a caller to a person, but the transfer didn't complete.
-- **AI text reply failed**: Shown where the app lets your receptionist answer texts. When something goes wrong while your receptionist writes a reply to a customer's text, so none is sent, and you get the new text's alert too, so the text gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's replies, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too.
+- **AI text reply failed**: Shown where the app lets your receptionist answer texts or WhatsApp messages. When something goes wrong while your receptionist writes a reply to one, so none is sent, and you get the new message's alert too, so the customer gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's texts, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too.
 - **Webhook endpoint turned off**: When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day.
 
 ## System issues, on the Notifications screen (continued)
@@ -114,6 +114,7 @@ The next step of the same dialog, after **Send code**.
 - Alerts start on by email for everyone who joins the team. Text alerts and the email after each call start off.
 - Your choices apply to the business you have open. If you belong to several businesses, set them in each one.
 - Alerts cover the whole business. With several AI agents, you get them whichever receptionist took the call, and you can't choose alerts for one receptionist only.
+- In a business with a WhatsApp number, four alerts have names that cover it: **Voice message captured** is **Message for your team**, **New text message** is **New text or WhatsApp message**, **Customer SMS notification failed** is **Text or WhatsApp message to a customer failed**, and **AI text reply failed** is **AI reply to a text or WhatsApp message failed**.
 - Alert texts come from the business's own phone number when it has one that can send texts. Otherwise they come from a number the app uses for alerts, when there is one.
 - Your confirmed mobile number belongs to your account. In another business, turning on **SMS** only asks you to agree to alert texts and select **Turn on**, unless you choose **Use a different number**.
 - Turning on text alerts means you agree to get them. As the dialog says, how often they come varies, message and data rates may apply, and you can reply `STOP` to opt out or `HELP` for help. You can also turn off **SMS** here at any time.

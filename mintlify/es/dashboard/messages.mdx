@@ -7,7 +7,7 @@ contentType: "How-to"
 
 La página **Mensajes** reúne los SMS y el chat del sitio web del negocio activo. Desde ella puede revisar los mensajes entrantes y salientes, buscar conversaciones, enviar respuestas y controlar el traspaso de la IA en el chat del sitio web, y en los SMS donde su recepcionista los responde.
 
-Salvo que su recepcionista responda a los SMS ([Respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)), la IA no responde a los SMS, y los mensajes de texto enviados al número de su negocio esperan aquí una respuesta manual. El chat del sitio web tiene acceso restringido y solo aparece en los espacios de trabajo que ya tienen claves de widget.
+Salvo que su recepcionista responda a los SMS ([Respuestas de IA a los SMS](/es/integrations/sms#respuestas-de-ia-a-los-sms)), la IA no responde a los SMS, y los mensajes de texto enviados al número de su negocio esperan aquí una respuesta manual. Cuando su negocio tiene un número de WhatsApp, las conversaciones que los clientes inician allí están en la misma lista ([WhatsApp](/es/integrations/whatsapp)). El chat del sitio web tiene acceso restringido y solo aparece en los espacios de trabajo que ya tienen claves de widget.
 
 ![Página Mensajes de LobbyStack](/images/screenshots/messages.png)
 
@@ -15,7 +15,7 @@ _Use Mensajes para revisar los SMS y el chat del sitio web, responder a sus clie
 
 ## Encontrar una conversación
 
-El panel izquierdo muestra las conversaciones y su actividad más reciente. Filtre la lista por **Todos**, **Web** o **SMS**, o por **Archivadas** para ver las conversaciones que su equipo archivó.
+El panel izquierdo muestra las conversaciones y su actividad más reciente. Filtre la lista por **Todos**, **Web** o **SMS**, por **WhatsApp** cuando su negocio tenga un número de WhatsApp, o por **Archivadas** para ver las conversaciones que su equipo archivó.
 
 Cada elemento muestra:
 
@@ -52,13 +52,15 @@ Cuando un SMS no puede llegar al cliente, la conversación indica por qué y no 
 
 Debajo de cada SMS que envía su equipo, el hilo muestra cómo va: **Enviando**, **Enviado**, **Entregado**, **No entregado** o **Error al enviar**. Su equipo recibe una alerta cuando un SMS falla.
 
+En una conversación de WhatsApp, su equipo solo puede escribir durante las 24 horas posteriores al último mensaje del cliente. La conversación indica hasta cuándo, y después no admite respuestas hasta que el cliente vuelva a escribir. Un mensaje que el cliente abrió muestra **Leído**.
+
 ## Tomar el control o reanudar la IA
 
 Los hilos del chat del sitio web muestran su estado de automatización en el encabezado. Haga clic en **Tomar el control** cuando una persona del equipo deba atender la conversación. Enviar una respuesta en un chat del sitio web también toma el control, para que la IA no responda a la vez que usted. Haga clic en **Reanudar IA** cuando el asistente del sitio web deba volver a responder.
 
 Mientras su equipo tiene un chat del sitio web, la IA no lo responde y el visitante ve que una persona del equipo le responderá. Si el visitante todavía tiene el chat abierto, sus respuestas aparecen allí de inmediato. Una dirección web completa, que empiece por `https://`, aparece allí como un enlace que el visitante puede abrir en una pestaña nueva. Un chat sigue a cargo de su equipo, y en **Acción requerida** en la página de inicio, hasta que alguien haga clic en **Reanudar IA** o el chat se cierre. Si nadie de su equipo ha escrito en él ni ha tomado el control en 10 minutos, la recepcionista responde el siguiente mensaje del visitante y retoma el chat.
 
-Donde su recepcionista responde a los SMS, los hilos de SMS muestran los mismos controles. Haga clic en **Tomar el control**, o envíe un SMS, y la recepcionista deja de responder en esa conversación. Haga clic en **Reanudar IA** para devolvérsela. La recepcionista también la retoma cuando el cliente escribe después de 12 horas en las que nadie de su equipo escribió en ella ni tomó el control. Activar **Responder a los SMS** deja con su equipo cada conversación en la que su equipo escribió en las últimas 12 horas.
+Donde su recepcionista responde a los SMS, los hilos de SMS muestran los mismos controles, y también las conversaciones de WhatsApp donde ella las responde. Haga clic en **Tomar el control**, o envíe un SMS, y la recepcionista deja de responder en esa conversación. Haga clic en **Reanudar IA** para devolvérsela. La recepcionista también la retoma cuando el cliente escribe después de 12 horas en las que nadie de su equipo escribió en ella ni tomó el control. Activar **Responder a los SMS** deja con su equipo cada conversación en la que su equipo escribió en las últimas 12 horas.
 
 Sin las respuestas de IA a los SMS, los hilos de SMS no muestran el control de traspaso de la IA, y las respuestas que envíe desde esta página son manuales.
 

@@ -13,10 +13,11 @@ import {
   textReplyReceptionists,
   textReplySettings,
   users,
+  whatsappSenders,
   type Database,
   type DatabaseTransaction,
 } from "@lobbystack/db";
-import { entryLinkCode } from "@lobbystack/shared";
+import { entryLinkCode, type TextChannel } from "@lobbystack/shared";
 
 import { createReceptionistInTransaction } from "../receptionists";
 import { createBusiness } from "../tenancy";
@@ -94,11 +95,11 @@ async function seedTeam(tx: DatabaseTransaction) {
 type Team = Awaited<ReturnType<typeof seedTeam>>;
 
 /** What a page invites texts with, read as the public page reads it: the worker role, under the business's row level security. */
-async function invite(tx: DatabaseTransaction, team: Team, receptionistId: string, businessPage = false) {
+async function invite(tx: DatabaseTransaction, team: Team, receptionistId: string, businessPage = false, channel?: TextChannel) {
   await as(tx, "lobbystack_worker");
   await tx.execute(rlsContextStatement({ businessId: team.businessId, actorType: "worker" }));
   try {
-    return await pageTextInviteInTransaction(tx, { businessId: team.businessId, receptionistId, businessPage });
+    return await pageTextInviteInTransaction(tx, { businessId: team.businessId, receptionistId, businessPage, channel });
   } finally {
     await as(tx, null);
   }
@@ -156,6 +157,38 @@ describe.skipIf(!testUrl)("the Text link on a public page, against PostgreSQL un
       expect(await invite(tx, team, team.houseId)).toEqual({ number: housesNumber, code: null });
       // The business page's text would reach the house now, so it doesn't ask for one.
       expect(await invite(tx, team, team.mainId, true)).toBeNull();
+    });
+  });
+
+  it("invites WhatsApp messages by WhatsApp's own switches, at the business's number there, with the same codes", async () => {
+    await rollbackTest(async (tx) => {
+      const team = await seedTeam(tx);
+      const whatsapp = (receptionistId: string, businessPage = false) => invite(tx, team, receptionistId, businessPage, "whatsapp");
+      // On WhatsApp alone, so it names no receptionist: the default one answers it. Any country's number will do.
+      const number = newYork();
+      const [sender] = await tx.insert(whatsappSenders).values({ businessId: team.businessId, e164: number }).returning({ id: whatsappSenders.id });
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+      expect(await whatsapp(team.mainId, true)).toBeNull();
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      // Answer WhatsApp is off, as every business starts, whatever Answer texts is.
+      expect(await whatsapp(team.mainId, true)).toBeNull();
+
+      await tx.update(textReplySettings).set({ whatsappMode: "always" }).where(eq(textReplySettings.businessId, team.businessId));
+      expect(await whatsapp(team.mainId, true)).toEqual({ number, code: null });
+      // The deployment's switch for texts doesn't stand in for its one for WhatsApp.
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "");
+      expect(await whatsapp(team.mainId, true)).toBeNull();
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      expect(await whatsapp(team.condoId)).toEqual({ number, code: team.listingId });
+      expect(await whatsapp(team.houseId)).toEqual({ number, code: team.codes.house.toUpperCase() });
+      // The texts' own link keeps its number.
+      expect(await invite(tx, team, team.mainId, true)).toEqual({ number: team.number, code: null });
+
+      // A receptionist whose switch is off answers neither channel.
+      await tx.insert(textReplyReceptionists).values({ businessId: team.businessId, receptionistId: team.condoId, answers: false });
+      expect(await whatsapp(team.condoId)).toBeNull();
+      await tx.update(whatsappSenders).set({ status: "offline" }).where(eq(whatsappSenders.id, sender!.id));
+      expect(await whatsapp(team.mainId, true)).toBeNull();
     });
   });
 

@@ -42,7 +42,7 @@ type RowAction = PackageAction | "delete";
 
 const badgeVariants: Record<PackageRow["status"], "default" | "secondary" | "outline"> = { draft: "outline", active: "default", paused: "secondary", archived: "outline" };
 
-/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the page says packages are given by text too. */
+/** `textReplies`: the deployment answers texts or WhatsApp messages (anyRepliesEnabled), so the page says packages are given by text too. */
 export function LivePackagesSurface({ textReplies = false }: { textReplies?: boolean }) {
   const { t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();

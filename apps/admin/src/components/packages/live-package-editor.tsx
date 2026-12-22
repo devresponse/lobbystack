@@ -130,7 +130,7 @@ function patchOf(draft: Draft, revision: number) {
   };
 }
 
-/** `textReplies`: the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so the link switch names texts too. */
+/** `textReplies`: the deployment answers texts or WhatsApp messages (anyRepliesEnabled), so the link switch names texts too. */
 export function LivePackageEditor({ packageId, textReplies = false }: { packageId: string; textReplies?: boolean | undefined }) {
   const { i18n, t } = useTranslation(["packages", "agent"]);
   const queryClient = useQueryClient();

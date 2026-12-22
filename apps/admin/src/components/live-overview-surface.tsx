@@ -61,7 +61,7 @@ async function getSummary(): Promise<DashboardSummary> {
 
 function initials(value: string | null): string {
   if (!value) return "AI";
-  return value.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
+  return value.split(/\s+/).slice(0, 2).map((part) => [...part][0]?.toUpperCase() ?? "").join("");
 }
 
 export function LiveOverviewSurface() {

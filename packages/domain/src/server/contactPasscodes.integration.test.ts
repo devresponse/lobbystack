@@ -11,7 +11,8 @@ import { cancelAppointmentForCaller, rescheduleAppointmentForCaller } from "./bo
 import { removeContactPasscode, setContactPasscode } from "./contactPasscodes";
 import { deleteContact, getContactDetail } from "./contacts";
 import { generateApiKey } from "./publicApi/apiKeys";
-import { generateContactPasscodesForApi, getContactForApi, listContactsForApi, setContactPasscodesForApi, type ApiKeyCaller } from "./publicApi/operations";
+import { type ApiKeyCaller } from "./publicApi/operations";
+import { generateContactPasscodesForApi, getContactForApi, listContactsForApi, setContactPasscodesForApi } from "./publicApi/contacts";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;

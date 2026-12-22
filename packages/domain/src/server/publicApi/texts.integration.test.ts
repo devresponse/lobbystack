@@ -130,6 +130,7 @@ describe.skipIf(!client)("texts in the v1 API and its webhooks", () => {
         contact_id: conversation.contactId,
         contact_phone: customer,
         receptionist_id: conversation.receptionistId,
+        channel: "sms",
         direction: "inbound",
         sent_by: "customer",
         body: "Are you open Saturday?",
@@ -256,12 +257,14 @@ describe.skipIf(!client)("texts in the v1 API and its webhooks", () => {
       const expiresAt = new Date(Date.now() + 86_400_000);
       const [textTrace] = await tx.insert(aiTraces).values({ businessId: maple.businessId, kind: "chat_reply", channel: "sms", conversationId: conversation.id, input: "Customer: Can I book a cleaning?", output: "Yes, which day suits you?", expiresAt }).returning({ id: aiTraces.id });
       const [chatTrace] = await tx.insert(aiTraces).values({ businessId: maple.businessId, kind: "chat_reply", channel: "web_chat", conversationId: chat!.id, input: "Visitor: hi", output: "Hello!", expiresAt }).returning({ id: aiTraces.id });
+      // A WhatsApp reply's trace holds the customer's words too (docs/features/whatsapp.md).
+      const [whatsappTrace] = await tx.insert(aiTraces).values({ businessId: maple.businessId, kind: "chat_reply", channel: "whatsapp", input: "Customer: hi", output: "Hello!", expiresAt }).returning({ id: aiTraces.id });
 
       await asWorker(tx);
       const db = tx as unknown as Database;
       const ids = async (includeTexts: boolean) => (await listAiTracesForApi({ db }, maple.caller, { includeTexts })).data.map((trace) => trace.id);
       expect(await ids(false)).toEqual([chatTrace!.id]);
-      expect((await ids(true)).sort()).toEqual([chatTrace!.id, textTrace!.id].sort());
+      expect((await ids(true)).sort()).toEqual([chatTrace!.id, textTrace!.id, whatsappTrace!.id].sort());
       expect(await listAiTracesForApi({ db }, maple.caller, { conversationId: conversation.id, includeTexts: false })).toMatchObject({ data: [] });
       expect(await getAiTraceForApi({ db }, maple.caller, textTrace!.id, { includeTexts: true })).toMatchObject({ id: textTrace!.id, channel: "sms", input: "Customer: Can I book a cleaning?" });
       expect(await getAiTraceForApi({ db }, maple.caller, chatTrace!.id, { includeTexts: false })).toMatchObject({ id: chatTrace!.id });

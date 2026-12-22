@@ -26,7 +26,7 @@ export function analyticsBucketExpression(column: SQLWrapper, granularity: Analy
 }
 
 /** Channel buckets for the Analytics channels card, in display order. */
-export const analyticsChannels = ["phone_call", "web_call", "sms", "web_chat", "other"] as const;
+export const analyticsChannels = ["phone_call", "web_call", "sms", "whatsapp", "web_chat", "other"] as const;
 export type AnalyticsChannel = (typeof analyticsChannels)[number];
 
 /** Calls split on transport, like voiceChannelForTransport: anything over the browser is a web call. */
@@ -41,7 +41,7 @@ export function analyticsCallChannel(transport: string): AnalyticsChannel {
  */
 export function analyticsMessageChannel(channel: string): AnalyticsChannel {
   const value = channel.trim().toLowerCase();
-  if (value === "sms") return "sms";
+  if (value === "sms" || value === "whatsapp") return value;
   if (value === "web_chat" || value === "widget") return "web_chat";
   if (value === "voice" || value === "phone") return "phone_call";
   if (value.includes("web")) return "web_call";

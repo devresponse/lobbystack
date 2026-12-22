@@ -116,7 +116,8 @@ function errorResponse(error: unknown, operationId: string): NextResponse {
 export async function readApiBody<T>(request: Request, schema: Parameters<typeof parseApiInput<T>>[0]): Promise<T> {
   let body: unknown;
   try {
-    const text = await request.text();
+    // A copy: a transaction PostgreSQL ended in a deadlock runs the handler again, and a body can be read only once.
+    const text = await request.clone().text();
     body = text.trim() ? JSON.parse(text) : undefined;
   } catch {
     throw new PublicApiError(400, "invalid_request", "The request body is not valid JSON.");

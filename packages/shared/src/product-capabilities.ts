@@ -4,6 +4,7 @@ import {
   type CloudBillingPlanSlug,
 } from "./billing";
 import { envFlag } from "./env";
+import { TEXT_CHANNELS, type TextChannel } from "./textChannels";
 
 export { FREE_CONTENT_RETENTION_MAX_DAYS, MIN_BILLABLE_VOICE_DURATION_SECONDS, contentRetentionDaysForPlan } from "./billing";
 
@@ -120,4 +121,30 @@ export function isTextRepliesEnabled(
 ): boolean {
   if (!isProductCapabilityRestricted("ai_sms")) return true;
   return envFlag(source, "AI_TEXT_REPLIES_ENABLED");
+}
+
+/**
+ * Whether this deployment lets a business with a WhatsApp number turn on the
+ * receptionist's replies there (docs/features/whatsapp.md). Off by default,
+ * and apart from the switch for texts: `AI_WHATSAPP_REPLIES_ENABLED=true` on
+ * the admin and the worker. Off, a message still lands in Messages and alerts
+ * the team, and each business's setting is kept.
+ */
+export function isWhatsAppRepliesEnabled(
+  source: Record<string, string | undefined> = {},
+): boolean {
+  return envFlag(source, "AI_WHATSAPP_REPLIES_ENABLED");
+}
+
+/** Whether this deployment lets businesses turn on the receptionist's replies on a channel: isTextRepliesEnabled for texts, isWhatsAppRepliesEnabled for WhatsApp. */
+export function isChannelRepliesEnabled(
+  channel: TextChannel,
+  source: Record<string, string | undefined> = {},
+): boolean {
+  return channel === "whatsapp" ? isWhatsAppRepliesEnabled(source) : isTextRepliesEnabled(source);
+}
+
+/** Whether this deployment lets businesses turn them on for texts, WhatsApp or both, which share one allowance: the plan screens show it then. */
+export function isAnyChannelRepliesEnabled(source: Record<string, string | undefined> = {}): boolean {
+  return TEXT_CHANNELS.some((channel) => isChannelRepliesEnabled(channel, source));
 }

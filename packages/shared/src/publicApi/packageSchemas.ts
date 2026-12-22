@@ -73,7 +73,7 @@ export const apiInfoPackageEmailSchema = z.object({
   first_name: z.string().nullable().describe("The first name the email greets."),
   status: z.enum(INFO_PACKAGE_EMAIL_STATUSES).describe("requested: asked for on a call and not sent, waiting for the team. queued, then sent once the email provider took it. delivered, bounced or complained: what the provider said became of it. suppressed: not sent, as the address is on a suppression list. failed: not sent."),
   status_reason: z.string().nullable().describe("Why it bounced or failed, in a short code, when the provider said."),
-  channel: z.enum(INFO_PACKAGE_DELIVERY_CHANNELS).describe("Where it was asked for: call, chat, text for a text conversation the receptionist answers, or dashboard for the team's own sends, the API's included."),
+  channel: z.enum(INFO_PACKAGE_DELIVERY_CHANNELS).describe("Where it was asked for: call, chat, text for a text or WhatsApp conversation the receptionist answers, or dashboard for the team's own sends, the API's included."),
   request: z.enum(INFO_PACKAGE_DELIVERY_REQUESTS).describe("asked: the person asked for it. accepted_offer: the receptionist offered it and the person said yes. team: the team sent it. test: a test the team sent itself."),
   language: z.enum(interfaceLocales).describe("The language of the email's own words: en, fr, es or sr."),
   call_id: id.nullable().describe("The call it was asked for on, for GET /calls/{call_id}, while the call is kept."),

@@ -21,7 +21,7 @@ import { requestJson } from "@/lib/request-json";
 import type { BillingUsageViewModel, PhoneNumberViewModel } from "@/lib/page-view-models";
 import { formatDateTime } from "@/lib/locale";
 
-type NumbersResponse = { phoneNumbers: PhoneNumberViewModel[]; activeClaim?: { id: string; status: string } | null; replacement: { usedAt: string | null; activeClaim?: { id: string; status: string } | null } };
+type NumbersResponse = { phoneNumbers: PhoneNumberViewModel[]; whatsappNumber?: string | null; activeClaim?: { id: string; status: string } | null; replacement: { usedAt: string | null; activeClaim?: { id: string; status: string } | null } };
 function getSettingsPhoneNumberErrorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
@@ -216,6 +216,7 @@ export function LivePhoneNumberSettingsSurface() {
                               ? "phoneNumber.dialog.description"
                               : "phoneNumber.dialog.getNumberDescription",
                           )}
+                          {hasPhoneNumber && numbers.data?.whatsappNumber === primaryPhoneNumber?.e164 ? ` ${t("phoneNumber.dialog.whatsapp")}` : null}
                         </DialogDescription>
                       </DialogHeader>
                       {isDialogOpen ? (

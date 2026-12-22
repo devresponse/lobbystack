@@ -1,7 +1,7 @@
 import { and, desc, eq, sql, type SQL } from "drizzle-orm";
 
 import { unansweredQuestions, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid } from "@lobbystack/shared";
+import { isUuid, type TextChannel } from "@lobbystack/shared";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
@@ -20,7 +20,7 @@ const OPEN_QUESTIONS_LIMIT = 50;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 
-export type UnansweredQuestionChannel = "voice" | "web_voice" | "web_chat" | "sms";
+export type UnansweredQuestionChannel = "voice" | "web_voice" | "web_chat" | TextChannel;
 
 /** A receptionist that heard a question, how often and when last. */
 export type UnansweredQuestionAsker = {

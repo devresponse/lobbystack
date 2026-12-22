@@ -1,5 +1,5 @@
 import type { AiTraceStep, SmsConsentOnFile, TextCode } from "@lobbystack/domain";
-import { normalizeInterfaceLocale, type AiUsage, type InterfaceLocale } from "@lobbystack/shared";
+import { normalizeInterfaceLocale, type AiUsage, type InterfaceLocale, type TextChannel } from "@lobbystack/shared";
 import type { LanguageModel, LanguageModelUsage, ModelMessage, StepResult, ToolSet } from "ai";
 
 import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } from "./agent";
@@ -10,6 +10,7 @@ import { reminderQuestion, textConsentFor, textLanguage, toSmsText, type SmsText
 import type { TextReplyHooks } from "./textTools";
 import type { AgentToolContext } from "./tools";
 import { KnownWebAddresses } from "./webAddresses";
+import { toWhatsAppText, WHATSAPP_VOICE_NOTE } from "./whatsappReplies";
 
 // Writing the receptionist's reply to a text (docs/roadmap/sms-ai-replies-design.md,
 // "Write the reply"): the reply job (apps/worker/src/textReplies.ts) gives it
@@ -19,9 +20,11 @@ import { KnownWebAddresses } from "./webAddresses";
 // (docs/features/info-packages.md#give-a-package-by-text). After a booking in
 // the business's own calendar for a customer who never said whether they want
 // texts about their appointments, it adds the reminder question itself, whole,
-// in their language. It never throws: a failure comes back with why, with
-// whatever the customer asked for before it, which the job still acts on, and
-// with the tokens of the steps that finished, which were paid for.
+// in their language. A WhatsApp message is answered the same way, on the
+// whatsapp channel, in WhatsApp's own form (whatsappReplies.ts). It never
+// throws: a failure comes back with why, with whatever the customer asked for
+// before it, which the job still acts on, and with the tokens of the steps
+// that finished, which were paid for.
 
 type AgentModelEnvironment = Record<string, string | undefined>;
 
@@ -53,6 +56,8 @@ export type TextPicture = { data: Uint8Array; mediaType: string };
 export type TextTurn = { role: "user" | "assistant"; content: string };
 
 export type TextReplyWritingInput = {
+  /** Where the customer writes: a text unless set. */
+  channel?: TextChannel | undefined;
   /**
    * What the receptionist's tools work with: the business's view for the
    * conversation's receptionist, the conversation and the texter's number,
@@ -260,8 +265,9 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
   // Where it looks at pictures, what it doesn't see is a file or a picture that didn't load, never every picture.
   const readsPictures = input.pictures !== undefined;
   const seesPictures = (input.pictures?.length ?? 0) > 0;
-  const notes = [seesPictures ? TEXT_PICTURES_NOTE : "", input.hasMedia ? (readsPictures ? TEXT_UNSEEN_MEDIA_NOTE : TEXT_MEDIA_NOTE) : ""].filter(Boolean).join("\n\n");
-  const agentInput = { model, context: { ...input.context, channel: "sms" as const, textReply, ...(infoPackages ? { infoPackages } : {}) }, ...(notes ? { extraInstructions: notes } : {}) };
+  const channel = input.channel ?? "sms";
+  const notes = [seesPictures ? TEXT_PICTURES_NOTE : "", input.hasMedia ? (readsPictures ? TEXT_UNSEEN_MEDIA_NOTE : TEXT_MEDIA_NOTE) : "", input.hasMedia && channel === "whatsapp" ? WHATSAPP_VOICE_NOTE : ""].filter(Boolean).join("\n\n");
+  const agentInput = { model, context: { ...input.context, channel, textReply, ...(infoPackages ? { infoPackages } : {}) }, ...(notes ? { extraInstructions: notes } : {}) };
   // The instructions are read inside the try: a snapshot they can't be built from is a failed reply too.
   const trace = { instructions: "", input: input.history.map(turnLine).join("\n") };
   const finished: Array<StepResult<ToolSet>> = [];
@@ -283,7 +289,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     const locale = labelLocale(result.text, input.history, input.context.snapshot.defaultLocale);
     // The question goes only where the receptionist's prompt said it would: the answer on file is not_asked, and the business can text the number.
     const asks = textConsentFor(input.context.snapshot, { callerPhone: input.context.callerPhone, textConsent: input.textConsent }) === "not_asked" && !textPreference && !passToTeam && bookedOwnAppointment(result.steps);
-    const sms = toSmsText(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });
+    const sms = (channel === "whatsapp" ? toWhatsAppText : toSmsText)(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });
     if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}), ...(textPreference ? { textPreference } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
   } catch (cause) {

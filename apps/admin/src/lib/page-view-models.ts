@@ -168,7 +168,7 @@ export type BillingUsageViewModel = {
   } | null;
   /** The top-ups on sale, each saying whether the viewer may buy it now; absent from answers before top-ups were sold. */
   topUpOffers?: BillingTopUpOffer[];
-  /** Whether the deployment's receptionist answers texts (AI_TEXT_REPLIES_ENABLED), so the screens show the replies' allowance. */
+  /** Whether the deployment's receptionist answers texts or WhatsApp (AI_TEXT_REPLIES_ENABLED, AI_WHATSAPP_REPLIES_ENABLED), so the screens show the replies' allowance. */
   textRepliesEnabled?: boolean;
 };
 

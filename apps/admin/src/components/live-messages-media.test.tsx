@@ -64,6 +64,16 @@ describe("a text's pictures and files", () => {
     expect(picture.closest(".ph-no-capture")).not.toBeNull();
   });
 
+  it("says which file is a voice note, so the team knows the customer spoke", async () => {
+    const latest = text("texts", "Ada Texter", "m1", "", { mediaType: "audio/ogg" });
+    show([latest], { messages: [{ ...latest, media: [{ contentType: "audio/ogg" }] }], textReplies: false, smsReplyHold: null });
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Texter/ }));
+
+    const note = await screen.findByRole("link", { name: "page.media.audio" });
+    expect(note.getAttribute("href")).toBe("/api/messages/m1/media/0?businessId=business");
+    expect(note.hasAttribute("download")).toBe(true);
+  });
+
   it("says a picture can't be shown when it doesn't load, as when Twilio no longer has it", async () => {
     const latest = text("texts", "Ada Texter", "m1", "Is this the right door?", { mediaType: "image/png" });
     show([latest], { messages: [{ ...latest, media: [{ contentType: "image/png" }] }], textReplies: false, smsReplyHold: null });
@@ -80,12 +90,14 @@ describe("a text's pictures and files", () => {
     show([
       text("photo", "Ada Photo", "p1", "", { mediaType: "image/png" }),
       text("clip", "Ben Clip", "c1", "", { mediaType: "video/mp4" }),
+      text("voice", "Vi Voice", "v1", "", { mediaType: "audio/ogg" }),
       text("words", "Cy Words", "w1", "On my way", { mediaType: "image/jpeg" }),
       text("empty", "Di Empty", "e1", "", { mediaType: null }),
     ], { messages: [], textReplies: false, smsReplyHold: null });
 
     expect(within(await screen.findByRole("button", { name: /Ada Photo/ })).getByText("page.attachmentPreviewPhoto")).toBeTruthy();
     expect(within(screen.getByRole("button", { name: /Ben Clip/ })).getByText("page.attachmentPreviewDocument")).toBeTruthy();
+    expect(within(screen.getByRole("button", { name: /Vi Voice/ })).getByText("page.attachmentPreviewAudio")).toBeTruthy();
     expect(within(screen.getByRole("button", { name: /Cy Words/ })).getByText("On my way")).toBeTruthy();
     expect(within(screen.getByRole("button", { name: /Di Empty/ })).getByText("page.emptyPreview")).toBeTruthy();
   });

@@ -7,9 +7,11 @@
     "emptyPreview": "Aún no hay mensajes.",
     "attachmentPreviewPhoto": "Adjunto: foto",
     "attachmentPreviewDocument": "Adjunto: documento",
+    "attachmentPreviewAudio": "Adjunto: nota de voz",
     "media": {
-      "picture": "Foto {{number}} enviada por SMS",
+      "picture": "Foto {{number}} del cliente",
       "file": "Descargar el archivo {{number}}",
+      "audio": "Descargar la nota de voz {{number}}",
       "unavailable": "Esta foto no se puede mostrar aquí."
     },
     "loadMore": "Cargar más",
@@ -24,6 +26,7 @@
     "blockedComposerHint": "Desbloquee el contacto desde Contactos antes de enviar una nueva respuesta por SMS.",
     "composerPlaceholder": "Escriba su mensaje...",
     "composerPlaceholderSms": "Responder por SMS...",
+    "composerPlaceholderWhatsapp": "Responder por WhatsApp...",
     "composerPlaceholderWeb": "Responder por la web...",
     "automationAiActive": "IA activa",
     "automationHumanHandoff": "Pausar IA",
@@ -47,6 +50,7 @@
     "textWaitingTitle": "Cliente esperando",
     "waitingDescription": "Este visitante pidió hablar con una persona. Responda o pulse Unirse al chat en 3 minutos; si no, la recepcionista retoma el chat y ofrece devolver la llamada.",
     "textWaitingDescription": "Este cliente pidió por SMS hablar con una persona. La recepcionista no le volverá a responder hasta que alguien de su equipo le escriba o pulse Reanudar IA.",
+    "whatsappWaitingDescription": "Este cliente pidió por WhatsApp hablar con una persona. La recepcionista no le volverá a responder hasta que alguien de su equipo le escriba o pulse Reanudar IA.",
     "textTeamDescription": "Su equipo tiene esta conversación. La recepcionista vuelve a responder cuando alguien pulsa Reanudar IA, o cuando el cliente escribe después de 12 horas sin mensajes de su equipo aquí.",
     "joinChat": "Unirse al chat",
     "closedBadge": "Cerrado",
@@ -58,6 +62,7 @@
     "closedTakeOverRefused": "Este chat está cerrado, así que no se puede tomar el control.",
     "send": "Enviar",
     "sendFailed": "No se pudo enviar su mensaje.",
+    "replyTooLong": "Su mensaje puede tener hasta {{max}} caracteres. Acórtelo para enviarlo.",
     "uploadFailed": "No se pudo subir ese archivo adjunto.",
     "maxAttachments": "Puede enviar hasta {{count}} archivos adjuntos a la vez.",
     "partialAttachmentsAdded": "Solo se añadieron los primeros {{count}} archivos adjuntos.",
@@ -65,6 +70,7 @@
     "statusSending": "Enviando",
     "statusSent": "Enviado",
     "statusDelivered": "Entregado",
+    "statusRead": "Leído",
     "statusUndelivered": "No entregado",
     "smsHoldPlaceholder": "No puede enviar SMS a este contacto.",
     "smsHold": {
@@ -76,7 +82,19 @@
       "rejected": "Este número no puede recibir SMS.",
       "regionBlocked": "El número de su negocio no tiene permiso para enviar SMS a este país.",
       "unsent": "No se pudo enviar el SMS.",
-      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto."
+      "filtered": "Un operador móvil filtró este SMS, así que no llegó al contacto.",
+      "windowClosed": "Este contacto escribió por última vez hace más de 24 horas. WhatsApp le permitirá responderle cuando le escriba de nuevo."
+    },
+    "whatsappWindow": "WhatsApp le permite escribir aquí hasta el {{time}}, y durante 24 horas después de cada mensaje nuevo de este contacto.",
+    "whatsappBlank": "Este mensaje llegó en blanco. WhatsApp no pasa el texto cuando el cliente tiene activados los mensajes temporales.",
+    "whatsappHoldPlaceholder": "No puede escribir a este contacto por WhatsApp.",
+    "whatsappHold": {
+      "noPhone": "Esta conversación no tiene ningún contacto a quien escribir por WhatsApp.",
+      "blocked": "Este contacto está bloqueado, así que no recibe mensajes de WhatsApp.",
+      "optedOut": "Este contacto pidió no recibir más mensajes de WhatsApp. Podrá escribirle de nuevo cuando vuelva a escribirle a usted.",
+      "noSender": "El número de WhatsApp al que escribió este contacto no está conectado, así que no puede responderle por ahí.",
+      "rejected": "Este número no puede recibir mensajes de WhatsApp.",
+      "unsent": "No se pudo enviar el mensaje de WhatsApp."
     },
     "archive": {
       "action": "Archivar",

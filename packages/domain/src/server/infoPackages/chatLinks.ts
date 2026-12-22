@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
 
 import { calls, contacts, conversations, infoPackageDeliveries, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH, infoPackagesEnabled, isUuid, normalizeInterfaceLocale, type InfoPackageLinkRefusal } from "@lobbystack/shared";
+import { INFO_PACKAGE_REQUEST_EVIDENCE_MAX_LENGTH, infoPackagesEnabled, isTextChannel, isUuid, normalizeInterfaceLocale, TEXT_CHANNELS, type InfoPackageLinkRefusal } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { loadInfoPackageLimits } from "./limits";
@@ -157,9 +157,9 @@ export async function shareInfoPackageLinkForConversation(context: DomainContext
   if (!isUuid(input.conversationId) || !isUuid(input.packageId)) return refused("package_unavailable");
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const [written] = await tx.select({ channel: conversations.channel, contactId: conversations.contactId, receptionistId: conversations.receptionistId }).from(conversations)
-      .where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, input.conversationId), inArray(conversations.channel, ["web_chat", "sms"]))).limit(1);
+      .where(and(eq(conversations.businessId, input.businessId), eq(conversations.id, input.conversationId), inArray(conversations.channel, ["web_chat", ...TEXT_CHANNELS]))).limit(1);
     if (!written) return refused("package_unavailable");
-    return await shareInfoPackageLinkInTransaction(tx, { ...input, channel: written.channel === "sms" ? "text" : "chat", receptionistId: input.receptionistId ?? written.receptionistId ?? undefined, contactId: written.contactId }, now);
+    return await shareInfoPackageLinkInTransaction(tx, { ...input, channel: isTextChannel(written.channel) ? "text" : "chat", receptionistId: input.receptionistId ?? written.receptionistId ?? undefined, contactId: written.contactId }, now);
   });
 }
 

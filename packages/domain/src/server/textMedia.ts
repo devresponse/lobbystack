@@ -1,7 +1,7 @@
-import { and, eq, isNotNull, lt, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 
 import { enqueueOutbox, messages, type DatabaseTransaction } from "@lobbystack/db";
-import { textMediaList } from "@lobbystack/shared";
+import { TEXT_CHANNELS, textMediaList } from "@lobbystack/shared";
 
 // The pictures and files texts come with (docs/features/sms.md#see-the-pictures-people-text).
 // receiveInboundSms keeps each one's SID at Twilio and its type on the text
@@ -24,7 +24,7 @@ export type TextMediaFile = { messageSid: string; mediaSid: string; contentType:
 export async function loadTextMediaInTransaction(tx: DatabaseTransaction, input: { businessId: string; messageId: string; index: number }): Promise<TextMediaFile | null> {
   const [row] = await tx.select({ messageSid: messages.providerMessageId, media: messages.media, expired: sql<boolean>`coalesce(${messages.contentExpiresAt} <= current_timestamp, false)` })
     .from(messages)
-    .where(and(eq(messages.businessId, input.businessId), eq(messages.id, input.messageId), eq(messages.channel, "sms"), eq(messages.direction, "inbound")))
+    .where(and(eq(messages.businessId, input.businessId), eq(messages.id, input.messageId), inArray(messages.channel, TEXT_CHANNELS), eq(messages.direction, "inbound")))
     .limit(1);
   if (!row?.messageSid || row.expired) return null;
   const file = textMediaList(row.media)[input.index];
@@ -39,7 +39,7 @@ export async function loadTextMediaInTransaction(tx: DatabaseTransaction, input:
 export async function queueExpiredTextMediaDeletionInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date }): Promise<number> {
   const expired = await tx.select({ id: messages.id, messageSid: messages.providerMessageId, media: messages.media })
     .from(messages)
-    .where(and(eq(messages.businessId, input.businessId), eq(messages.channel, "sms"), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId), isNotNull(messages.contentExpiresAt), lt(messages.contentExpiresAt, input.now)));
+    .where(and(eq(messages.businessId, input.businessId), inArray(messages.channel, TEXT_CHANNELS), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId), isNotNull(messages.contentExpiresAt), lt(messages.contentExpiresAt, input.now)));
   return await queueTextMediaDeletion(tx, input.businessId, expired);
 }
 
@@ -47,7 +47,7 @@ export async function queueExpiredTextMediaDeletionInTransaction(tx: DatabaseTra
 export async function textsWithMediaInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<TextWithMedia[]> {
   return await tx.select({ id: messages.id, messageSid: messages.providerMessageId, media: messages.media })
     .from(messages)
-    .where(and(eq(messages.businessId, input.businessId), eq(messages.channel, "sms"), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId)));
+    .where(and(eq(messages.businessId, input.businessId), inArray(messages.channel, TEXT_CHANNELS), eq(messages.direction, "inbound"), isNotNull(messages.media), isNotNull(messages.providerMessageId)));
 }
 
 type TextWithMedia = { id: string; messageSid: string | null; media: unknown };

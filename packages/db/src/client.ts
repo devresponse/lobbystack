@@ -114,9 +114,19 @@ export function retryDelayMs(attempt: number, random: () => number = Math.random
  *
  * Re-running is safe: the callback runs again in full, and the work it leaves
  * behind for other services goes through the outbox, which is written in the
- * same transaction and so is rolled back with it.
+ * same transaction and so is rolled back with it. Keep it so: what a callback
+ * does elsewhere must bear doing twice, as writing a calendar event under the
+ * appointment's own ID does.
  */
 const RETRYABLE_TRANSACTION_ERRORS = new Set(["40001", "40P01"]);
+
+/** The error's code, or the first one its causes have: Drizzle wraps the driver's error, and only the driver's has the SQLSTATE. */
+function errorCode(error: unknown): string | undefined {
+  for (let current = error, depth = 0; typeof current === "object" && current !== null && depth < 4; current = (current as { cause?: unknown }).cause, depth += 1) {
+    if ("code" in current) return String(current.code);
+  }
+  return undefined;
+}
 
 export async function withBusinessTransaction<T>(
   db: Database,
@@ -158,7 +168,7 @@ export async function withBusinessTransaction<T>(
         actorType: context.actorType,
       });
       span.recordException(error instanceof Error ? error : new Error(String(error)));
-      const code = typeof error === "object" && error !== null && "code" in error ? String(error.code) : undefined;
+      const code = errorCode(error);
       // A deadlock that was retried away leaves no other trace; the SQLSTATE on
       // the span is how it can be counted.
       if (code !== undefined) span.setAttribute("db.response.status_code", code);

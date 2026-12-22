@@ -28,15 +28,22 @@ export function signWords(input: { link: EntryLinkView | null; personal: Recepti
 }
 
 /**
- * The sign's invitation to text the number the receptionist answers texts at,
- * in the sign's language: with a link's code, in capitals as people type it,
- * which takes the text to the link's receptionist (docs/features/sms.md); for
- * the business page's sign, the number alone. A no-break space keeps the
- * number on one line.
+ * The sign's invitation to text the number the receptionist answers texts at
+ * (`number`), or to write to the one it answers on WhatsApp
+ * (`whatsappNumber`), in the sign's language: with a link's code, in capitals
+ * as people type it, which takes the text to the link's receptionist
+ * (docs/features/sms.md); for the business page's sign, the number alone. A
+ * no-break space keeps the number on one line. One invitation for both when
+ * they are the same number; none without either.
  */
-export function signTextLine(input: { code: string | null; number: string; t: Translate }): string {
-  const number = input.number.replace(/ /g, "\u00a0");
-  return input.code ? input.t("qrCode.sign.textCode", { code: input.code.toUpperCase(), number }) : input.t("qrCode.sign.textUs", { number });
+export function signTextLine(input: { code: string | null; number: string | null; whatsappNumber: string | null; t: Translate }): string | undefined {
+  const { code, number, whatsappNumber, t } = input;
+  const line = (by: "text" | "whatsapp" | "textOrWhatsapp", to: string) => {
+    const printed = to.replace(/ /g, "\u00a0");
+    return code ? t(`qrCode.sign.${by}Code`, { code: code.toUpperCase(), number: printed }) : t(`qrCode.sign.${by}Us`, { number: printed });
+  };
+  if (number && number === whatsappNumber) return line("textOrWhatsapp", number);
+  return [number ? line("text", number) : null, whatsappNumber ? line("whatsapp", whatsappNumber) : null].filter(Boolean).join(" · ") || undefined;
 }
 
 /**

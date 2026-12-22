@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
-import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
-import { isUuid, smsFailureReason, textMediaList } from "@lobbystack/shared";
+import { appendMessage, findNewerWidgetChatInTransaction, listConversationsInTransaction, loadSmsReachInTransaction, loadThreadTranslationStateInTransaction, readConversationThreadInTransaction, requestConversationTranslation, setAutomationState, setConversationArchived, textRepliesOnInTransaction, textRepliesRanOutInTransaction, whatsappOptedOutInTransaction, whatsappSenderInTransaction, type ConversationChannelFilter } from "@lobbystack/domain";
+import { isTextChannel, isUuid, smsFailureReason, textMediaList } from "@lobbystack/shared";
 import { asApiResponse, businessIdFromRequest, jsonError, readJson, withOperatorTransaction } from "@/lib/api-helpers";
 import { createDomainContext } from "@/lib/domain-context";
 import { receptionistIdFromRequest } from "@/lib/receptionist-filter";
@@ -27,8 +27,12 @@ function textMediaTypes(media: unknown, contentExpiresAt: Date | null): Array<{ 
  * Each message carries its translation and whether one is on its way, and translation says the business's
  * language and whether Translate is worth offering (docs/features/translations.md). textReplies says whether the
  * receptionist answers a text conversation now, both switches on (docs/roadmap/sms-ai-replies.md), so Messages
- * offers Take over and Resume AI there. Each text names the types of the pictures and files it came with (media),
- * and each conversation in the list the type of its latest message's first file (mediaType), or null.
+ * offers Take over and Resume AI there; never where nobody can write (a customer who opted out or whom the team
+ * blocked, a number the business no longer has), nor while the receptionist's replies have run out and the team doesn't
+ * have the conversation. Each text names the types of
+ * the pictures and files it came with (media), and each conversation in the list the type of its latest message's
+ * first file (mediaType), or null. The list's whatsapp says whether the business has a WhatsApp number
+ * (docs/features/whatsapp.md), so Messages can filter by it.
  */
 export async function GET(request: Request) {
   try {
@@ -42,12 +46,16 @@ export async function GET(request: Request) {
         const conversation = thread[0];
         const closedChat = conversation?.channel === "web_chat" && conversation.conversationStatus !== "open";
         const smsReach = conversation && conversation.channel !== "web_chat" ? await loadSmsReachInTransaction(tx, { businessId, conversationId }) : null;
+        const optedOut = conversation?.channel === "whatsapp" && await whatsappOptedOutInTransaction(tx, { businessId, conversationId });
+        // Nobody answers there, the receptionist included, whatever its switches say.
+        const unanswered = smsReach !== null && !smsReach.ok && ["blocked", "opted_out", "no_sender"].includes(smsReach.reason);
         const translation = await loadThreadTranslationStateInTransaction(tx, { businessId, messages: thread });
         return {
           messages: thread.map(({ providerStatus, contentExpiresAt, media, ...message }) => ({ ...message, media: textMediaTypes(media, contentExpiresAt), failureReason: message.status === "failed" || message.status === "undelivered" ? smsFailureReason(providerStatus) : null, translationPending: translation.translating.has(message.id) })),
           newerConversationId: closedChat ? await findNewerWidgetChatInTransaction(tx, { businessId, conversationId }) : null,
           smsReplyHold: smsReach && !smsReach.ok ? smsReach.reason : null,
-          textReplies: conversation?.channel === "sms" && await textRepliesOnInTransaction(tx, { businessId, conversationId }),
+          textReplies: isTextChannel(conversation?.channel) && !optedOut && !unanswered && await textRepliesOnInTransaction(tx, { businessId, conversationId })
+            && (conversation?.automationState === "human_handoff" || !await textRepliesRanOutInTransaction(tx, { businessId, conversationId })),
           translation: { locale: translation.locale, requestable: translation.requestable },
         };
       }
@@ -55,19 +63,20 @@ export async function GET(request: Request) {
       const offset = Math.max(Math.trunc(Number(url.searchParams.get("offset")) || 0), 0);
       const search = url.searchParams.get("search")?.trim();
       const channel = url.searchParams.get("channel");
-      return await listConversationsInTransaction(tx, {
+      const list = await listConversationsInTransaction(tx, {
         businessId, limit, offset, archived: url.searchParams.get("archived") === "true",
         ...(search ? { search } : {}),
-        ...(channel === "web_chat" || channel === "sms" ? { channel: channel as ConversationChannelFilter } : {}),
+        ...(channel === "web_chat" || channel === "sms" || channel === "whatsapp" ? { channel: channel as ConversationChannelFilter } : {}),
         ...(receptionistId ? { receptionistId } : {}),
       });
+      return { ...list, whatsapp: await whatsappSenderInTransaction(tx, { businessId }) !== null };
     }));
   } catch (error) { return asApiResponse(error); }
 }
 
 export async function POST(request: Request) {
   try {
-    const body = await readJson(request) as { conversationId?: string; body?: string; channel?: "sms" | "dashboard" | "web_chat" };
+    const body = await readJson(request) as { conversationId?: string; body?: string; channel?: "sms" | "whatsapp" | "dashboard" | "web_chat" };
     const businessId = businessIdFromRequest(request);
     if (!businessId || !body.conversationId || !body.body) return jsonError("businessId, conversationId, and body are required.", 400);
     const session = await (await import("@/lib/api-helpers")).requireApiSession(request);

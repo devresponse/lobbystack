@@ -38,6 +38,6 @@ The worker logs each failed job attempt as one `job.failed` JSON line with the j
 
 ## Twilio callback signatures
 
-Set `TWILIO_SMS_WEBHOOK_URL` and `TWILIO_STATUS_CALLBACK_URL` on admin to their public HTTPS endpoints. Set the same status callback endpoint on worker so delivery updates are requested. These non-secret URLs are declared in `.railway/railway.ts`. Railway may present an internal request URL to Next.js, so signature validation reconstructs the public endpoint while retaining the incoming query string, including `notificationId`, `messageId`, or `operatorDeliveryId`. Query values remain covered by signature verification.
+Set `TWILIO_SMS_WEBHOOK_URL` and `TWILIO_STATUS_CALLBACK_URL` on admin to their public HTTPS endpoints. Set the same status callback endpoint on worker so delivery updates are requested. On `develop/WhatsApp`, WhatsApp messages come to `/api/webhooks/twilio/whatsapp`, whose signature is checked against that path on `TWILIO_SMS_WEBHOOK_URL`'s origin, so it needs no variable of its own. These non-secret URLs are declared in `.railway/railway.ts`. Railway may present an internal request URL to Next.js, so signature validation reconstructs the public endpoint while retaining the incoming query string, including `notificationId`, `messageId`, or `operatorDeliveryId`. Query values remain covered by signature verification.
 
 Keep disposable Twilio credentials in Railway and declare them with `preserve()` for admin and worker.

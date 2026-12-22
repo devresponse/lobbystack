@@ -14,8 +14,8 @@ export function isTextPicture(contentType: string): boolean {
   return (TEXT_PICTURE_TYPES as readonly string[]).includes(contentType);
 }
 
-/** The largest file of a text the dashboard fetches: twice the 5 MB Twilio takes for a whole text. */
-export const TEXT_MEDIA_MAX_BYTES = 10 * 1024 * 1024;
+/** The largest file the dashboard fetches: WhatsApp's 16 MB. A whole text holds 5 MB at most. */
+export const TEXT_MEDIA_MAX_BYTES = 16 * 1024 * 1024;
 
 const MEDIA_SID = /^ME[0-9a-f]{32}$/;
 

@@ -30,6 +30,7 @@
     "text": "Envoyer un texto",
     "textTo": "Texter le {{phone}}",
     "textCode": "Texter {{code}} au {{phone}}",
+    "whatsapp": "Écrivez-nous sur WhatsApp",
     "directions": "Itinéraire",
     "website": "Site web",
     "share": "Partager",
@@ -109,6 +110,8 @@
   "footer": {
     "disclosure": "Les appels et les discussions de {{name}} sont pris en charge par une réceptionniste IA.",
     "disclosureTexts": "Les appels, les discussions et les textos de {{name}} sont pris en charge par une réceptionniste IA.",
+    "disclosureWhatsapp": "Les appels, les discussions et les messages WhatsApp de {{name}} sont pris en charge par une réceptionniste IA.",
+    "disclosureTextsWhatsapp": "Les appels, les discussions, les textos et les messages WhatsApp de {{name}} sont pris en charge par une réceptionniste IA.",
     "personAnyTime": "Vous pouvez demander à parler à une personne à tout moment.",
     "personDuringHours": "Vous pouvez demander à parler à une personne pendant les heures d'ouverture.",
     "answeredBy": "Réponses par",

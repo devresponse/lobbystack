@@ -62,7 +62,7 @@ type Billing = {
   topUps?: BillingTopUpHolding[];
   /** The top-ups on sale, each saying whether the caller may buy it now; absent from answers before top-ups were sold. */
   topUpOffers?: BillingTopUpOffer[];
-  /** Whether the deployment's receptionist answers texts (AI_TEXT_REPLIES_ENABLED), which lists the replies' allowance. */
+  /** Whether the deployment's receptionist answers texts or WhatsApp messages, which lists the replies' allowance. */
   textRepliesEnabled?: boolean;
 };
 

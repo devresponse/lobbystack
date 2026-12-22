@@ -73,6 +73,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     listing: null,
     phone: "+14165550123",
     text: null,
+    whatsapp: null,
     email: "hello@acmedental.example",
     websiteUrl: "https://acmedental.example",
     hours: HOURS,

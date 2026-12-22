@@ -199,9 +199,13 @@ describe("the billing summary's top-ups", () => {
 describe("the replies to texts on the plan screens", () => {
   afterEach(() => { vi.unstubAllEnvs(); });
 
-  it("answers whether the deployment answers texts, so the screens show the replies' allowance only then", async () => {
+  it("answers whether the deployment answers texts, or WhatsApp, so the screens show the replies' allowance only then", async () => {
     vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "");
     expect(await get()).toMatchObject({ textRepliesEnabled: false });
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+    expect(await get()).toMatchObject({ textRepliesEnabled: true });
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "");
     vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
     fixture.admin = false;
     expect(await get()).toMatchObject({ textRepliesEnabled: true });

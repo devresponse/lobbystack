@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
 
-import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, sql } from "drizzle-orm";
 
 import { aiTraceContexts, aiTraces, businesses, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import type { ApiAiTrace, ApiAiTraceDetail, BusinessContextSnapshot } from "@lobbystack/shared";
+import { TEXT_CHANNELS, type ApiAiTrace, type ApiAiTraceDetail, type BusinessContextSnapshot } from "@lobbystack/shared";
 
 import type { DomainContext } from "./context";
 import { contentExpiryForPlan, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
@@ -160,7 +160,7 @@ const notExpired = (now: Date) => sql`${aiTraces.expiresAt} > ${now}`;
  * /texts/{text_id} would be without the scope.
  */
 export type AiTraceAccess = { includeTexts: boolean };
-const readable = (access: AiTraceAccess) => (access.includeTexts ? undefined : ne(aiTraces.channel, "sms"));
+const readable = (access: AiTraceAccess) => (access.includeTexts ? undefined : notInArray(aiTraces.channel, [...TEXT_CHANNELS]));
 
 export async function listAiTraceResources(tx: DatabaseTransaction, businessId: string, request: PageRequest & AiTraceAccess & { callId?: string | undefined; conversationId?: string | undefined }): Promise<Page<ApiAiTrace>> {
   const limit = pageSize(request.limit);

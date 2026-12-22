@@ -6,7 +6,8 @@ import { z } from "zod";
 
 import { webhookEventResource, type WebhookEventType } from "./constants";
 import { apiComponentSchemas, apiOperations, makeApiKeyScopes, makeOperationIds, makeWebhookEvents, offeredApiKeyScopes, type ApiOperation, type ApiOperationId } from "./operations";
-import { apiAppointmentSchema, apiCallSchema, apiContactSchema, apiMessageSchema } from "./schemas";
+import { apiAppointmentSchema, apiCallSchema, apiMessageSchema } from "./schemas";
+import { apiContactSchema } from "./contactSchemas";
 import { apiInfoPackageEmailSchema } from "./packageSchemas";
 import { apiTextSchema } from "./textSchemas";
 import { apiSurveyResponseSchema } from "./surveySchemas";

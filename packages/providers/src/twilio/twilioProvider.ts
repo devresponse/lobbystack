@@ -59,6 +59,8 @@ const MESSAGE_SID = /^(?:MM|SM)[0-9a-f]{32}$/;
 const MEDIA_SID = /^ME[0-9a-f]{32}$/;
 /** How long fetching one of a text's media files may take, its redirect included. */
 const MEDIA_FETCH_TIMEOUT_MS = 15_000;
+/** How long Twilio may take to show that a reply is being written: past it, the reply itself is close. */
+const TYPING_TIMEOUT_MS = 5_000;
 
 function assertTextMedia(input: { messageSid: string; mediaSid: string }): void {
   if (!MESSAGE_SID.test(input.messageSid) || !MEDIA_SID.test(input.mediaSid)) throw new Error("Not a Twilio media file.");
@@ -105,7 +107,7 @@ async function readCapped(response: Response, maxBytes: number): Promise<Uint8Ar
 export class TwilioProvider {
   private readonly client: ReturnType<typeof twilio>;
   private readonly accountSid: string;
-  /** The account's credentials as Basic authentication, which Twilio asks for to serve a text's media file. */
+  /** The account's credentials as Basic authentication, which Twilio asks for to serve a text's media file, and to show typing. */
   private readonly mediaAuthorization: string;
 
   constructor(config: TwilioProviderConfig) {
@@ -152,16 +154,36 @@ export class TwilioProvider {
   }
 
   async sendSms(input: { to: string; from: string; body: string; statusCallback?: string }): Promise<{ providerMessageId: string }> {
-    assertCertificationRecipient("phone", input.to);
+    // A WhatsApp message goes to "whatsapp:" and the phone's number (docs/features/whatsapp.md).
+    assertCertificationRecipient("phone", input.to.replace(/^whatsapp:/, ""));
     const message = await this.client.messages.create({ to: input.to, from: input.from, body: input.body, ...(input.statusCallback ? { statusCallback: input.statusCallback } : {}) });
     return { providerMessageId: message.sid };
+  }
+
+  /**
+   * Shows a WhatsApp customer that a reply is being written, until it comes or
+   * for 25 seconds, and marks the message it answers read. In public beta at
+   * Twilio since October 2025.
+   */
+  async showTyping(input: { messageSid: string }): Promise<void> {
+    assertCertificationOperationAllowed();
+    if (!MESSAGE_SID.test(input.messageSid)) throw new Error("Not a Twilio message.");
+    const response = await fetch("https://messaging.twilio.com/v3/Indicators/Typing.json", {
+      method: "POST",
+      headers: { authorization: this.mediaAuthorization, "content-type": "application/json" },
+      body: JSON.stringify({ channel: "WHATSAPP", messageId: input.messageSid }),
+      signal: AbortSignal.timeout(TYPING_TIMEOUT_MS),
+    });
+    await response.body?.cancel();
+    if (!response.ok) throw new Error(`Twilio answered ${response.status} for a typing indicator.`);
   }
 
   async getMessagePricing(input: { providerMessageId: string }): Promise<TwilioMessagePricing> {
     const message = await this.client.messages(input.providerMessageId).fetch();
     const providerPrice = finiteNumber(message.price);
     const providerPriceUnit = normalizedUnit(message.priceUnit);
-    const providerNumSegments = finiteNumber(message.numSegments);
+    // Segments are a text's: a WhatsApp message is charged as one.
+    const providerNumSegments = message.from?.startsWith("whatsapp:") ? 1 : finiteNumber(message.numSegments);
     return {
       ...(message.dateUpdated ? { providerUpdatedAt: message.dateUpdated.toISOString() } : {}),
       ...(providerPrice !== undefined ? { providerPrice } : {}),

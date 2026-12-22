@@ -58,6 +58,7 @@ function profile(overrides: Partial<PublicBusinessProfile> = {}): PublicBusiness
     listing: null,
     phone: "+14165550123",
     text: null,
+    whatsapp: null,
     email: "hello@acmedental.example",
     websiteUrl: "https://www.acmedental.example",
     hours: [1, 2, 3, 4, 5].map((dayOfWeek) => ({ dayOfWeek, openMinutes: 540, closeMinutes: 1020 })),
@@ -209,6 +210,24 @@ describe("a published page", () => {
     html = await render();
     expect(html).toContain('href="sms:+16045550100?&amp;body=R2891234%20"');
     expect(html).toContain(">Text R2891234 to (604) 555-0100</span>");
+  });
+
+  it("links to WhatsApp while the receptionist answers there, with the code already in the message", async () => {
+    expect(await render()).not.toContain("wa.me");
+
+    mocks.getPublicProfilePage.mockResolvedValue(page({ whatsapp: { number: "+16045550100", code: "R2891234" } }));
+    let html = await render();
+    // The same link opens the app on a phone and WhatsApp on a computer.
+    expect(html).toContain('href="https://wa.me/16045550100?text=R2891234%20"');
+    expect(html).toContain("Message us on WhatsApp</a>");
+    expect(html).not.toContain("sms:");
+    expect(html).toContain("Acme Dental&#x27;s calls, chats and WhatsApp messages are answered by an AI receptionist.");
+
+    mocks.getPublicProfilePage.mockResolvedValue(page({ text: { number: "+16045550100", code: null }, whatsapp: { number: "+16045550100", code: null } }));
+    html = await render();
+    expect(html).toContain('href="https://wa.me/16045550100"');
+    expect(html).toContain('href="sms:+16045550100"');
+    expect(html).toContain("Acme Dental&#x27;s calls, chats, texts and WhatsApp messages are answered by an AI receptionist.");
   });
 
   it("invites texts in the visitor's language", async () => {

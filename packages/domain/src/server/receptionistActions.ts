@@ -2,7 +2,7 @@ import { and, asc, eq, gte, ilike, lt, ne, or } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { appointments, businesses, calls, contacts, conversationSessions, services, withBusinessTransaction } from "@lobbystack/db";
-import { normalizeAppointmentChangePolicy, type HoursWindow } from "@lobbystack/shared";
+import { isTextChannel, normalizeAppointmentChangePolicy, type HoursWindow, type TextChannel } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { BookingUnavailableError, type UnavailableReason } from "../availability";
@@ -18,11 +18,12 @@ import { recordProductEventBestEffort } from "./productEvents";
 import { schedulerLabel, schedulerRoute } from "./schedulers/access";
 import { SchedulerEmailRequiredError, schedulerDayOpenings } from "./schedulers/booking";
 import { CANCELLATION_REQUEST, createVoiceFollowUpTask, type FollowUpRequest } from "./voice";
+import { alertWords } from "./whatsapp/alerts";
 
 // Actions the receptionist agent takes on a business's behalf, whatever the
 // channel. Each one opens its own tenant-scoped transaction.
 
-export type ReceptionistChannel = "voice" | "web_voice" | "web_chat" | "sms";
+export type ReceptionistChannel = "voice" | "web_voice" | "web_chat" | TextChannel;
 
 async function resolveActiveService(context: DomainContext, businessId: string, serviceName: string) {
   return await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {
@@ -378,13 +379,13 @@ export async function takeMessageForStaff(
     receptionistId?: string | undefined;
   },
 ) {
-  const alert = input.channel === "sms"
-    ? { eventKind: "voiceMessage" as const, subject: "New message from a text conversation", body: "Someone texting the business left a message for the team. Open the inbox to review it." }
+  const alert = isTextChannel(input.channel)
+    ? { eventKind: "voiceMessage" as const, subject: alertWords(input.channel, "New message from a text conversation"), body: alertWords(input.channel, "Someone texting the business left a message for the team. Open the inbox to review it.") }
     : { eventKind: "voiceMessage" as const, subject: "New voice message", body: "A caller left a voice message. Open the inbox to review it." };
   // A website chat's or a text's conversation is the customer's own thread: a
   // staff note there would show up to them, and to the agent, as if they had
   // written it.
-  const inVisitorThread = (input.channel === "web_chat" || input.channel === "sms") && input.conversationId !== undefined;
+  const inVisitorThread = (input.channel === "web_chat" || isTextChannel(input.channel)) && input.conversationId !== undefined;
   if (!inVisitorThread) {
     const conversationId = input.conversationId ?? (await getOrCreateConversation(context, { businessId: input.businessId, contactPhone: input.callbackPhone ?? "unknown", channel: input.channel === "web_chat" ? "web_chat" : "voice", ...(input.receptionistId ? { receptionistId: input.receptionistId } : {}) })).conversationId;
     await appendMessage(context, {

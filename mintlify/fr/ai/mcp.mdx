@@ -66,8 +66,8 @@ Les propriétaires et les administrateurs voient tous les assistants connectés 
 | `update_business_hours` | `business:write` | Remplace les heures d'ouverture de la semaine |
 | `update_receptionist_hours` | `business:write` | Remplace la semaine d'heures d'ouverture propre à une réceptionniste, que suivent ses appels, ses clavardages et ses rendez-vous ; une semaine vide lui redonne les heures de l'entreprise. La réceptionniste par défaut garde toujours celles de l'entreprise |
 | `update_receptionist_location` | `business:write` | Définit l'adresse propre d'une réceptionniste et son texte « À propos de cet emplacement », ou en change certains champs ; là où les réceptionnistes sont des annonces, l'adresse d'une annonce et « À propos de cette annonce », qu'on peut changer mais pas supprimer. Définit aussi les détails d'une annonce, comme `list_price` avec `list_price_currency`, `standard_status` et `bedrooms_total` |
-| `get_text_reply_settings` | `business:read` | Indique si la réceptionniste répond aux textos envoyés à votre numéro, si votre entreprise envoie ses textos depuis un numéro local canadien qui lui appartient, ce dont elle a besoin, et si chaque réceptionniste répond à ses propres textos |
-| `update_text_reply_settings` | `business:write` | Active (`always`) ou désactive **Répondre aux SMS** pour l'entreprise, ou les textos d'une réceptionniste (`receptionists`), ou les deux. Pour l'activer, il faut un numéro local canadien qui appartient à votre entreprise |
+| `get_text_reply_settings` | `business:read` | Indique si la réceptionniste répond aux textos envoyés à votre numéro, si votre entreprise envoie ses textos depuis un numéro local canadien qui lui appartient, ce dont elle a besoin, la même chose pour votre numéro WhatsApp, et si chaque réceptionniste répond à ses propres textos |
+| `update_text_reply_settings` | `business:write` | Active (`always`) ou désactive **Répondre aux SMS** (`mode`) ou **Répondre sur WhatsApp** (`whatsapp_mode`) pour l'entreprise, ou les textos d'une réceptionniste (`receptionists`). Pour activer **Répondre aux SMS**, il faut un numéro local canadien qui appartient à votre entreprise, et pour **Répondre sur WhatsApp**, un numéro WhatsApp |
 | `list_calls` | `calls:read` | Appels, du plus récent au plus ancien, filtrés par heure de début ou par réceptionniste |
 | `get_call` | `calls:read` | Un appel avec sa transcription |
 | `search_contacts` | `contacts:read` | Contacts par téléphone, courriel ou partie du nom |
@@ -85,7 +85,7 @@ Les propriétaires et les administrateurs voient tous les assistants connectés 
 | `list_questions` | `knowledge:read` | Les questions auxquelles la réceptionniste n'a pas su répondre, les plus posées d'abord |
 | `answer_question` | `knowledge:write` | Enregistre la réponse à l'une de ces questions dans les connaissances |
 
-`get_text_reply_settings` et `update_text_reply_settings` n'apparaissent que si la variable `AI_TEXT_REPLIES_ENABLED` de votre déploiement est activée ([réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)).
+`get_text_reply_settings` et `update_text_reply_settings` n'apparaissent que si la variable `AI_TEXT_REPLIES_ENABLED` ([réponses IA aux textos](/fr/integrations/sms#réponses-ia-aux-textos)) ou `AI_WHATSAPP_REPLIES_ENABLED` ([WhatsApp](/fr/integrations/whatsapp)) de votre déploiement est activée.
 
 Les portées sont les mêmes pour OAuth et pour les clés API. Les outils renvoient les mêmes objets que l'API REST, avec les heures en UTC. Les outils en lecture seule portent l'annotation `readOnlyHint`, et les outils qui annulent, déplacent ou remplacent des données portent `destructiveHint`, pour que votre assistant puisse vous demander votre accord avant de les exécuter.
 

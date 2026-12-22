@@ -1,8 +1,8 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
-import { auditLogs, contacts, conversations, messages, phoneNumbers, receptionistProfiles, textReplyReceptionists, textReplySettings, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { auditLogs, contacts, conversations, messages, phoneNumbers, receptionistProfiles, textReplyReceptionists, textReplySettings, whatsappSenders, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { apiTextReplySettingsSchema, apiTextReplySettingsUpdatedSchema } from "@lobbystack/shared";
 
 import { infoPackageTestClient, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "../infoPackages/fixtures.testing";
@@ -13,14 +13,19 @@ import { getTextReplySettingsForApi, updateTextReplySettingsForApi } from "./tex
 // Answer texts through the v1 API (docs/roadmap/sms-ai-replies.md), on
 // PostgreSQL as the API reads it: the worker's role, with only the caller to
 // say whose business it is. The admin answers 404 before any of this while
-// AI_TEXT_REPLIES_ENABLED is off.
+// the deployment answers neither texts nor WhatsApp.
 
 const client = infoPackageTestClient();
+beforeEach(() => { vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true"); vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", ""); });
+afterEach(() => { vi.unstubAllEnvs(); });
 afterAll(async () => { await client?.pool.end(); });
 const rollbackTest = (run: (tx: DatabaseTransaction) => Promise<void>) => rollback(client!, run);
 
 const keyOf = (seeded: Seeded): ApiKeyCaller => ({ businessId: seeded.businessId, apiKeyId: randomUUID() });
 const torontoNumber = () => `+1437${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}`;
+
+/** A business without a WhatsApp number, or on a deployment that doesn't answer there. */
+const noWhatsApp = { whatsapp_mode: "off", whatsapp_number: null };
 
 async function api<T>(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<T>): Promise<T> {
   return await worker(tx, run);
@@ -67,7 +72,7 @@ describe.skipIf(!client)("Answer texts in the v1 API", () => {
       const maple = await seedBusiness(tx);
       const caller = keyOf(maple);
       const read = await api(tx, (context) => getTextReplySettingsForApi(context, caller));
-      expect(read).toEqual({ mode: "off", canadian_number: false, receptionists: everyoneAnswers(maple) });
+      expect(read).toEqual({ mode: "off", canadian_number: false, ...noWhatsApp, receptionists: everyoneAnswers(maple) });
       expect(apiTextReplySettingsSchema.parse(read)).toEqual(read);
 
       // A US number is no Canadian local number either.
@@ -80,7 +85,7 @@ describe.skipIf(!client)("Answer texts in the v1 API", () => {
       expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toMatchObject({ mode: "off", canadian_number: false });
 
       // Off again is no change: nothing is saved or recorded.
-      expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "off" }))).toEqual({ mode: "off", canadian_number: false, receptionists: everyoneAnswers(maple), kept_with_team: 0 });
+      expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "off" }))).toEqual({ mode: "off", canadian_number: false, ...noWhatsApp, receptionists: everyoneAnswers(maple), kept_with_team: 0 });
       expect(await tx.select().from(textReplySettings).where(eq(textReplySettings.businessId, maple.businessId))).toEqual([]);
       expect(await audits(tx, maple)).toEqual([]);
     });
@@ -94,7 +99,7 @@ describe.skipIf(!client)("Answer texts in the v1 API", () => {
       const conversationId = await teamConversation(tx, maple);
 
       const changed = await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "always" }));
-      expect(changed).toEqual({ mode: "always", canadian_number: true, receptionists: everyoneAnswers(maple), kept_with_team: 1 });
+      expect(changed).toEqual({ mode: "always", canadian_number: true, ...noWhatsApp, receptionists: everyoneAnswers(maple), kept_with_team: 1 });
       expect(apiTextReplySettingsUpdatedSchema.parse(changed)).toEqual(changed);
       const [conversation] = await tx.select({ state: conversations.automationState, pausedBy: conversations.automationPausedByUserId }).from(conversations).where(eq(conversations.id, conversationId));
       expect(conversation).toEqual({ state: "human_handoff", pausedBy: maple.userId });
@@ -129,6 +134,47 @@ describe.skipIf(!client)("Answer texts in the v1 API", () => {
   });
 });
 
+describe.skipIf(!client)("Answer WhatsApp in the v1 API", () => {
+  it("needs a WhatsApp number online, and changes apart from Answer texts, recording the key", async () => {
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      const noNumber = { status: 409, code: "conflict", message: "Answer WhatsApp needs a WhatsApp number of the business's own, which the deployment's operator connects." };
+      expect(await refused(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "always" }))).toEqual(noNumber);
+      const number = torontoNumber();
+      const [sender] = await tx.insert(whatsappSenders).values({ businessId: maple.businessId, e164: number, status: "offline" }).returning({ id: whatsappSenders.id });
+      expect(await refused(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "always" }))).toEqual(noNumber);
+
+      await tx.update(whatsappSenders).set({ status: "online" }).where(eq(whatsappSenders.id, sender!.id));
+      const changed = await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "always" }));
+      expect(changed).toEqual({ mode: "off", canadian_number: false, whatsapp_mode: "always", whatsapp_number: number, receptionists: everyoneAnswers(maple), kept_with_team: 0 });
+      expect(apiTextReplySettingsUpdatedSchema.parse(changed)).toEqual(changed);
+      expect(await audits(tx, maple)).toEqual([{ actorUserId: null, payload: { channel: "whatsapp", mode: "always", previous: "off", actor: "api_key", apiKeyId: caller.apiKeyId } }]);
+
+      // Turning it off works whether or not the number is online.
+      await tx.update(whatsappSenders).set({ status: "offline" }).where(eq(whatsappSenders.id, sender!.id));
+      expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "off" }))).toMatchObject({ whatsapp_mode: "off", whatsapp_number: null });
+    });
+  });
+
+  it("isn't there where the deployment doesn't answer WhatsApp, nor Answer texts where it doesn't answer texts", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const caller = keyOf(maple);
+      await tx.insert(whatsappSenders).values({ businessId: maple.businessId, e164: torontoNumber() });
+      expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toMatchObject(noWhatsApp);
+      expect(await refused(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "always" }))).toEqual({ status: 404, code: "not_found", message: "AI replies on WhatsApp are off on this deployment." });
+
+      vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "");
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+      expect(await refused(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "off" }))).toEqual({ status: 404, code: "not_found", message: "AI replies to texts are off on this deployment." });
+      expect(await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { whatsapp_mode: "always" }))).toMatchObject({ whatsapp_mode: "always" });
+      expect(await tx.select({ mode: textReplySettings.mode, whatsappMode: textReplySettings.whatsappMode }).from(textReplySettings).where(eq(textReplySettings.businessId, maple.businessId))).toEqual([{ mode: "off", whatsappMode: "always" }]);
+    });
+  });
+});
+
 describe.skipIf(!client)("each receptionist's texts in the v1 API", () => {
   it("switches a receptionist's texts off and on, recording the key, and lists each one's switch", async () => {
     await rollbackTest(async (tx) => {
@@ -138,14 +184,14 @@ describe.skipIf(!client)("each receptionist's texts in the v1 API", () => {
       await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "always" }));
 
       const off = await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { receptionists: [{ receptionist_id: maple.leasingId, answers: false }] }));
-      expect(off).toEqual({ mode: "always", canadian_number: true, receptionists: everyoneAnswers(maple, [maple.leasingId]), kept_with_team: 0 });
+      expect(off).toEqual({ mode: "always", canadian_number: true, ...noWhatsApp, receptionists: everyoneAnswers(maple, [maple.leasingId]), kept_with_team: 0 });
       expect(apiTextReplySettingsUpdatedSchema.parse(off)).toEqual(off);
-      expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toEqual({ mode: "always", canadian_number: true, receptionists: everyoneAnswers(maple, [maple.leasingId]) });
+      expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toEqual({ mode: "always", canadian_number: true, ...noWhatsApp, receptionists: everyoneAnswers(maple, [maple.leasingId]) });
 
       // Back on, with the mode it already has: the team keeps the conversation it texted in an hour ago.
       const conversationId = await teamConversation(tx, maple, maple.leasingId);
       const on = await api(tx, (context) => updateTextReplySettingsForApi(context, caller, { mode: "always", receptionists: [{ receptionist_id: maple.leasingId, answers: true }] }));
-      expect(on).toEqual({ mode: "always", canadian_number: true, receptionists: everyoneAnswers(maple), kept_with_team: 1 });
+      expect(on).toEqual({ mode: "always", canadian_number: true, ...noWhatsApp, receptionists: everyoneAnswers(maple), kept_with_team: 1 });
       expect((await tx.select({ state: conversations.automationState }).from(conversations).where(eq(conversations.id, conversationId)))[0]?.state).toBe("human_handoff");
       // Both rows share the test transaction's time, so their order is the database's to pick.
       const switches = await receptionistAudits(tx, maple);
@@ -178,7 +224,7 @@ describe.skipIf(!client)("each receptionist's texts in the v1 API", () => {
         message: `Restore receptionist ${maple.leasingId} first.`,
       });
       // Nothing of the refused requests stayed, the mode included.
-      expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toEqual({ mode: "off", canadian_number: true, receptionists: [everyoneAnswers(maple)[0]] });
+      expect(await api(tx, (context) => getTextReplySettingsForApi(context, caller))).toEqual({ mode: "off", canadian_number: true, ...noWhatsApp, receptionists: [everyoneAnswers(maple)[0]] });
       expect(await tx.select().from(textReplyReceptionists).where(eq(textReplyReceptionists.businessId, maple.businessId))).toEqual([]);
       expect(await audits(tx, maple)).toEqual([]);
     });

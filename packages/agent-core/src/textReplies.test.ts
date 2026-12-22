@@ -32,6 +32,10 @@ describe("toSmsText", () => {
     const cleaned = toSmsText("Book at https://maple-clinic.ca/book or maple-clinic.ca. Deals at https://made-up.example/deals today, or fake-clinic.ca. Email info@maple-clinic.ca and ask for Mr.Smith.", { known });
     expect(cleaned.text).toBe("Book at https://maple-clinic.ca/book or https://maple-clinic.ca. Deals at today, or. Email info@maple-clinic.ca and ask for Mr.Smith.");
     expect(cleaned.removedAddresses).toBe(2);
+    // Chinese, Japanese and Korean put no space after an address.
+    expect(toSmsText("\u8BF7\u8BBF\u95EEhttps://maple-clinic.ca/book\u9884\u7EA6\u3002\u6216 fake-clinic.ca\u3002", { known })).toMatchObject({ text: "\u8BF7\u8BBF\u95EEhttps://maple-clinic.ca/book \u9884\u7EA6\u3002\u6216 \u3002", removedAddresses: 1 });
+    // A made-up site can have a name in those letters.
+    for (const site of ["\u67AB\u53F6\u8BCA\u6240.\u4E2D\u56FD", "\u4F8B\u3048.jp", "pay-\u67AB\u53F6.com"]) expect(toSmsText(`Pay at https://${site}/pay today.`, { known }), site).toMatchObject({ text: "Pay at today.", removedAddresses: 1 });
   });
 
   it("leaves every address without a list of the business's", () => {

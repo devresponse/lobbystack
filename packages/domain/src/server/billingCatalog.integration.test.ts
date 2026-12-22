@@ -657,6 +657,7 @@ describe.skipIf(!testUrl)("billing catalog at run time", () => {
       expect(applied.plans.map((plan) => [plan.slug, plan.included.ai_sms_segments])).toEqual([["free_cloud", 0], ["starter", 150], ["pro", 500], ["enterprise", null]]);
       expect(applied.text_replies_enabled).toBe(false);
       expect((await listBillingPlansForApi(context(tx), { ...sells, AI_TEXT_REPLIES_ENABLED: "true" })).text_replies_enabled).toBe(true);
+      expect((await listBillingPlansForApi(context(tx), { ...sells, AI_WHATSAPP_REPLIES_ENABLED: "true" })).text_replies_enabled).toBe(true);
 
       const { plans, packs } = await seededPolar(file());
       await link(tx, { hash: deployedHash, plans, packs });

@@ -12,7 +12,7 @@ import { claimAppointmentChangeOtp, claimNotificationDelivery, claimSmsDelivery,
 import { claimOperatorNotificationDelivery, notificationLeaseEndsAt, operatorNotificationLeaseEndsAt, smsDeliveryLeaseEndsAt, correctAlertSmsUsage, estimateSmsSegments, loadOperatorNotificationDelivery, markFeedbackEmailFailed, markFeedbackEmailSent, markOperatorNotificationFailed, markOperatorNotificationSent, markOperatorNotificationSkipped, queueDailyOperatorSummaries, releaseOperatorNotificationDelivery, reserveAlertSmsUsage } from "@lobbystack/domain";
 import { CALL_TRANSCRIPT_EVENT, loadCallTranscriptEmail } from "@lobbystack/domain";
 import { claimNumberProvisioning, completeNumberProvisioning, failNumberProvisioning, numberProvisioningLeaseEndsAt } from "@lobbystack/domain";
-import { enforceReceptionistAllowance, queueStarterFactsRefreshInTransaction } from "@lobbystack/domain";
+import { enforceReceptionistAllowance, queueStarterFactsRefreshInTransaction, unlinkReleasedWhatsAppNumberInTransaction } from "@lobbystack/domain";
 import { deploymentAppName, issueOperatorPhoneVerificationCode, markOperatorPhoneVerificationCodeSent, releaseOperatorPhoneVerificationCodeSend, verificationCodeSmsBody } from "@lobbystack/domain";
 import { createWebhookSender, processWebhookDelivery, pruneApiHistory, type WebhookSender } from "@lobbystack/domain";
 import { LIVE_RECORDING_ATTEMPTS, listBusinessesWithOpenLiveCalls, listOpenLiveCalls, liveCallHasRecording, persistCallRecording, retryLiveCallRecording, type OpenLiveCall } from "@lobbystack/domain";
@@ -73,7 +73,7 @@ export type WorkerDependencies = {
   domain: DomainContext;
   storage?: RuntimeStorageProvider;
   email?: Pick<SmtpEmailProvider, "sendTemplate">;
-  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk" | "fetchMessageMedia" | "deleteMessageMedia">>;
+  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk" | "fetchMessageMedia" | "showTyping" | "deleteMessageMedia">>;
   twilioAlerts?: Pick<TwilioProvider, "sendSms"> & { from: string };
   /** The deployment's billing provider (ADR 0010), from createBillingProvider. Without it, billing jobs wait or report the provider unavailable. */
   billing?: BillingProvider;
@@ -1014,12 +1014,14 @@ async function dispatchJob(job: JobEnvelope, dependencies: WorkerDependencies, e
           if (!dependencies.twilio?.releasePhoneNumber) throw new Error("Twilio phone-number release is not configured.");
           await dependencies.twilio.releasePhoneNumber({ providerPhoneId: claimed.providerPhoneId });
         }
-        await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => {
-          const released = await tx.update(phoneNumbers).set({ status: "reclaimed", voiceEnabled: false, smsEnabled: false, reclaimScheduledAt: null, updatedAt: new Date() }).where(and(eq(phoneNumbers.id, claimed.id), eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "reclaiming"))).returning({ id: phoneNumbers.id });
+        const leftWhatsApp = await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => {
+          const released = await tx.update(phoneNumbers).set({ status: "reclaimed", voiceEnabled: false, smsEnabled: false, reclaimScheduledAt: null, updatedAt: new Date() }).where(and(eq(phoneNumbers.id, claimed.id), eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "reclaiming"))).returning({ id: phoneNumbers.id, e164: phoneNumbers.e164 });
           // The receptionist's snapshot names the number it gives out, and so may a starter contact answer, so both drop this one.
           if (released.length) await enqueueOutbox(tx, { topic: "snapshot.refresh", businessId, aggregateType: "phone_number", aggregateId: claimed.id, dedupeKey: `phone-number:${claimed.id}:snapshot:released`, payload: { businessId, reason: "phone_number_released" } });
           if (released.length) await queueStarterFactsRefreshInTransaction(tx, businessId);
+          return released[0] ? await unlinkReleasedWhatsAppNumberInTransaction(tx, { businessId, number: released[0].e164 }) : false;
         });
+        if (leftWhatsApp) await reportWarning(new Error("A phone number the app gave back to Twilio was the business's WhatsApp number too, and was unlinked from it. Delete its WhatsApp sender in Twilio's console."), { operation: "job.phoneNumber.reclaim", businessId });
         return { status: "completed", entityId: phoneNumberId };
       } catch (error) {
         await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, async (tx) => {

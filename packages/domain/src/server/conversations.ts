@@ -1,14 +1,14 @@
-import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, messages, receptionistProfiles, searchPattern, transcripts, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, PROSPECT_DEMO_WIDGET_ID, type RuntimeLocale } from "@lobbystack/shared";
+import { isTextChannel, isUuid, PROSPECT_DEMO_WIDGET_ID, textChannelOf, type RuntimeLocale, type TextChannel, type TextMedia } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
 import { resolveCallOutcome } from "./callOutcome";
 import { queueCallTranscriptEmailsInTransaction } from "./callTranscriptEmails";
-import { findOrCreateContactByPhone } from "./contacts";
+import { findOrCreateContactByPhone, nameContactInTransaction } from "./contacts";
 import { buildConversationSessionSummary, extractCallerContext, normalizeCallSummaryLocale, sanitizeGeneratedCallerName, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
 import { queueMessageTranslationInTransaction, queueTranslationInTransaction, saveCallTranslationsInTransaction, type TranslationOutcome } from "./conversationTranslations";
 import type { DomainContext } from "./context";
@@ -65,6 +65,7 @@ export async function loadCallSummaryInput(
       disposition: calls.disposition,
       contactId: calls.contactId,
       contactName: contacts.name,
+      profileName: contacts.whatsappProfileName,
       conversationLocale: conversations.locale,
       currentIntent: conversations.currentIntent,
       businessLocale: businesses.defaultLocale,
@@ -83,7 +84,7 @@ export async function loadCallSummaryInput(
     const session = (await tx.select({ summaryGeneratedAt: conversationSessions.summaryGeneratedAt, summary: conversationSessions.summary }).from(conversationSessions).where(and(eq(conversationSessions.businessId, input.businessId), eq(conversationSessions.callId, input.callId))).limit(1))[0];
     if (session?.summaryGeneratedAt) return undefined;
     const needsSummary = row.currentIntent !== "message_taking" && !FACTUAL_OUTCOME_KINDS.has(resolveCallOutcome({ persisted: session?.summary }).kind);
-    const needsCallerName = Boolean(row.contactId) && !row.contactName?.trim();
+    const needsCallerName = Boolean(row.contactId) && (!row.contactName?.trim() || row.contactName === row.profileName);
     const needsUnansweredQuestions = !(row.widgetId === PROSPECT_DEMO_WIDGET_ID || row.sessionPurpose === "prospect_demo" || row.prospectDemoId);
     if (!needsSummary && !needsCallerName && !needsUnansweredQuestions) return undefined;
     const transcript = await tx.select({ speaker: transcripts.speaker, text: transcripts.text }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, input.callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
@@ -123,16 +124,16 @@ export async function finalizeConversationSession(
     const transcript = await tx.select({ speaker: transcripts.speaker, text: transcripts.text }).from(transcripts).where(and(eq(transcripts.businessId, input.businessId), eq(transcripts.callId, input.callId), eq(transcripts.final, true))).orderBy(asc(transcripts.sequence));
     const locale = conversation.locale ?? (await tx.select({ defaultLocale: businesses.defaultLocale }).from(businesses).where(eq(businesses.id, input.businessId)).limit(1))[0]?.defaultLocale;
     const callerContext = extractCallerContext(transcript);
-    const callerName = sanitizeGeneratedCallerName(input.generated?.callerName, transcript) ?? callerContext.callerName;
+    const heardName = sanitizeGeneratedCallerName(input.generated?.callerName, transcript);
+    const callerName = heardName ?? callerContext.callerName;
     const factual = resolveCallOutcome({ persisted: existing?.summary });
     const summary = FACTUAL_OUTCOME_KINDS.has(factual.kind) ? factual : buildConversationSessionSummary({ ...conversation, locale: normalizeCallSummaryLocale(locale), generatedSummary: input.generated?.summary, disposition: call.disposition, transcript });
     const now = call.endedAt ?? new Date();
     const session = existing ?? (await tx.insert(conversationSessions).values({ businessId: input.businessId, conversationId: call.conversationId, callId: input.callId, channel: "voice", status: "open", startedAt: call.startedAt }).onConflictDoNothing({ target: conversationSessions.callId, where: sql`${conversationSessions.callId} is not null` }).returning({ id: conversationSessions.id }))[0];
     if (!session) return { finalized: false };
     await tx.update(conversationSessions).set({ status: "closed", closedAt: now, lastMessageAt: now, summaryGeneratedAt: new Date(), summaryKind: summary.kind, summary, updatedAt: new Date() }).where(and(eq(conversationSessions.id, session.id), eq(conversationSessions.businessId, input.businessId)));
-    if (call.contactId && callerName) {
-      await tx.update(contacts).set({ name: callerName, updatedAt: new Date() }).where(and(eq(contacts.id, call.contactId), eq(contacts.businessId, input.businessId), sql`${contacts.name} is null`));
-    }
+    // Without the model's reading, "I'm good" passes for a name.
+    if (call.contactId && callerName) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: call.contactId, name: callerName, guessed: !heardName });
     const summaryText = summary.kind === "summary" ? summary.summary : summary.kind === "message_taking" ? summary.summary : undefined;
     await tx.update(conversations).set({ ...closedConversation(new Date()), ...(summaryText ? { summary: summaryText } : {}), revision: sql`${conversations.revision} + 1` }).where(and(eq(conversations.id, call.conversationId), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: call.conversationId, dedupeKey: `conversation:${call.conversationId}:finalized:${session.id}`, payload: { type: "conversation.updated", entityId: call.conversationId } });
@@ -168,7 +169,9 @@ export async function getOrCreateConversation(
 }
 
 type MessageInput = {
-  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: "sms" | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  businessId: string; conversationId: string; body: string; direction: "inbound" | "outbound"; channel: TextChannel | "dashboard" | "web_chat"; providerMessageId?: string; aiGenerated?: boolean; userId?: string;
+  /** The pictures and files a customer's message came with, by their SIDs at Twilio. */
+  media?: ReadonlyArray<TextMedia> | undefined;
   /** compliance_reply: a confirmation an opt-out still lets through, as a STOP's or HELP's reply. */
   providerStatus?: "compliance_reply";
 };
@@ -188,12 +191,14 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     direction: input.direction,
     channel: input.channel,
     body: input.body,
+    media: input.media?.length ? input.media.map(({ sid, contentType }) => ({ sid, contentType })) : null,
     contentExpiresAt: retentionPlan ? contentExpiryForPlan(retentionPlan, "messages") : null,
     providerMessageId: input.providerMessageId,
     ...(input.userId ? { sentByUserId: input.userId } : {}),
     aiGenerated: input.aiGenerated ?? false,
     status: input.direction === "outbound" ? "queued" : "received",
-    ...(input.providerStatus ? { providerStatus: input.providerStatus } : {}),
+    // Saved in one transaction with the message it answers, so by that transaction's own time it could show above it.
+    ...(input.providerStatus ? { providerStatus: input.providerStatus, createdAt: sql`clock_timestamp()` } : {}),
   }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
   if (!message) return null;
   // A new message brings an archived conversation back to the Messages list.
@@ -208,7 +213,7 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     payload: { type: "message.upserted", entityId: message.id, conversationId: input.conversationId, direction: input.direction, aiGenerated: input.aiGenerated ?? false },
   });
   await queueMessageTranslationInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, messageId: message.id });
-  if (input.direction === "outbound" && input.channel === "sms") {
+  if (input.direction === "outbound" && isTextChannel(input.channel)) {
     await enqueueOutbox(tx, {
       topic: "sms.send",
       businessId: input.businessId,
@@ -250,16 +255,18 @@ async function refuseClosedChat(tx: DatabaseTransaction, input: { businessId: st
  * a website chat must be open, and a text must be one the worker would send
  * (see loadSmsReachInTransaction), so a reply the customer would never get is
  * refused with the reason instead of waiting forever. Locks the conversation,
- * so a website chat can't close while the reply is saved.
+ * so a website chat can't close while the reply is saved. Returns the channel
+ * the reply goes out on: a text in a WhatsApp chat goes on WhatsApp.
  */
-async function requireReachableConversation(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel: MessageInput["channel"] }): Promise<void> {
+async function requireReachableConversation(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel: MessageInput["channel"] }): Promise<MessageInput["channel"]> {
   const [conversation] = await tx.select({ channel: conversations.channel, status: conversations.status }).from(conversations).where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId))).limit(1).for("update");
   if (!conversation) throw Object.assign(new Error("Conversation not found."), { status: 404, code: "not_found" });
   if (conversation.channel === "web_chat" && conversation.status !== "open") await refuseClosedChat(tx, input);
-  if (input.channel === "sms") {
-    const reach = await loadSmsReachInTransaction(tx, input);
-    if (!reach.ok) throw smsHoldError(reach.reason);
-  }
+  if (!isTextChannel(input.channel)) return input.channel;
+  const channel = textChannelOf(conversation.channel);
+  const reach = await loadSmsReachInTransaction(tx, input);
+  if (!reach.ok) throw smsHoldError(reach.reason, channel);
+  return channel;
 }
 
 export async function appendMessage(
@@ -267,12 +274,13 @@ export async function appendMessage(
   input: MessageInput & { operatorAlert?: { eventKind: OperatorAlertEventKey; subject: string; body: string } },
 ): Promise<string> {
   const fromTeam = input.userId !== undefined && input.direction === "outbound";
+  let channel = input.channel;
   const { messageId, takeOver } = await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     if (input.userId) {
       await requireBusinessMembership(tx, { userId: input.userId, businessId: input.businessId, minimumRole: "scheduler" });
     }
-    if (fromTeam) await requireReachableConversation(tx, input);
-    const id = await insertMessageInTransaction(tx, input);
+    if (fromTeam) channel = await requireReachableConversation(tx, input);
+    const id = await insertMessageInTransaction(tx, { ...input, channel });
     if (!id) {
       if (input.providerMessageId) {
         const existing = (await tx.select({ id: messages.id }).from(messages).where(and(eq(messages.businessId, input.businessId), eq(messages.providerMessageId, input.providerMessageId))).limit(1))[0];
@@ -286,12 +294,12 @@ export async function appendMessage(
     // alongside them. In any text conversation, they answer a customer
     // waiting for a person, replies off too, so the conversation can come
     // back to the receptionist once they're quiet (teamHandBack.ts).
-    const takesOver = fromTeam && (input.channel === "web_chat" || input.channel === "sms");
-    const pauseAi = input.channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
+    const takesOver = fromTeam && (channel === "web_chat" || isTextChannel(channel));
+    const pauseAi = channel === "web_chat" || (takesOver && await textRepliesOnInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId }));
     const takeOver = takesOver ? await takeOverChatInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, userId: input.userId!, pauseAi }) : null;
     return { messageId: id, takeOver };
   });
-  if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel: input.channel, ...takeOver });
+  if (takeOver) await recordTakeOver(context, { businessId: input.businessId, conversationId: input.conversationId, channel, ...takeOver });
   return messageId;
 }
 
@@ -597,7 +605,7 @@ export async function loadWidgetChatHistory(
 const conversationFields = { conversationId: conversations.id, contactName: contacts.name, contactPhone: contacts.phone, visitorName: widgetVisitors.name, visitorEmail: widgetVisitors.email, channel: conversations.channel, conversationStatus: conversations.status, automationState: conversations.automationState, teamRequestedAt: conversations.teamRequestedAt, archivedAt: conversations.archivedAt, receptionistId: receptionistProfiles.id, receptionistName: receptionistProfiles.name };
 const answeredBy = recordReceptionistJoin(conversations.businessId, conversations.receptionistId);
 
-export type ConversationChannelFilter = "web_chat" | "sms";
+export type ConversationChannelFilter = "web_chat" | "sms" | "whatsapp";
 export type ConversationListFilters = { businessId: string; limit: number; offset: number; search?: string | undefined; channel?: ConversationChannelFilter | undefined; receptionistId?: string | undefined; archived: boolean };
 
 /**
@@ -618,7 +626,8 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
       eq(conversations.businessId, filters.businessId),
       filters.archived ? isNotNull(conversations.archivedAt) : isNull(conversations.archivedAt),
       filters.receptionistId ? eq(conversations.receptionistId, filters.receptionistId) : undefined,
-      filters.channel === "web_chat" ? eq(conversations.channel, "web_chat") : filters.channel === "sms" ? ne(conversations.channel, "web_chat") : undefined,
+      // SMS keeps every conversation answered by text, calls' voice messages included.
+      filters.channel === "sms" ? notInArray(conversations.channel, ["web_chat", "whatsapp"]) : filters.channel ? eq(conversations.channel, filters.channel) : undefined,
       filters.search ? or(...[contacts.name, contacts.phone, widgetVisitors.name, widgetVisitors.email, latest.body].map((column) => ilike(column, searchPattern(filters.search!)))) : undefined,
     ))
     .orderBy(desc(latest.createdAt), desc(conversations.id)).limit(filters.limit + 1).offset(filters.offset);

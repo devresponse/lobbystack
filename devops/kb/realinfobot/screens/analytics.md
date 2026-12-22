@@ -10,7 +10,7 @@ Also known as: reports, statistics, metrics, charts, call volume, missed calls, 
 
 ## What the Analytics screen is for
 
-Analytics turns your calls, messages and bookings into charts, so you can see how busy the business is, how calls end and how customers reach you. It covers phone calls, calls made from a web browser, text messages and website chats.
+Analytics turns your calls, messages and bookings into charts, so you can see how busy the business is, how calls end and how customers reach you. It covers phone calls, calls made from a web browser, text messages, WhatsApp messages and website chats.
 
 Choose the dates and how to group them at the top of the screen. The cards then show the totals for those dates, charts over time and how each number compares with the same number of days just before, so you can spot trends and see the effect of changes you make to the receptionist.
 
@@ -20,14 +20,14 @@ When the business has several AI agents, the screen shows all of them together. 
 
 - **Engagement Overview**: A chart with one line for **Calls** and one for **Messages**, counted in each interval of the dates you picked, such as each week. Point at it, or at the small chart on each number card below it, to see the numbers for one interval.
 - **Number of calls**: How many calls started in the dates you picked, phone and web calls alike. Below the total are the dates, a small chart over time and the change from the previous period.
-- **Number of messages**: How many messages were sent and received in those dates: texts and website chat messages from customers, the receptionist and your team, and the messages the receptionist took for your team during calls.
+- **Number of messages**: How many messages were sent and received in those dates: texts, WhatsApp and website chat messages from customers, the receptionist and your team, and the messages the receptionist took for your team during calls.
 - **Appointments booked**: How many appointments take place in those dates, counted by the time they are booked for, not the day they were made. Appointments that were cancelled later are included.
 - **Agent response time**: How long the receptionist took, on average, to reply after a customer wrote to it, such as in a website chat. Replies from your team don't count. Below it, a plus sign means slower replies than in the previous period and a minus sign means faster ones.
 
 ## What you see on the Analytics screen (continued)
 
 - **Call Outcomes**: How the calls in those dates ended. **Completed** calls connected and ended normally. **Transferred** calls are those the receptionist put through to your team, or tried to, however they ended. **Live** calls are still going on. **Missed** calls were missed, busy, went to voicemail, failed or never properly connected.
-- **Channels**: The share of calls and messages that came through each channel, in whole percentages that add up to 100 when there is any activity: **Phone call**, **Web call** for calls made from a web browser such as through your website widget, **SMS** and **Website chat**. A message counts with the conversation it belongs to, so your team's replies count with the text or chat they answer, and a message the receptionist takes during any call counts under **Phone call**. **Other** appears only when some activity doesn't fit any of these.
+- **Channels**: The share of calls and messages that came through each channel, in whole percentages that add up to 100 when there is any activity: **Phone call**, **Web call** for calls made from a web browser such as through your website widget, **SMS**, **Website chat** and, once your business has had WhatsApp messages, **WhatsApp**. A message counts with the conversation it belongs to, so your team's replies count with the text or chat they answer, and a message the receptionist takes during any call counts under **Phone call**. **Other** appears only when some activity doesn't fit any of these.
 
 ## Dates and interval, on the Analytics screen
 

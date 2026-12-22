@@ -62,7 +62,8 @@ async function seed(db: pg.Client) {
     ($4, $5, 'pstn', 'completed', now(), now() + interval '1 minute', 60)`,
     [alder, `CA${id()}`, `web-${id()}`, birch, `CA${id()}`]);
   await run("insert into conversations (id, business_id, channel) values ($1, $2, 'web_chat')", [chat, alder]);
-  await run("insert into messages (business_id, conversation_id, direction, channel, body) values ($1, $2, 'outbound', 'sms', 'never shown')", [alder, chat]);
+  // WhatsApp messages count with the texts (docs/features/whatsapp.md).
+  await run("insert into messages (business_id, conversation_id, direction, channel, body) values ($1, $2, 'outbound', 'sms', 'never shown'), ($1, $2, 'outbound', 'whatsapp', 'never shown')", [alder, chat]);
   return { tag, plan, alder, birch, owner, member, plumber };
 }
 
@@ -109,11 +110,11 @@ describe.skipIf(!testUrl)("the panel's questions, asked as lobbystack_control", 
       expect(totals.businesses).toBeGreaterThanOrEqual(2);
       expect(totals.callsThisMonth).toBeGreaterThanOrEqual(3);
       expect(await queries.monthlyActivity(db)).toHaveLength(12);
-      expect((await queries.monthlyActivity(db, { businessId: alder })).at(-1)).toEqual({ month, newBusinesses: 1, newAccounts: 2, calls: 2, minutes: 4, texts: 1, chats: 1, bookings: 0 });
+      expect((await queries.monthlyActivity(db, { businessId: alder })).at(-1)).toEqual({ month, newBusinesses: 1, newAccounts: 2, calls: 2, minutes: 4, texts: 2, chats: 1, bookings: 0 });
       expect(await queries.recentAccounts(db, 100)).toEqual(expect.arrayContaining([expect.objectContaining({ email: `owner-${tag}@example.com`, businesses: `Alder Dental ${tag}` })]));
 
       const usage = await queries.usageByBusiness(db, month, 10_000);
-      expect(usage.find((row) => row.id === alder)).toMatchObject({ calls: 2, minutes: 4, texts: 1, chats: 1, voice_seconds_used: 600, overage_spend_cents: 250, blocked: true });
+      expect(usage.find((row) => row.id === alder)).toMatchObject({ calls: 2, minutes: 4, texts: 2, chats: 1, voice_seconds_used: 600, overage_spend_cents: 250, blocked: true });
       expect(usage.find((row) => row.id === birch)).toMatchObject({ calls: 1, minutes: 1, voice_seconds_used: null, blocked: false });
       expect(await queries.usageByBusiness(db, "2026-13")).toEqual([]);
 
@@ -218,9 +219,9 @@ describe.skipIf(!testUrl)("the panel's questions, asked as lobbystack_control", 
       expect(activity.failedCalls).toBeGreaterThanOrEqual(1);
       expect(activity.openCalls).toBeGreaterThanOrEqual(1);
       expect(activity.stuckCalls).toBeGreaterThanOrEqual(1);
-      expect(activity.texts).toBeGreaterThanOrEqual(3);
-      expect(activity.failedTexts).toBeGreaterThanOrEqual(1);
-      expect(activity.stuckTexts).toBeGreaterThanOrEqual(1);
+      expect(activity.texts).toBeGreaterThanOrEqual(6);
+      expect(activity.failedTexts).toBeGreaterThanOrEqual(2);
+      expect(activity.stuckTexts).toBeGreaterThanOrEqual(2);
       expect(activity.chats).toBeGreaterThanOrEqual(1);
     }, async (db, { alder, birch }) => {
       await db.query(`insert into calls (business_id, provider_call_id, transport, status, started_at, ended_at) values
@@ -231,7 +232,9 @@ describe.skipIf(!testUrl)("the panel's questions, asked as lobbystack_control", 
       const conversation = (await db.query<{ id: string }>("select id from conversations where business_id = $1 limit 1", [alder])).rows[0]?.id;
       await db.query(`insert into messages (business_id, conversation_id, direction, channel, body, status, created_at) values
         ($1, $2, 'outbound', 'sms', 'never shown', 'failed', now() - interval '2 hours'),
-        ($1, $2, 'outbound', 'sms', 'never shown', 'queued', now() - interval '20 minutes')`, [alder, conversation]);
+        ($1, $2, 'outbound', 'whatsapp', 'never shown', 'undelivered', now() - interval '2 hours'),
+        ($1, $2, 'outbound', 'sms', 'never shown', 'queued', now() - interval '20 minutes'),
+        ($1, $2, 'outbound', 'whatsapp', 'never shown', 'queued', now() - interval '20 minutes')`, [alder, conversation]);
     });
   });
 

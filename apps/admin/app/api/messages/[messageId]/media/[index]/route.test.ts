@@ -68,13 +68,22 @@ describe("GET /api/messages/{messageId}/media/{index}", () => {
   });
 
   it("offers any other file as a download, never as its own type", async () => {
-    for (const [contentType, fileName] of [["video/mp4", "file-1.mp4"], ["text/vcard", "file-1.vcf"], ["text/html", "file-1"], ["image/svg+xml", "file-1"]] as const) {
+    for (const [contentType, fileName] of [["video/mp4", "file-1.mp4"], ["text/vcard", "file-1.vcf"], ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "file-1.docx"], ["application/vnd.ms-excel", "file-1.xls"], ["text/html", "file-1"], ["image/svg+xml", "file-1"]] as const) {
       mocks.load.mockResolvedValueOnce({ messageSid, mediaSid, contentType });
       const response = await get("0");
       expect(response.headers.get("content-type"), contentType).toBe("application/octet-stream");
       expect(response.headers.get("content-disposition"), contentType).toBe(`attachment; filename="${fileName}"`);
       expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     }
+  });
+
+  it("passes on the largest file WhatsApp takes, 16 MB", async () => {
+    mocks.load.mockResolvedValueOnce({ messageSid, mediaSid, contentType: "video/mp4" });
+    mocks.fetchMedia.mockImplementationOnce(async ({ maxBytes }: { maxBytes: number }) => {
+      if (16 * 1024 * 1024 > maxBytes) throw new TwilioMediaTooLargeError(maxBytes);
+      return { body: picture, contentType: "video/mp4" };
+    });
+    expect((await get("0")).status).toBe(200);
   });
 
   it("answers 404 for a place that can't hold a file or an id that can't be a message, before reading anything", async () => {

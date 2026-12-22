@@ -4,7 +4,7 @@ import type { TextPicture, TextReplyWriter, TextReplyWriting } from "@lobbystack
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, unansweredTextAlert, type DomainContext, type TextReplyFailure, type TextReplyInterrupted, type TextReplyWork } from "@lobbystack/domain";
 import type { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
-import { isTextRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, TEXT_REPLY_MAX_AGE_MS, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot, type TextChannel } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -17,8 +17,9 @@ import { businessIdOrThrow } from "./jobInput";
 // texts and runs the receptionist. While the reply to an older text of the
 // conversation is still being written, it waits a few seconds first, so it
 // reads what that reply said and did. Until the model runs, a failed try is
-// tried again, and the last one alerts the team and gives the segment back.
-// The model runs once: its tools may have booked an appointment or taken a
+// tried again, for about 3 hours, so a text rides out a database outage: one
+// too old to answer by then goes to the team, and so does one whose last try
+// failed. The model runs once: its tools may have booked an appointment or taken a
 // message, so what came of it is saved with short retries of its own and the
 // job never runs the model again. The text's run is marked writing just
 // before the model runs, so a try that stopped while it wrote, as when the
@@ -26,15 +27,17 @@ import { businessIdOrThrow } from "./jobInput";
 // and the team takes over, instead of running the model again. Where the worker's
 // AI_TEXT_REPLIES_PICTURES is on, the pictures the customer texted since the
 // last reply are fetched from Twilio for the model to look at
-// (docs/features/sms.md#let-the-receptionist-read-pictures). Its log lines
-// name the business, the conversation and the text, never the words, the
-// number, a picture or a package's link.
+// (docs/features/sms.md#let-the-receptionist-read-pictures). A WhatsApp
+// message runs through the same job and queue, by its own switch, and shows
+// the customer that a reply is on its way (docs/features/whatsapp.md). Its log
+// lines name the business, the conversation and the text, never the words,
+// the number, a picture or a package's link.
 
 type Dependencies = {
   domain: DomainContext;
   textReplyWriter?: TextReplyWriter | undefined;
-  /** Fetches the pictures the receptionist looks at. Without it, it says it couldn't open them. */
-  twilio?: Partial<Pick<TwilioProvider, "fetchMessageMedia">> | undefined;
+  /** Fetches the pictures the receptionist looks at, and shows on WhatsApp that it is writing. Without it, it says it couldn't open them. */
+  twilio?: Partial<Pick<TwilioProvider, "fetchMessageMedia" | "showTyping">> | undefined;
   saveRetryDelaysMs?: readonly number[] | undefined;
 };
 
@@ -47,10 +50,11 @@ const SAVE_RETRY_DELAYS_MS = [250, 1000, 4000] as const;
 /** How long a text waits, each time, while the reply to an older text of its conversation is still being written. */
 const OLDER_REPLY_WAIT_MS = 3_000;
 
-type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
-type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId">;
+type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null; channel: TextChannel };
+type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId"> & Partial<Pick<RunKeys, "channel">>;
 
-const logIds = (keys: RunKeys): LogIds => ({ businessId: keys.businessId, conversationId: keys.conversationId, messageId: keys.messageId });
+/** What a log line names the text by, with the channel when it isn't a text. */
+const logIds = (keys: RunKeys): LogIds => ({ businessId: keys.businessId, conversationId: keys.conversationId, messageId: keys.messageId, ...(keys.channel === "whatsapp" ? { channel: keys.channel } : {}) });
 
 const sleep = async (ms: number) => await new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -83,15 +87,15 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   try {
     work = await loadTextReplyWork(dependencies.domain, { businessId, messageId, hasMedia, now });
   } catch (error) {
-    // The text can't even be read, so there's no run to record: the last try alerts the team as a text did before replies.
-    if (execution.isFinalAttempt !== false) {
+    // The text can't even be read, so there's no run to record: the last try, or one too late to answer it, alerts the team as a text did before replies.
+    if (execution.isFinalAttempt !== false || now.getTime() - (execution.queuedAtMs ?? now.getTime()) > TEXT_REPLY_MAX_AGE_MS) {
       await queueOperatorAlert(dependencies.domain, unansweredTextAlert(businessId, messageId)).catch(() => undefined);
       logEvent("warn", "text_reply.failed", { businessId, messageId, reason: "job_failed" });
     }
     throw error;
   }
   if (!work) return { status: "skipped", entityId: messageId };
-  const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId };
+  const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId, channel: work.channel };
   // An earlier try stopped while the model wrote: its tools may have acted, so the model never runs again.
   if ("interrupted" in work) return await recordFailure(dependencies, keys, "interrupted");
   // The reply to an older text is still being written: wait for it, so the two never run side by side and this one reads what it did.
@@ -104,7 +108,7 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   let pictures: TextPicture[] | undefined;
   try {
     const picturesEnabled = textRepliesReadPictures(process.env);
-    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
+    const decision = decideTextReply({ ...work.decision, enabled: isChannelRepliesEnabled(work.channel, process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
     if (!decision.answer || !writer) {
       const reason = decision.answer ? "no_model" : decision.reason;
       const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
@@ -205,16 +209,31 @@ async function loadPictures(dependencies: Dependencies, keys: RunKeys, work: Tex
 }
 
 /**
+ * Shows the customer on WhatsApp that a reply is being written, for up to 25
+ * seconds or until it comes, and marks their message read. The reply never
+ * waits for it or fails with it.
+ */
+function showTyping(dependencies: Dependencies, keys: RunKeys, work: TextReplyWork): void {
+  if (work.channel !== "whatsapp" || !work.providerMessageId) return;
+  dependencies.twilio?.showTyping?.({ messageSid: work.providerMessageId })
+    .catch((error: unknown) => logEvent("info", "text_reply.typing_unavailable", { ...logIds(keys), reason: error instanceof Error ? error.message : "unknown" }));
+}
+
+/**
  * Runs the receptionist once and saves what came of it. A save that fails on
  * every retry is reported and recorded as a failure, which alerts the team:
  * trying the job again would run the model, and its tools, a second time. A
  * writer that throws is a failure the job never tries again for that reason.
+ * With the database out altogether that failure can't be recorded either, and
+ * the job fails: its next try finds the text marked as being written, so it
+ * tells the team (interrupted) and leaves the model alone.
  */
 async function answerText(dependencies: Dependencies & { textReplyWriter: TextReplyWriter }, input: { keys: RunKeys; work: TextReplyWork; snapshot: BusinessContextSnapshot; pictures: TextPicture[] | undefined }): Promise<JobResult> {
   const { keys, work, snapshot, pictures } = input;
   const packageLinkUrl = textedPackageLinkUrl();
   // The files of the customer's texts since the last reply, at least one when Twilio said this text came with one.
   const files = Math.max(work.unansweredFiles, work.decision.text.hasMedia ? 1 : 0);
+  showTyping(dependencies, keys, work);
   let writing: TextReplyWriting;
   try {
     writing = await dependencies.textReplyWriter.write({
@@ -224,13 +243,14 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
       hasMedia: files > (pictures?.length ?? 0),
       ...(pictures ? { pictures } : {}),
       ...(packageLinkUrl ? { packageLinkUrl } : {}),
-      textConsent: work.textConsent,
+      // A WhatsApp chat asks nothing about texts: a booking there promises none.
+      ...(work.channel === "whatsapp" ? { channel: work.channel } : { textConsent: work.textConsent }),
       ...(work.textCode ? { textCode: work.textCode } : {}),
     });
   } catch (error) {
     // writeTextReply never throws, but another writer may have, after its model ran.
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "write_reply" }).catch(() => undefined);
-    return await recordFailure(dependencies, keys, "generation_failed").catch(() => ({ status: "completed" as const, entityId: keys.messageId }));
+    return await recordFailure(dependencies, keys, "generation_failed");
   }
   if (writing.failure) {
     const { error, ...failure } = writing.failure;
@@ -242,10 +262,11 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   } catch (error) {
     logEvent("error", "text_reply.unsaved", { ...logIds(keys), outcome: writing.outcome.kind, errorType: error instanceof Error ? error.name : typeof error });
     void reportError(error, { operation: TEXT_REPLY_OPERATION, ...logIds(keys), stage: "save_reply" }).catch(() => undefined);
-    // So the team still hears of the text, and of what the receptionist did, unless the database is out altogether.
-    await recordFailure(dependencies, keys, "save_failed", { acted: writing.acted, tools: writing.toolNames }).catch(() => undefined);
+    // So the team still hears of the text, and of what the receptionist did.
+    await recordFailure(dependencies, keys, "save_failed", { acted: writing.acted, tools: writing.toolNames });
+  } finally {
+    await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
   }
-  await recordGeneration(dependencies.domain, { keys, writing, snapshot, replyMessageId });
   return { status: "completed", entityId: keys.messageId };
 }
 
@@ -315,7 +336,7 @@ async function recordGeneration(domain: DomainContext, input: { keys: RunKeys; w
     ...writing.trace,
     businessId: keys.businessId,
     kind: "chat_reply",
-    channel: "sms",
+    channel: keys.channel,
     conversationId: keys.conversationId,
     messageId,
     model: writing.usage.model,

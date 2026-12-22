@@ -113,6 +113,7 @@
               "integrations/overview",
               "integrations/google-calendar",
               "integrations/sms",
+              "integrations/whatsapp",
               "integrations/webhooks",
               {
                 "group": "Settings",
@@ -240,6 +241,7 @@
               "fr/integrations/overview",
               "fr/integrations/google-calendar",
               "fr/integrations/sms",
+              "fr/integrations/whatsapp",
               "fr/integrations/webhooks",
               {
                 "group": "Réglages",
@@ -370,6 +372,7 @@
               "es/integrations/overview",
               "es/integrations/google-calendar",
               "es/integrations/sms",
+              "es/integrations/whatsapp",
               "es/integrations/webhooks",
               {
                 "group": "Configuración",

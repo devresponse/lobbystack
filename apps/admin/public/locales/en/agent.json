@@ -409,13 +409,19 @@
       "hint": "Your receptionist answers the texts customers send your business number, the way it answers website chats. A text from your team takes the conversation over. Resume AI in Messages gives it back, and so does a customer's text once your team has been quiet in the conversation for 12 hours.",
       "noCanadianNumber": "Your receptionist answers texts only from a Canadian local number of your own, and your business doesn't text from one yet.",
       "phoneNumberLink": "Get a number",
-      "keptWithTeam_one": "Saved. {{count}} conversation your team texted in during the last 12 hours stays with your team.",
-      "keptWithTeam_other": "Saved. The {{count}} conversations your team texted in during the last 12 hours stay with your team."
+      "keptWithTeam_one": "Saved. {{count}} conversation your team wrote in during the last 12 hours stays with your team.",
+      "keptWithTeam_other": "Saved. The {{count}} conversations your team wrote in during the last 12 hours stay with your team."
+    },
+    "answerWhatsapp": {
+      "label": "Answer WhatsApp",
+      "hint": "Your receptionist answers the messages customers send {{number}} on WhatsApp from Canadian and US numbers, the way it answers texts, and follows its SMS instructions there too. It leaves the others to your team. A message from your team takes the chat over. Resume AI in Messages gives it back, and so does a customer's message once your team has been quiet in the chat for 12 hours."
     },
     "receptionistTexts": {
       "label": "Answer its texts",
       "hint": "While Answer texts is on, this AI agent answers the texts that come to it. Switch it off to leave them to your team.",
-      "businessOff": "Answer texts is off, under Shared by every AI agent, so your team answers every text for now."
+      "whatsapp": "While answering is on for texts or WhatsApp, this AI agent answers the messages that come to it there. Switch it off to leave them to your team.",
+      "businessOff": "Answer texts is off, under Shared by every AI agent, so your team answers every text for now.",
+      "whatsappBusinessOff": "Answering is off for texts and WhatsApp, under Shared by every AI agent, so your team answers every message for now."
     },
     "greeting": {
       "label": "Greeting",

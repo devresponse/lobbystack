@@ -15,10 +15,10 @@ afterEach(async () => {
   clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals();
 });
 type CallTranscriptState = { available: boolean; unavailableReason: "turned_off" | "owners_and_admins_only" | null; recipients: "nobody" | "owners_and_admins" | "team"; content: "summary" | "transcript"; canEdit: boolean };
-function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false, textReplies = false) {
+function setup(reason: "phone_unverified" | "sender_missing" | null = null, widgetOnly = false, smsConsent = false, callTranscript?: CallTranscriptState, packages = false, textReplies = false, whatsapp = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business-1", active: true }] });
-  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
+  let preferences = { emailEnabled: true, smsEnabled: false, smsConsent, canUseSms: reason === null, smsUnavailableReason: reason, whatsapp, eventPreferences: { ...Object.fromEntries(["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "widgetChat", "widgetChatLimit", "liveChatRequest", "smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"].map(key => [key, { email: true, sms: false }])), callTranscript: { email: false, sms: false } }, dailySummaryEnabled: false, dailySummarySendTime: null, ...(callTranscript ? { callTranscript } : {}) };
   client.setQueryData(["notification-preferences", "business-1"], preferences);
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     // The server records consent and turns SMS on when it approves the code.
@@ -221,10 +221,20 @@ describe("the alerts where the receptionist answers texts", () => {
     expect(await screen.findByText("notifications.events.pausedSms.answeredDescription")).toBeTruthy();
     expect(screen.queryByText("notifications.events.pausedSms.description")).toBeNull();
   });
+  it("names WhatsApp in each alert its messages send, for a business with a number there", async () => {
+    // Someone who doesn't use texts would otherwise turn off the alert for a WhatsApp customer asking for a person.
+    setup(null, false, false, undefined, false, false, true);
+    for (const event of ["voiceMessage", "pausedSms", "smsFailed", "aiReplyFailed"]) expect(await screen.findByText(`notifications.events.${event}.whatsappDescription`)).toBeTruthy();
+    // A screen reader says only the title on each checkbox.
+    expect(screen.getByRole("checkbox", { name: "notifications.sources.email.title - notifications.events.pausedSms.whatsappTitle" })).toBeTruthy();
+    expect(screen.queryByText(/^notifications\.events\.(voiceMessage|pausedSms|smsFailed|aiReplyFailed)\.(title|description|answeredDescription)$/)).toBeNull();
+    expect(screen.getByText("notifications.events.transferFailed.description")).toBeTruthy();
+  });
   it("leaves both as they were where the deployment doesn't answer texts", async () => {
     setup();
     expect(await screen.findByText("notifications.events.pausedSms.description")).toBeTruthy();
     expect(screen.queryByRole("checkbox", { name: email })).toBeNull();
+    expect(screen.queryByText(/whatsapp/i)).toBeNull();
   });
   it("stays out of the website widget's notification settings", async () => {
     setup(null, true, false, undefined, false, true);

@@ -20,6 +20,8 @@ export * from "./infoPackages";
 export * from "./textReplies";
 export { CALL_SUMMARIES_CONCURRENCY_DEFAULT, CALL_SUMMARIES_CONCURRENCY_MAX, SURVEY_ANSWERS_CONCURRENCY_DEFAULT, SURVEY_ANSWERS_CONCURRENCY_MAX, callSummariesConcurrency, callSummariesConcurrencyErrors, surveyAnswersConcurrency, surveyAnswersConcurrencyErrors } from "./queueSlots";
 export * from "./textMedia";
+export * from "./textChannels";
+export * from "./whatsapp";
 export { csvCell, csvDocument, type CsvCell } from "./csv";
 export * from "./branding";
 export * from "./brandLinks";
@@ -547,7 +549,7 @@ export * from "./receptionistLocations";
 export * from "./businessDetails";
 
 export { OPERATOR_SMS_ACCEPTED_DISCLOSURE_VERSIONS, OPERATOR_SMS_DISCLOSURE_TEMPLATE, OPERATOR_SMS_DISCLOSURE_VERSION, operatorSmsDisclosureText } from "./operatorSmsConsent";
-export { CARRIER_FILTERED_ERROR_CODE, canTextNumber, deliveryProviderStatus, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";
+export { CARRIER_FILTERED_ERROR_CODE, WHATSAPP_WINDOW_ERROR_CODE, canTextNumber, deliveryProviderStatus, failedSmsProviderStatus, permanentSmsErrorCode, smsErrorCode, smsFailureReason, type SmsFailure, type SmsFailureReason, type SmsHoldReason } from "./smsReach";
 
 export { DASHBOARD_TEST_CALL_WIDGET_ID, PROSPECT_DEMO_WIDGET_ID } from "./testCall";
 export { withoutSoundTags } from "./transcript";

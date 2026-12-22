@@ -30,6 +30,7 @@
     "text": "Send a text",
     "textTo": "Text {{phone}}",
     "textCode": "Text {{code}} to {{phone}}",
+    "whatsapp": "Message us on WhatsApp",
     "directions": "Directions",
     "website": "Website",
     "share": "Share",
@@ -109,6 +110,8 @@
   "footer": {
     "disclosure": "{{name}}'s calls and chats are answered by an AI receptionist.",
     "disclosureTexts": "{{name}}'s calls, chats and texts are answered by an AI receptionist.",
+    "disclosureWhatsapp": "{{name}}'s calls, chats and WhatsApp messages are answered by an AI receptionist.",
+    "disclosureTextsWhatsapp": "{{name}}'s calls, chats, texts and WhatsApp messages are answered by an AI receptionist.",
     "personAnyTime": "Ask for a person at any time.",
     "personDuringHours": "Ask for a person during opening hours.",
     "answeredBy": "Answered by",

@@ -23,7 +23,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
   return (
     <>
       <h1>Usage</h1>
-      <p className="lead">What every business did in a UTC month: calls, texts, website chats and bookings, beside what billing counted against its plan.</p>
+      <p className="lead">What every business did in a UTC month: calls, texts (WhatsApp messages included), website chats and bookings, beside what billing counted against its plan.</p>
       <nav className="pills" aria-label="Month">
         {[...months].reverse().map((row) => (
           <Link key={row.month} href={`/usage?month=${row.month}`} aria-current={row.month === month ? "page" : undefined}>
@@ -101,8 +101,8 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
         )}
         <p className="note">
           Billed voice minutes, alert texts, transfers and chat units are what billing counted against each plan; a dash means billing kept no count that month. AI replies are the
-          SMS segments of the receptionist&apos;s replies to texts, which stop at the plan&apos;s allowance and are never billed past it. Stopped means a plan&apos;s limit ran out and
-          something was turned away, or the receptionist stopped answering texts.
+          SMS segments of the receptionist&apos;s replies to texts, and one for each on WhatsApp, which stop at the plan&apos;s allowance and are never billed past it. Stopped means a
+          plan&apos;s limit ran out and something was turned away, or the receptionist stopped answering texts and WhatsApp messages.
         </p>
       </Panel>
     </>

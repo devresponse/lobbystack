@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { appointments, auditLogs, calls, contacts, conversations, enqueueOutbox, messages, searchPattern, services, smsConsentEvents, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
@@ -7,8 +7,22 @@ import { contactHistoryInTransaction, deleteCallInTransaction, isCallerOnlyConta
 import { contactPasscodeStatusInTransaction } from "./contactPasscodes";
 import type { DomainContext } from "./context";
 
+/** The profile name to keep on a contact someone names: none when it's the same, since a name equal to it counts as the profile's (whatsapp/contacts.ts). */
+export const profileNameBeside = (name: string): SQL => sql`nullif(${contacts.whatsappProfileName}, ${name})`;
+
 /**
- * The business's contact for this phone, created when missing. A text and a
+ * Names a contact as they said on a call or for a booking, unless they have a
+ * name. Their WhatsApp profile's isn't one, since people set it to anything,
+ * except to a guess, which fills only an empty name.
+ */
+export async function nameContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; contactId: string; name: string; guessed?: boolean }): Promise<void> {
+  const unnamed = or(isNull(contacts.name), input.guessed ? undefined : eq(contacts.name, contacts.whatsappProfileName));
+  await tx.update(contacts).set({ name: input.name, whatsappProfileName: profileNameBeside(input.name), updatedAt: new Date() }).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId), unnamed));
+}
+
+/**
+ * The business's contact for this phone, created when missing, and named when
+ * a name is given and they have none (nameContactInTransaction). A text and a
  * call (or two texts) from a new number can race here: the second insert waits
  * on the unique (business_id, phone) index, does nothing, and reads the row the
  * first one committed instead of failing the whole request.
@@ -17,12 +31,14 @@ export async function findOrCreateContactByPhone(tx: DatabaseTransaction, input:
   const columns = { id: contacts.id, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt };
   const find = async () => (await tx.select(columns).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.phone, input.phone))).limit(1))[0];
   const found = await find();
-  if (found) return { contact: found, created: false };
-  const [inserted] = await tx.insert(contacts).values({ businessId: input.businessId, phone: input.phone, name: input.name }).onConflictDoNothing().returning(columns);
-  if (inserted) return { contact: inserted, created: true };
-  const raced = await find();
-  if (!raced) throw new Error("Contact could not be created.");
-  return { contact: raced, created: false };
+  if (!found) {
+    const [inserted] = await tx.insert(contacts).values({ businessId: input.businessId, phone: input.phone, name: input.name }).onConflictDoNothing().returning(columns);
+    if (inserted) return { contact: inserted, created: true };
+  }
+  const contact = found ?? await find();
+  if (!contact) throw new Error("Contact could not be created.");
+  if (input.name) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: contact.id, name: input.name });
+  return { contact, created: false };
 }
 
 /** Where a block or unblock came from, kept in its audit row. */
@@ -73,11 +89,11 @@ export async function setContactBlockInTransaction(
  * between phone and web calls. Website chats carry their contact on the
  * conversation, so a widget visitor linked to the contact later adds nothing.
  */
-function contactChannelsSql(businessId: string) {
+function contactChannelsSql(businessId: string, contactId: SQL = sql`"contacts"."id"`) {
   return sql<string[]>`array(
-    select "channel_calls"."transport" from "calls" as "channel_calls" where "channel_calls"."contact_id" = "contacts"."id" and "channel_calls"."business_id" = ${businessId}
+    select "channel_calls"."transport" from "calls" as "channel_calls" where "channel_calls"."contact_id" = ${contactId} and "channel_calls"."business_id" = ${businessId}
     union
-    select "channel_conversations"."channel" from "conversations" as "channel_conversations" where "channel_conversations"."contact_id" = "contacts"."id" and "channel_conversations"."business_id" = ${businessId} and "channel_conversations"."channel" <> 'voice'
+    select "channel_conversations"."channel" from "conversations" as "channel_conversations" where "channel_conversations"."contact_id" = ${contactId} and "channel_conversations"."business_id" = ${businessId} and "channel_conversations"."channel" <> 'voice'
     order by 1
   )`;
 }
@@ -91,6 +107,14 @@ function contactConversationIdsSql(businessId: string, contactId: SQL) {
   return sql`(select "owned_conversations"."id" from "conversations" as "owned_conversations" where "owned_conversations"."business_id" = ${businessId} and "owned_conversations"."contact_id" = ${contactId})`;
 }
 
+/**
+ * A page of the business's contacts, latest activity first: by
+ * contacts.last_activity_at, which database triggers keep (migration 0197),
+ * in the order of contacts_business_last_activity_idx. A contact whose time a
+ * migration hasn't filled in yet comes last and shows its creation until the
+ * worker's next pass fills it in. Calls, messages, appointments and channels
+ * are counted only for the rows on the page.
+ */
 export async function listContacts(
   context: DomainContext,
   input: { userId: string; businessId: string; search?: string; limit?: number; offset?: number; /** Only blocked contacts. */ blocked?: boolean },
@@ -101,15 +125,7 @@ export async function listContacts(
     const offset = Math.max(Math.trunc(input.offset ?? 0), 0);
     const search = input.search?.trim();
     const filter = and(eq(contacts.businessId, input.businessId), ...(search ? [or(...[contacts.name, contacts.phone, contacts.email].map((column) => ilike(column, searchPattern(search))))!] : []), ...(input.blocked ? [isNotNull(contacts.operatorBlockedAt)] : []));
-    const contactConversationIds = contactConversationIdsSql(input.businessId, sql`"contacts"."id"`);
-    // Match the original contact activity order; profile edits are not interactions.
-    const lastInteractionAt = sql<Date>`greatest(
-      ${contacts.createdAt},
-      (select max("activity_calls"."started_at") from "calls" as "activity_calls" where "activity_calls"."contact_id" = "contacts"."id" and "activity_calls"."business_id" = ${input.businessId}),
-      (select max("activity_messages"."created_at") from "messages" as "activity_messages" where "activity_messages"."business_id" = ${input.businessId} and "activity_messages"."conversation_id" in ${contactConversationIds}),
-      (select max("activity_appointments"."starts_at") from "appointments" as "activity_appointments" where "activity_appointments"."contact_id" = "contacts"."id" and "activity_appointments"."business_id" = ${input.businessId} and "activity_appointments"."starts_at" <= now())
-    )`;
-    const rows = await tx.select({
+    const page = tx.select({
       id: contacts.id,
       name: contacts.name,
       phone: contacts.phone,
@@ -122,12 +138,30 @@ export async function listContacts(
       operatorBlockedAt: contacts.operatorBlockedAt,
       createdAt: contacts.createdAt,
       updatedAt: contacts.updatedAt,
-      lastInteractionAt,
-      callCount: sql<number>`(select count(*) from "calls" as "contact_calls" where "contact_calls"."contact_id" = "contacts"."id" and "contact_calls"."business_id" = ${input.businessId})`,
+      lastActivityAt: contacts.lastActivityAt,
+    }).from(contacts).where(filter).orderBy(sql`${contacts.lastActivityAt} desc nulls last`, asc(contacts.id)).limit(limit + 1).offset(offset).as("page");
+    const pageId = sql`"page"."id"`;
+    const contactConversationIds = contactConversationIdsSql(input.businessId, pageId);
+    const rows = await tx.select({
+      id: page.id,
+      name: page.name,
+      phone: page.phone,
+      email: page.email,
+      timezone: page.timezone,
+      preferredLocale: page.preferredLocale,
+      smsConsentStatus: page.smsConsentStatus,
+      smsConsentUpdatedAt: page.smsConsentUpdatedAt,
+      smsConsentSource: page.smsConsentSource,
+      operatorBlockedAt: page.operatorBlockedAt,
+      createdAt: page.createdAt,
+      updatedAt: page.updatedAt,
+      // Profile edits are not interactions.
+      lastInteractionAt: sql<Date>`coalesce(${page.lastActivityAt}, ${page.createdAt})`,
+      callCount: sql<number>`(select count(*) from "calls" as "contact_calls" where "contact_calls"."contact_id" = ${pageId} and "contact_calls"."business_id" = ${input.businessId})`,
       messageCount: sql<number>`(select count(*) from "messages" as "contact_messages" where "contact_messages"."business_id" = ${input.businessId} and "contact_messages"."conversation_id" in ${contactConversationIds})`,
-      appointmentCount: sql<number>`(select count(*) from "appointments" as "contact_appointments" where "contact_appointments"."contact_id" = "contacts"."id" and "contact_appointments"."business_id" = ${input.businessId})`,
-      channels: contactChannelsSql(input.businessId),
-    }).from(contacts).where(filter).orderBy(desc(lastInteractionAt), asc(contacts.id)).limit(limit + 1).offset(offset);
+      appointmentCount: sql<number>`(select count(*) from "appointments" as "contact_appointments" where "contact_appointments"."contact_id" = ${pageId} and "contact_appointments"."business_id" = ${input.businessId})`,
+      channels: contactChannelsSql(input.businessId, pageId),
+    }).from(page).orderBy(sql`${page.lastActivityAt} desc nulls last`, asc(page.id));
     const total = await tx.select({ count: count() }).from(contacts).where(filter);
     return { contacts: rows.slice(0, limit), pagination: { limit, offset, total: Number(total[0]?.count ?? 0), hasNext: rows.length > limit } };
   });

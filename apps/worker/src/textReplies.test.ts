@@ -39,7 +39,7 @@ const conversationId = randomUUID();
 const messageId = randomUUID();
 const receptionistId = randomUUID();
 const replyMessageId = randomUUID();
-const keys = { businessId, conversationId, messageId, receptionistId };
+const keys = { businessId, conversationId, messageId, receptionistId, channel: "sms" as const };
 const ids = { businessId, conversationId, messageId };
 const texter = "+14165550134";
 const number = "+16045550199";
@@ -51,6 +51,8 @@ function job(payload: Record<string, unknown> = { messageId, hasMedia: false, to
 function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
   return {
     messageId,
+    channel: "sms",
+    providerMessageId: null,
     conversationId,
     receptionistId,
     texterPhone: texter,
@@ -324,6 +326,15 @@ describe("sms.answer", () => {
     expect(textReplyWriter.write).not.toHaveBeenCalled();
   });
 
+  it("tells the team of a text that can't be read once it's too late to answer it, though the job is tried for hours", async () => {
+    vi.mocked(loadTextReplyWork).mockRejectedValue(new Error("statement timeout"));
+    const queuedMinutesAgo = (minutes: number) => ({ isFinalAttempt: false, queuedAtMs: Date.now() - minutes * 60_000 });
+    await expect(handleJob(job(), { domain, textReplyWriter: writer() }, queuedMinutesAgo(9))).rejects.toThrow("statement timeout");
+    expect(queueOperatorAlert).not.toHaveBeenCalled();
+    await expect(handleJob(job(), { domain, textReplyWriter: writer() }, queuedMinutesAgo(11))).rejects.toThrow("statement timeout");
+    expect(queueOperatorAlert).toHaveBeenCalledExactlyOnceWith(domain, unansweredTextAlert(businessId, messageId));
+  });
+
   it("records a failure and never tries again when writing the reply throws, since the model may have run", async () => {
     const broken = new Error("The writer broke.");
     const textReplyWriter = { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => { throw broken; }) };
@@ -384,6 +395,16 @@ describe("sms.answer", () => {
     expect(lines(warn)).toContainEqual({ level: "warn", message: "text_reply.failed", ...ids, reason: "save_failed" });
   });
 
+  it("fails the job when the database takes neither the reply nor its failure, so the next try finds the text marked and tells the team", async () => {
+    const outage = new Error("connection terminated");
+    vi.mocked(saveTextReply).mockRejectedValue(outage);
+    vi.mocked(recordQuietTextReply).mockRejectedValue(outage);
+    await expect(runTextReplyJob({ domain, textReplyWriter: writer(), saveRetryDelaysMs: [0] }, job(), { isFinalAttempt: false })).rejects.toBe(outage);
+    // A writer that threw has nothing to save, only its failure.
+    const broken = { modelId: { provider: "openai", model: "gpt-test" }, write: vi.fn(async () => { throw new Error("The writer broke."); }) };
+    await expect(runTextReplyJob({ domain, textReplyWriter: broken }, job(), { isFinalAttempt: false })).rejects.toBe(outage);
+  });
+
   it("marks the text's run writing just before the model runs, and leaves a text another try is already writing", async () => {
     const textReplyWriter = writer();
     await handleJob(job(), { domain, textReplyWriter });
@@ -409,7 +430,7 @@ describe("sms.answer", () => {
   });
 
   it("records a reply whose try stopped while the model wrote as failed, never running the model again", async () => {
-    vi.mocked(loadTextReplyWork).mockResolvedValue({ interrupted: true, messageId, conversationId, receptionistId });
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ interrupted: true, ...keys });
     const textReplyWriter = writer();
     await expect(handleJob(job(), { domain, textReplyWriter })).resolves.toEqual({ status: "completed", entityId: messageId });
     expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, outcome: "failed", reason: "interrupted" });
@@ -432,6 +453,57 @@ describe("sms.answer", () => {
     await expect(handleJob(job(), { domain, textReplyWriter: writer() })).resolves.toEqual({ status: "completed", entityId: messageId });
     expect(saveTextReply).toHaveBeenCalledOnce();
     expect(lines(warn)).toEqual([{ level: "warn", message: "text_reply.generation_unrecorded", ...ids }, { level: "warn", message: "text_reply.trace_unsaved", ...ids }]);
+  });
+});
+
+describe("sms.answer on WhatsApp", () => {
+  const providerMessageId = "SM" + "a1".repeat(16);
+  const chat = { ...ids, channel: "whatsapp" };
+  const onWhatsApp = { ...keys, channel: "whatsapp" as const };
+
+  beforeEach(() => {
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "false");
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), channel: "whatsapp", providerMessageId });
+  });
+
+  it("answers with WhatsApp's own switch and form, asks nothing about texts, and shows the customer that a reply is coming", async () => {
+    const order: string[] = [];
+    vi.mocked(startTextReplyWriting).mockImplementation(async () => { order.push("marked"); return true; });
+    const showTyping = vi.fn(async () => { order.push("typing"); });
+    const textReplyWriter = writer();
+    textReplyWriter.write.mockImplementation(async () => { order.push("written"); return answered; });
+    await expect(runTextReplyJob({ domain, textReplyWriter, twilio: { showTyping } }, job())).resolves.toEqual({ status: "completed", entityId: messageId });
+    expect(order).toEqual(["marked", "typing", "written"]);
+    expect(showTyping).toHaveBeenCalledExactlyOnceWith({ messageSid: providerMessageId });
+    expect(textReplyWriter.write).toHaveBeenCalledExactlyOnceWith({ channel: "whatsapp", context: { domain, snapshot: demoSnapshot, conversationId, callerPhone: texter }, history: [{ role: "user", content: "Are you open Saturday?" }], firstReply: true, hasMedia: false });
+    expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, expect.objectContaining({ ...onWhatsApp, segments: 1 }));
+    expect(recordAiTrace).toHaveBeenCalledWith(domain, expect.objectContaining({ kind: "chat_reply", channel: "whatsapp" }));
+    // Its log lines say it was WhatsApp, which a text's don't.
+    expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", ...chat })]);
+  });
+
+  it("answers without the typing indicator when Twilio refuses it", async () => {
+    const showTyping = vi.fn(async () => { throw new Error("Twilio answered 400 for a typing indicator."); });
+    await expect(runTextReplyJob({ domain, textReplyWriter: writer(), twilio: { showTyping } }, job())).resolves.toMatchObject({ status: "completed" });
+    expect(saveTextReply).toHaveBeenCalledOnce();
+    expect(lines(info)).toContainEqual({ level: "info", message: "text_reply.typing_unavailable", ...chat, reason: "Twilio answered 400 for a typing indicator." });
+    expect(error).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("shows no typing indicator for a text, or for a message the receptionist doesn't answer", async () => {
+    const showTyping = vi.fn(async () => undefined);
+    vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "false");
+    const textReplyWriter = writer();
+    await runTextReplyJob({ domain, textReplyWriter, twilio: { showTyping } }, job());
+    expect(recordQuietTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...onWhatsApp, outcome: "quiet", reason: "switched_off", alert: "today", now: expect.any(Date) });
+    expect(lines(info)).toEqual([{ level: "info", message: "text_reply.quiet", ...chat, reason: "switched_off" }]);
+    vi.stubEnv("AI_TEXT_REPLIES_ENABLED", "true");
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), providerMessageId });
+    await runTextReplyJob({ domain, textReplyWriter, twilio: { showTyping } }, job());
+    expect(textReplyWriter.write).toHaveBeenCalledOnce();
+    expect(showTyping).not.toHaveBeenCalled();
   });
 });
 

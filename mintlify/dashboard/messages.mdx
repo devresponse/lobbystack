@@ -7,7 +7,7 @@ contentType: "How-to"
 
 The **Messages** page combines SMS and website chat for the active business. Operators can review inbound and outbound messages, search conversations, send replies, and control AI handoff for website chat, and for texts where your receptionist answers them.
 
-Unless your receptionist answers texts ([AI replies to texts](/integrations/sms#ai-replies-to-texts)), the AI doesn't reply to SMS, and texts sent to your business number wait here for a manual reply. Website chat is restricted and only appears for workspaces that already have widget keys.
+Unless your receptionist answers texts ([AI replies to texts](/integrations/sms#ai-replies-to-texts)), the AI doesn't reply to SMS, and texts sent to your business number wait here for a manual reply. When your business has a WhatsApp number, the chats customers start there are in the same list ([WhatsApp](/integrations/whatsapp)). Website chat is restricted and only appears for workspaces that already have widget keys.
 
 ![LobbyStack Messages page](/images/screenshots/messages.png)
 
@@ -15,7 +15,7 @@ _Use Messages to review SMS and website chat, reply to customers, and control we
 
 ## Find a conversation
 
-The left panel shows conversations and their latest activity. Filter the list by **All**, **Web**, or **SMS**, or by **Archived** for the conversations your team archived.
+The left panel shows conversations and their latest activity. Filter the list by **All**, **Web**, or **SMS**, by **WhatsApp** once your business has a WhatsApp number, or by **Archived** for the conversations your team archived.
 
 Each item shows:
 
@@ -52,13 +52,15 @@ When a text can't reach the customer, the conversation says why and takes no rep
 
 Under each text your team sends, the thread shows how it's going: **Sending**, **Sent**, **Delivered**, **Not delivered**, or **Failed to send**. Your team gets an alert when a text fails.
 
+In a WhatsApp chat, your team can write only during the 24 hours after the customer's last message. The conversation says until when, and takes no reply after that until the customer writes again. A message the customer opened shows **Read**.
+
 ## Take over or resume AI
 
 Website chat threads show their current automation state in the header. Click **Take over** when an operator should handle the conversation. Sending a reply in a website chat takes it over too, so the AI doesn't answer alongside you. Click **Resume AI** when the website assistant should respond again.
 
 While your team has a website chat, the AI doesn't answer it and the visitor sees that a team member will reply. If the visitor still has the chat open, your replies show up there right away. A full web address, starting with `https://`, shows there as a link the visitor can open in a new tab. A chat stays with your team, and under **Action required** on the home page, until someone clicks **Resume AI** or the chat closes. If nobody on your team has written in it or taken it over for 10 minutes, the receptionist answers the visitor's next message and has the chat again.
 
-Where your receptionist answers texts, SMS threads show the same controls. Click **Take over**, or send a text, and the receptionist stops answering that conversation. Click **Resume AI** to hand it back. The receptionist also has it again when the customer texts after 12 hours in which nobody on your team wrote in it or took it over. Turning **Answer texts** on keeps with your team each conversation your team texted in during the last 12 hours.
+Where your receptionist answers texts, SMS threads show the same controls, and so do WhatsApp chats where it answers those. Click **Take over**, or send a text, and the receptionist stops answering that conversation. Click **Resume AI** to hand it back. The receptionist also has it again when the customer texts after 12 hours in which nobody on your team wrote in it or took it over. Turning **Answer texts** on keeps with your team each conversation your team texted in during the last 12 hours.
 
 Without AI replies to texts, SMS threads don't show the AI handoff control, and replies from this page are manual.
 

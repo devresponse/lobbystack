@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { billingAccounts, billingUsageEvents, contacts, conversations, messages, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts, billingUsageEvents, contacts, conversations, messages, operatorNotificationDeliveries, receptionistProfiles, smsConsentEvents, textReplyRuns, textReplySettings, whatsappSenders, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import type { TextReplyQuietReason } from "@lobbystack/shared";
 
 import { setAutomationState } from "../conversations";
@@ -66,6 +66,18 @@ describe.skipIf(!client)("reading a WhatsApp message to answer", () => {
       for (const from of ["+447911123456", "+18445550123", whatsappUserId(), shop.number]) {
         expect(await decided(from), from).toEqual({ answer: false, reason: "texter_number", alert: "today" });
       }
+    });
+  });
+
+  it("answers at a WhatsApp number from any country, which the carriers' rules for texts don't reach", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { sender: "none" });
+      const abroad = `+4420${randomInt(70_000_000, 79_999_999)}`;
+      await asOwner(tx);
+      await tx.insert(whatsappSenders).values({ businessId: shop.businessId, e164: abroad });
+      const { messageId } = await shop.receive({ from: vancouverNumber(), to: abroad, replies: true });
+      expect((await shop.outbox("sms.answer")).map((job) => job.aggregateId)).toEqual([messageId]);
+      expect(decide(await loadWork(tx, shop, messageId!))).toEqual({ answer: true });
     });
   });
 

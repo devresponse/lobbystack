@@ -56,6 +56,15 @@ describe.skipIf(!client)("WhatsApp messages in the v1 API", () => {
       const text = await read(reply);
       expect(apiTextSchema.parse(text)).toEqual(text);
       expect(text).toMatchObject({ channel: "whatsapp", status: "read" });
+
+      // Read before the sending job records that Twilio took it, a message still went out, once.
+      const quick = await shop.write(conversation!.id, "See you Saturday.");
+      await shop.send(quick);
+      const quickSid = sid();
+      await updateSmsDeliveryStatus({ db: shop.db }, { businessId: shop.businessId, messageId: quick, providerMessageId: quickSid, providerStatus: "read" });
+      await markSmsSent({ db: shop.db }, { businessId: shop.businessId, messageId: quick, providerMessageId: quickSid });
+      const again = (await events()).filter((event) => event.type === "text.sent").map((event) => apiWebhookEventSchemas["text.sent"].parse(event.payload).data);
+      expect(again.filter((data) => data.id === quick)).toEqual([expect.objectContaining({ body: "See you Saturday.", status: "read" })]);
     });
   });
 

@@ -15,7 +15,7 @@ describe("parseWhatsAppAddress", () => {
   });
 
   it("refuses anything else, such as a text's bare number", () => {
-    for (const value of ["+16045550199", "whatsapp:", "whatsapp:+", "whatsapp:+0123456789", "whatsapp:16045550199", "whatsapp:CA.", "whatsapp:C.123", "whatsapp:CA.12 34", `whatsapp:CA.${"9".repeat(129)}`, "messenger:123", "", null, undefined]) {
+    for (const value of ["+16045550199", "whatsapp:", "whatsapp:+", "whatsapp:+0123456789", "whatsapp:16045550199", "whatsapp:CA.", "whatsapp:C.123", "whatsapp:CA.12 34", "whatsapp:CA-13491208655302741918", `whatsapp:CA.${"9".repeat(129)}`, "messenger:123", "", null, undefined]) {
       expect(parseWhatsAppAddress(value)).toBeNull();
     }
   });

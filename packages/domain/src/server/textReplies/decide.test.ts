@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decideTextReply, textLoopSigns, type TextLoopMessage, type TextReplyDecisionInput } from "./decide";
-import { isCanadianLocalNumber } from "./numbers";
+import { isCanadianLocalNumber, isCanadianOrUsLocalNumber } from "./numbers";
 
 const now = new Date("2026-12-19T18:00:00Z");
 const secondsAgo = (seconds: number) => new Date(now.getTime() - seconds * 1000);
@@ -87,6 +87,13 @@ describe("isCanadianLocalNumber", () => {
   it("knows Canadian local numbers from US, toll-free, short and malformed ones", () => {
     for (const number of ["+14165550134", "+16045550199", "+15145550123", "+14372222222", "+17785550100"]) expect(isCanadianLocalNumber(number), number).toBe(true);
     for (const number of ["+12125550123", "+18005550123", "+18885550123", "+18335550123", "262966", "4165550134", "+1416555013", "+441632960961", "", null, undefined]) expect(isCanadianLocalNumber(number), String(number)).toBe(false);
+  });
+});
+
+describe("isCanadianOrUsLocalNumber", () => {
+  it("knows Canadian and US local numbers from toll-free ones and the +1 numbers of other countries", () => {
+    for (const number of ["+14165550134", "+12125550123"]) expect(isCanadianOrUsLocalNumber(number), number).toBe(true);
+    for (const number of ["+18765550123", "+18095550123", "+18005550123", "+442071838750", "2125550123", null]) expect(isCanadianOrUsLocalNumber(number), String(number)).toBe(false);
   });
 });
 

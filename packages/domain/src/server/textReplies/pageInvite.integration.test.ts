@@ -175,6 +175,10 @@ describe.skipIf(!testUrl)("the Text link on a public page, against PostgreSQL un
 
       await tx.update(textReplySettings).set({ whatsappMode: "always" }).where(eq(textReplySettings.businessId, team.businessId));
       expect(await whatsapp(team.mainId, true)).toEqual({ number, code: null });
+      // The deployment's switch for texts doesn't stand in for its one for WhatsApp.
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "");
+      expect(await whatsapp(team.mainId, true)).toBeNull();
+      vi.stubEnv("AI_WHATSAPP_REPLIES_ENABLED", "true");
       expect(await whatsapp(team.condoId)).toEqual({ number, code: team.listingId });
       expect(await whatsapp(team.houseId)).toEqual({ number, code: team.codes.house.toUpperCase() });
       // The texts' own link keeps its number.

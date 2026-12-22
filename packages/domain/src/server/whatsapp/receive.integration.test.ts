@@ -279,11 +279,16 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     const [old, current] = [vancouverNumber(), vancouverNumber()];
     const userId = whatsappUserId();
     await shop.receive({ from: old, userId });
+    const [first] = await shop.contacts();
+    await tx.insert(conversations).values({ businessId: shop.businessId, contactId: first!.id, channel: "sms" });
     await shop.receive({ from: current, userId });
     const known = await shop.contacts();
     expect(known).toHaveLength(2);
     expect(known.find((row) => row.phone === old)).toMatchObject({ userId: null });
     expect(known.find((row) => row.phone === current)).toMatchObject({ userId });
+    // Their WhatsApp chat goes with it. The texts stay with the number that sent them.
+    const chats = await shop.conversations();
+    expect(chats.map((row) => [row.channel, known.find((contact) => contact.id === row.contactId)?.phone]).sort()).toEqual([["sms", old], ["whatsapp", current]]);
     expect(await shop.audit()).toEqual([{ eventType: "contact.whatsapp_joined", entityId: known.find((row) => row.phone === current)!.id, payload: { fromContactId: known.find((row) => row.phone === old)!.id, blocked: false, optedOut: false } }]);
   }));
 

@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 import { and, eq, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -135,8 +137,10 @@ describe.skipIf(!client)("a team member's reply in a WhatsApp chat", () => {
       await shop.write(hidden.conversationId);
       expect(await state(hidden.conversationId)).toBe("ai_active");
 
-      await shop.write(chat.conversationId);
-      expect(await state(chat.conversationId)).toBe("human_handoff");
+      for (const { conversationId } of [chat, await shop.chat({ from: `+1212${randomInt(2, 10)}${String(randomInt(0, 1_000_000)).padStart(6, "0")}` })]) {
+        await shop.write(conversationId);
+        expect(await state(conversationId)).toBe("human_handoff");
+      }
     });
   });
 });
@@ -152,7 +156,7 @@ describe.skipIf(!client)("what becomes of a WhatsApp message", () => {
     return { messageId, report, message };
   };
 
-  it("is read once the customer opens it, which counts as sent to the webhooks once", async () => {
+  it("is read once the customer opens it, which a late delivery report doesn't undo", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx);
       const reply = await sent(tx, shop, "SMread");

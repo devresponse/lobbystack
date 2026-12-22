@@ -400,6 +400,34 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("books for an API request on the connection its transaction holds, and takes another only to renew the token or to undo", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      fake.state.open = [at(1, 9), at(1, 11), at(1, 13)];
+      // Outside the request's transaction, each transaction is another connection of the same pool.
+      let others = 0;
+      const workerDb = new Proxy(worker.db, { get: (target, property, receiver) => { if (property === "transaction") others += 1; return Reflect.get(target, property, receiver) as unknown; } });
+      const booking = (startsAt: string) => ({ businessId, serviceId, startsAt, timezone, contactPhone: "+14165550100", contactName: "Ana", sourceChannel: "api" });
+      const request = async (startsAt: string) => await runIdempotent({ ...worker, workerDb }, { businessId, apiKeyId: "api-key", operation: "test", key: startsAt }, "hash", async (transactional) => ({ status: 201, body: await bookAppointment(transactional, booking(startsAt)) }));
+      await request(at(1, 9));
+      expect(fake.calls("book")).toHaveLength(1);
+      expect(others).toBe(0);
+
+      // Its transaction is over when a failed request's booking is cancelled.
+      await failedApiRequest({ ...worker, workerDb }, businessId, async (transactional) => await bookAppointment(transactional, booking(at(1, 11))));
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
+      expect(others).toBe(1);
+
+      // A renewed token replaces one the scheduler no longer takes, so it's kept even when the request fails.
+      await tx.update(schedulerConnections).set({ tokenExpiresAt: new Date(Date.now() + 30_000) }).where(eq(schedulerConnections.id, connectionId));
+      await failedApiRequest({ ...worker, workerDb }, businessId, async (transactional) => await bookAppointment(transactional, booking(at(1, 13))));
+      expect(fake.bookings.get("booking-3")?.status).toBe("cancelled");
+      expect(await tx.select({ access: schedulerConnections.encryptedAccessToken, refresh: schedulerConnections.encryptedRefreshToken }).from(schedulerConnections).where(eq(schedulerConnections.id, connectionId))).toEqual([{ access: "sealed:access-2", refresh: "sealed:refresh-2" }]);
+    });
+  });
+
   // docs/features/calendar-integrations.md: an API request that names a contact books with the contact's email.
   it("books an API request that names a contact with the contact's email, unless the request gives one", async () => {
     await rollbackTest(async (tx) => {

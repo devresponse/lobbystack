@@ -153,6 +153,18 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
 }
 
 /**
+ * A token that's still good, read in the transaction an API request with an
+ * Idempotency-Key runs in (`onRollback`). That request holds a database
+ * connection until it ends: waiting here for a second one from the same pool
+ * could hold up every request that needs one.
+ */
+async function tokenInRequest(context: DomainContext, target: ConnectionTarget): Promise<string | undefined> {
+  if (!context.onRollback || !context.schedulers || context.db === context.workerDb) return undefined;
+  const [connection] = await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => await tx.select({ status: schedulerConnections.status, token: schedulerConnections.encryptedAccessToken, expiresAt: schedulerConnections.tokenExpiresAt }).from(schedulerConnections).where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId))).limit(1));
+  return connection?.status === "connected" && connection.token && connection.expiresAt && connection.expiresAt.getTime() > Date.now() + 60_000 ? context.schedulers.open(connection.token) : undefined;
+}
+
+/**
  * Marks a connection whose grant the scheduler refused. Its services' bookings
  * become requests until an owner connects again; owners hear once.
  */
@@ -179,7 +191,7 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
   const client = schedulerClientFor(worker, target.provider);
   try {
     try {
-      return await call(client, await schedulerAccessToken(worker, target, false));
+      return await call(client, await tokenInRequest(context, target) ?? await schedulerAccessToken(worker, target, false));
     } catch (error) {
       if (!(error instanceof SchedulerError) || error.kind !== "reconnect") throw error;
       // A token can be revoked before it expires: a new one may still work.

@@ -7,7 +7,7 @@ import { BookingUnavailableError } from "../../availability";
 import { changeAudit, type AppointmentChangeSource } from "../appointmentChangeAudit";
 import { consumeAppointmentChangeVerificationInTransaction } from "../appointmentChanges";
 import type { DomainContext } from "../context";
-import { schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
+import { asSchedulerWorker, schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
 import { bookingMadeAnyway, checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
 
 type Moved = { appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date };
@@ -114,8 +114,9 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
   forgetSchedulerOpenTimes(row.connectionId);
   const made = booking;
   const replaced = person !== undefined;
+  // As for a first booking, an API request's transaction can be over by then.
   const cancelNew = async (reason: string) => {
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason })).catch(() => undefined);
+    await withSchedulerToken(asSchedulerWorker(context), target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason })).catch(() => undefined);
     forgetSchedulerOpenTimes(row.connectionId);
   };
   let moved: { revision: number } | null;

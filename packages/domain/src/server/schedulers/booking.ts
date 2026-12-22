@@ -14,7 +14,7 @@ import { findOrCreateContactByPhone } from "../contacts";
 import { recordSmsConsentAnswerInTransaction, type SmsConsentAnswer } from "../contactSmsConsent";
 import type { DomainContext } from "../context";
 import { emitWebhookEventInTransaction } from "../publicApi/webhooks";
-import { isSchedulerCopy, notSchedulerStandIn, schedulerLabel, withSchedulerToken, type SchedulerRoute } from "./access";
+import { asSchedulerWorker, isSchedulerCopy, notSchedulerStandIn, schedulerLabel, withSchedulerToken, type SchedulerRoute } from "./access";
 
 /**
  * Booking a service that books in a scheduler needs the person's email
@@ -274,8 +274,9 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   }
   forgetSchedulerOpenTimes(route.connectionId);
   const made = booking;
+  // An API request's transaction can be over by then, so it isn't used for the token.
   const cancelThere = async () => {
-    await withSchedulerToken(context, target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
+    await withSchedulerToken(asSchedulerWorker(context), target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
     forgetSchedulerOpenTimes(route.connectionId);
   };
   let copy: Awaited<ReturnType<typeof recordSchedulerCopy>>;

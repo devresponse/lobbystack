@@ -416,6 +416,32 @@ describe("info packages on a text", () => {
     expect(shown).toEqual([]);
   });
 
+  it("texts one package's link a reply, and has the receptionist offer the next one for its next message", async () => {
+    const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+    const reply = (context: AgentToolContext) => {
+      const share = createReceptionistTools(context).shareInfoPackageLink!.execute! as Execute;
+      return (packageName: string) => share({ packageName, request: "asked" }, { toolCallId: "1", messages: [] });
+    };
+    const noRoom = { ok: false, reason: "This reply has no room for another package's link. Tell the customer you can text it in your next message, if they'd like it." };
+    const { context, shown } = linkText();
+    const share = reply(context);
+    // The model may ask for both links at once.
+    expect(await Promise.all([share("Move-in package"), share("Price list")])).toEqual([expect.objectContaining({ ok: true }), noRoom]);
+    expect(shareInfoPackageLinkForConversation).toHaveBeenCalledTimes(1);
+    expect(shown).toHaveLength(1);
+    expect(loggedRequests(info, "info_package.link_requested")).toEqual(expect.arrayContaining([expect.objectContaining({ packageId: prices.id, outcome: "reply_full" })]));
+    // The same package asked for again is the link the reply already has.
+    expect(await share("Move-in package")).toMatchObject({ ok: true });
+    // The next text's reply has room again, and so has one whose first link couldn't be shared.
+    const next = reply(context);
+    vi.mocked(shareInfoPackageLinkForConversation).mockResolvedValueOnce({ status: "refused", reason: "link_off" });
+    expect(await next("Move-in package")).toMatchObject({ ok: false });
+    expect(await next("Price list")).toMatchObject({ ok: true });
+    // A WhatsApp message holds several links (whatsappReplies.test.ts).
+    const whatsapp = reply({ ...context, channel: "whatsapp" });
+    expect(await Promise.all([whatsapp("Move-in package"), whatsapp("Price list")])).toEqual([expect.objectContaining({ ok: true }), expect.objectContaining({ ok: true })]);
+  });
+
   it("logs both requests as a text's, never the link or the address", async () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { context } = linkText();

@@ -334,6 +334,9 @@ const TEXT_LINK_REFUSED: Record<InfoPackageLinkRefusal | "visitor_limit", string
   link_off: `The team turned off the link this conversation already had for that package, so it isn't texted again. ${TAKE_MESSAGE}`,
 };
 
+/** A text's second link: one letter outside the SMS alphabet and only one fits, while the words would promise both. */
+const TEXT_REPLY_FULL = "This reply has no room for another package's link. Tell the customer you can text it in your next message, if they'd like it.";
+
 /** The same on a call from the website chat, where GPT-Live hears them and takes an address itself. */
 const CALL_LINK_REFUSED: Record<InfoPackageLinkRefusal | "visitor_limit", string> = {
   ...LINK_REFUSED,
@@ -465,6 +468,8 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
   const refusals = onCall ? CALL_LINK_REFUSED : channel === "text" ? TEXT_LINK_REFUSED : LINK_REFUSED;
   const who = onCall ? { person: "caller", words: "said" } : { person: channel === "text" ? "customer" : "visitor", words: "wrote" };
   const logLink = (packageId: string, request: string, outcome: string) => logEvent("info", "info_package.link_requested", { businessId, channel, ...(onCall && callId ? { callId } : {}), ...(conversationId ? { conversationId } : {}), packageId, request, outcome });
+  // The package whose link the text already ends with. A WhatsApp message holds several.
+  let texted: string | undefined;
   tools.shareInfoPackageLink = tool({
     description: LINK_TOOL_DESCRIPTIONS[channel],
     inputSchema: z.object({
@@ -479,6 +484,14 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
         logLink(chosen.id, input.request, "visitor_limit");
         return { ok: false, reason: refusals.visitor_limit };
       }
+      if (context.channel === "sms") {
+        if (texted && texted !== chosen.id) {
+          logLink(chosen.id, input.request, "reply_full");
+          return { ok: false, reason: TEXT_REPLY_FULL };
+        }
+        // Taken before the link is saved, as the model may ask for two at once.
+        texted = chosen.id;
+      }
       const outcome = await share({
         businessId,
         packageId: chosen.id,
@@ -489,7 +502,10 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
         receptionistId: snapshot.receptionist?.id,
       });
       logLink(chosen.id, input.request, outcome.status === "shared" ? (outcome.again ? "shared_again" : "shared") : outcome.reason);
-      if (outcome.status !== "shared") return { ok: false, reason: refusals[outcome.reason] };
+      if (outcome.status !== "shared") {
+        texted = undefined;
+        return { ok: false, reason: refusals[outcome.reason] };
+      }
       // The link itself goes to the chat, never to the model.
       showLink({ packageName: outcome.packageName, token: outcome.token, expiresAt: outcome.expiresAt });
       const worksUntil = dayAt(outcome.expiresAt, snapshot.timezone);

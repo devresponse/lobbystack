@@ -24,6 +24,7 @@
     "blockedComposerHint": "Odblokirajte kontakt u odeljku Kontakti pre slanja novog SMS odgovora.",
     "composerPlaceholder": "Unesite poruku...",
     "composerPlaceholderSms": "Odgovorite putem SMS-a...",
+    "composerPlaceholderWhatsapp": "Odgovorite na WhatsApp-u...",
     "composerPlaceholderWeb": "Odgovorite putem veba...",
     "automationAiActive": "AI aktivan",
     "automationHumanHandoff": "Pauziraj AI",
@@ -47,6 +48,7 @@
     "textWaitingTitle": "Klijent čeka",
     "waitingDescription": "Ovaj posetilac je tražio da razgovara sa osobom. Odgovorite ili pritisnite Pridruži se razgovoru u roku od 3 minuta, inače recepcioner preuzima razgovor i nudi povratni poziv.",
     "textWaitingDescription": "Ovaj klijent je SMS porukom tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
+    "whatsappWaitingDescription": "Ovaj klijent je na WhatsApp-u tražio da razgovara sa osobom. Recepcioner mu neće ponovo odgovarati dok mu neko iz vašeg tima ne pošalje poruku ili ne pritisne Nastavi AI.",
     "textTeamDescription": "Vaš tim vodi ovaj razgovor. Recepcioner ponovo odgovara kada neko pritisne Nastavi AI, ili kada klijent pošalje poruku posle 12 sati bez poruke vašeg tima ovde.",
     "joinChat": "Pridruži se razgovoru",
     "closedBadge": "Zatvoren",
@@ -65,6 +67,7 @@
     "statusSending": "Šalje se",
     "statusSent": "Poslato",
     "statusDelivered": "Isporučeno",
+    "statusRead": "Pročitano",
     "statusUndelivered": "Nije isporučeno",
     "smsHoldPlaceholder": "Ovom kontaktu ne možete poslati SMS.",
     "smsHold": {
@@ -78,6 +81,16 @@
       "unsent": "SMS poruka nije mogla da se pošalje.",
       "filtered": "Mobilni operater je filtrirao ovu SMS poruku, pa nije stigla do kontakta.",
       "windowClosed": "Ovaj kontakt je poslednji put pisao pre više od 24 sata. WhatsApp Vam dozvoljava da mu odgovorite tek kada Vam ponovo piše."
+    },
+    "whatsappWindow": "WhatsApp Vam dozvoljava da ovde pišete do {{time}}, i još 24 sata posle svake nove poruke ovog kontakta.",
+    "whatsappHoldPlaceholder": "Ovom kontaktu ne možete pisati na WhatsApp-u.",
+    "whatsappHold": {
+      "noPhone": "Ovaj razgovor nema kontakt kome se može pisati na WhatsApp-u.",
+      "blocked": "Ovaj kontakt je blokiran, pa ne prima WhatsApp poruke.",
+      "optedOut": "Ovaj kontakt je tražio da više ne prima WhatsApp poruke. Moći ćete ponovo da mu pišete kada Vam se javi.",
+      "noSender": "WhatsApp broj Vašeg preduzeća nije povezan, pa ne može da šalje poruke.",
+      "rejected": "Ovaj broj ne može da prima WhatsApp poruke.",
+      "unsent": "WhatsApp poruka nije mogla da se pošalje."
     },
     "archive": {
       "action": "Arhiviraj",

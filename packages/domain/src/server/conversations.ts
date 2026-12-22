@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, ilike, isNotNull, isNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { auditLogs, businesses, calls, contacts, conversations, conversationSessions, enqueueOutbox, messages, receptionistProfiles, searchPattern, transcripts, widgetVisitors, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { isTextChannel, isUuid, PROSPECT_DEMO_WIDGET_ID, textChannelOf, type RuntimeLocale, type TextChannel, type TextMedia } from "@lobbystack/shared";
@@ -603,7 +603,7 @@ export async function loadWidgetChatHistory(
 const conversationFields = { conversationId: conversations.id, contactName: contacts.name, contactPhone: contacts.phone, visitorName: widgetVisitors.name, visitorEmail: widgetVisitors.email, channel: conversations.channel, conversationStatus: conversations.status, automationState: conversations.automationState, teamRequestedAt: conversations.teamRequestedAt, archivedAt: conversations.archivedAt, receptionistId: receptionistProfiles.id, receptionistName: receptionistProfiles.name };
 const answeredBy = recordReceptionistJoin(conversations.businessId, conversations.receptionistId);
 
-export type ConversationChannelFilter = "web_chat" | "sms";
+export type ConversationChannelFilter = "web_chat" | "sms" | "whatsapp";
 export type ConversationListFilters = { businessId: string; limit: number; offset: number; search?: string | undefined; channel?: ConversationChannelFilter | undefined; receptionistId?: string | undefined; archived: boolean };
 
 /**
@@ -624,7 +624,8 @@ export async function listConversationsInTransaction(tx: DatabaseTransaction, fi
       eq(conversations.businessId, filters.businessId),
       filters.archived ? isNotNull(conversations.archivedAt) : isNull(conversations.archivedAt),
       filters.receptionistId ? eq(conversations.receptionistId, filters.receptionistId) : undefined,
-      filters.channel === "web_chat" ? eq(conversations.channel, "web_chat") : filters.channel === "sms" ? ne(conversations.channel, "web_chat") : undefined,
+      // SMS keeps every conversation answered by text, calls' voice messages included.
+      filters.channel === "sms" ? notInArray(conversations.channel, ["web_chat", "whatsapp"]) : filters.channel ? eq(conversations.channel, filters.channel) : undefined,
       filters.search ? or(...[contacts.name, contacts.phone, widgetVisitors.name, widgetVisitors.email, latest.body].map((column) => ilike(column, searchPattern(filters.search!)))) : undefined,
     ))
     .orderBy(desc(latest.createdAt), desc(conversations.id)).limit(filters.limit + 1).offset(filters.offset);

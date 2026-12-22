@@ -24,6 +24,7 @@
     "blockedComposerHint": "Débloquez le contact depuis Contacts avant d'envoyer une nouvelle réponse SMS.",
     "composerPlaceholder": "Tapez votre message...",
     "composerPlaceholderSms": "Répondre par SMS...",
+    "composerPlaceholderWhatsapp": "Répondre sur WhatsApp...",
     "composerPlaceholderWeb": "Répondre via le web...",
     "automationAiActive": "IA active",
     "automationHumanHandoff": "Mettre l'IA en pause",
@@ -49,6 +50,7 @@
     "textWaitingTitle": "Client en attente",
     "waitingDescription": "Ce visiteur a demandé à parler à une personne. Répondez ou appuyez sur Rejoindre le clavardage d'ici 3 minutes, sinon la réceptionniste reprend le clavardage et propose un rappel.",
     "textWaitingDescription": "Ce client a demandé par SMS à parler à une personne. La réceptionniste ne lui répondra plus avant que quelqu'un de votre équipe lui écrive ou appuie sur Réactiver l'IA.",
+    "whatsappWaitingDescription": "Ce client a demandé sur WhatsApp à parler à une personne. La réceptionniste ne lui répondra plus avant que quelqu'un de votre équipe lui écrive ou appuie sur Réactiver l'IA.",
     "textTeamDescription": "Votre équipe a cette conversation en charge. La réceptionniste répond de nouveau quand quelqu'un appuie sur Réactiver l'IA, ou quand le client écrit après 12 heures sans message de votre équipe ici.",
     "joinChat": "Rejoindre le clavardage",
     "closedBadge": "Fermé",
@@ -65,6 +67,7 @@
     "statusSending": "Envoi en cours",
     "statusSent": "Envoyé",
     "statusDelivered": "Livré",
+    "statusRead": "Lu",
     "statusUndelivered": "Non livré",
     "smsHoldPlaceholder": "Vous ne pouvez pas envoyer de texto à ce contact.",
     "smsHold": {
@@ -78,6 +81,16 @@
       "unsent": "Le texto n'a pas pu être envoyé.",
       "filtered": "Un opérateur mobile a filtré ce texto, qui n'a donc pas été remis au contact.",
       "windowClosed": "Ce contact a écrit pour la dernière fois il y a plus de 24 heures. WhatsApp vous laissera lui répondre quand il vous écrira de nouveau."
+    },
+    "whatsappWindow": "WhatsApp vous laisse écrire ici jusqu'au {{time}}, puis pendant 24 heures après chaque nouveau message de ce contact.",
+    "whatsappHoldPlaceholder": "Vous ne pouvez pas écrire à ce contact sur WhatsApp.",
+    "whatsappHold": {
+      "noPhone": "Cette conversation n'a aucun contact à qui écrire sur WhatsApp.",
+      "blocked": "Ce contact est bloqué : il ne reçoit pas de messages WhatsApp.",
+      "optedOut": "Ce contact ne veut plus recevoir de messages WhatsApp. Vous pourrez lui écrire de nouveau quand il vous écrira.",
+      "noSender": "Le numéro WhatsApp de votre entreprise n'est pas connecté : il ne peut pas envoyer de messages.",
+      "rejected": "Ce numéro ne peut pas recevoir de messages WhatsApp.",
+      "unsent": "Le message WhatsApp n'a pas pu être envoyé."
     },
     "archive": {
       "action": "Archiver",

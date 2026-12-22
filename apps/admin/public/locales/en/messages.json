@@ -24,6 +24,7 @@
     "blockedComposerHint": "Unblock the contact from Contacts before sending a new SMS reply.",
     "composerPlaceholder": "Type your message...",
     "composerPlaceholderSms": "Reply via SMS...",
+    "composerPlaceholderWhatsapp": "Reply on WhatsApp...",
     "composerPlaceholderWeb": "Reply via Web...",
     "automationAiActive": "AI Active",
     "automationHumanHandoff": "Pause AI",
@@ -47,7 +48,8 @@
     "textWaitingTitle": "Customer waiting",
     "waitingDescription": "This visitor asked to talk with a person. Reply or press Join chat within 3 minutes, or the receptionist takes the chat back and offers a callback.",
     "textWaitingDescription": "This customer asked by text to talk with a person. The receptionist won't answer them again until someone from your team texts them or presses Resume AI.",
-    "textTeamDescription": "Your team has this conversation. The receptionist answers again when someone presses Resume AI, or when the customer texts after your team has been quiet here for 12 hours.",
+    "whatsappWaitingDescription": "This customer asked on WhatsApp to talk with a person. The receptionist won't answer them again until someone from your team writes to them or presses Resume AI.",
+    "textTeamDescription": "Your team has this conversation. The receptionist answers again when someone presses Resume AI, or when the customer writes after your team has been quiet here for 12 hours.",
     "joinChat": "Join chat",
     "closedBadge": "Closed",
     "closedDescription": "This chat is closed, so the visitor won't see a reply here.",
@@ -65,6 +67,7 @@
     "statusSending": "Sending",
     "statusSent": "Sent",
     "statusDelivered": "Delivered",
+    "statusRead": "Read",
     "statusUndelivered": "Not delivered",
     "smsHoldPlaceholder": "You can't text this contact.",
     "smsHold": {
@@ -78,6 +81,16 @@
       "unsent": "The text couldn't be sent.",
       "filtered": "A mobile carrier filtered this text, so it didn't reach the contact.",
       "windowClosed": "This contact last wrote more than 24 hours ago. WhatsApp lets you write to them again once they write to you."
+    },
+    "whatsappWindow": "WhatsApp lets you write here until {{time}}, and for 24 hours after each new message from them.",
+    "whatsappHoldPlaceholder": "You can't write to this contact on WhatsApp.",
+    "whatsappHold": {
+      "noPhone": "This chat has no contact to write to on WhatsApp.",
+      "blocked": "This contact is blocked, so they don't get WhatsApp messages.",
+      "optedOut": "This contact asked for no more WhatsApp messages. You can write to them again once they write to you.",
+      "noSender": "Your business's WhatsApp number isn't connected, so it can't send messages there.",
+      "rejected": "This number can't get WhatsApp messages.",
+      "unsent": "The WhatsApp message couldn't be sent."
     },
     "archive": {
       "action": "Archive",

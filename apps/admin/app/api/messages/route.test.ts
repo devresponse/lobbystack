@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadSmsReachInTransaction: vi.fn(),
   requestConversationTranslation: vi.fn(),
   textRepliesOnInTransaction: vi.fn(),
+  whatsappSenderInTransaction: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
   rows: [] as Array<Record<string, unknown>>,
   /** The business's translation language, which its one-row query returns: Off unless a test sets one. */
@@ -58,7 +59,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction, whatsappSenderInTransaction: mocks.whatsappSenderInTransaction };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -81,6 +82,7 @@ beforeEach(() => {
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
   mocks.textRepliesOnInTransaction.mockResolvedValue(false);
+  mocks.whatsappSenderInTransaction.mockResolvedValue(null);
 });
 
 describe("POST /api/messages", () => {
@@ -184,8 +186,25 @@ describe("GET /api/messages, the conversation list", () => {
 
     const response = await GET(new Request("http://localhost/api/messages?limit=50&offset=0&channel=all&search="));
 
-    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationId })], hasNext: false });
+    expect(await response.json()).toEqual({ messages: [expect.objectContaining({ conversationId })], hasNext: false, whatsapp: false });
     expect(listCondition()).toContain('"conversations"."archived_at" is null');
+  });
+
+  it("lists WhatsApp conversations apart from texts, and says whether the business has a WhatsApp number", async () => {
+    mocks.transaction = listTransaction;
+    mocks.whatsappSenderInTransaction.mockResolvedValue({ number: "+16045550100", displayName: "Maple Dental", status: "online", providerSenderId: null });
+    const params = () => new PgDialect().sqlToQuery(mocks.conditions.at(-1)!).params;
+
+    const response = await GET(new Request("http://localhost/api/messages?limit=50&offset=0&channel=whatsapp&search="));
+    expect(await response.json()).toEqual({ messages: [], hasNext: false, whatsapp: true });
+    expect(mocks.whatsappSenderInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId });
+    expect(listCondition()).toContain('"conversations"."channel" = ');
+    expect(params()).toContain("whatsapp");
+
+    // SMS keeps every conversation answered by text, calls' voice messages included.
+    await GET(new Request("http://localhost/api/messages?limit=50&offset=0&channel=sms&search="));
+    expect(listCondition()).toContain('"conversations"."channel" not in ');
+    expect(params()).toEqual(expect.arrayContaining(["web_chat", "whatsapp"]));
   });
 
   it("lists only the archived ones with archived=true, in every channel or one", async () => {
@@ -197,7 +216,7 @@ describe("GET /api/messages, the conversation list", () => {
 
     await GET(new Request("http://localhost/api/messages?limit=50&offset=0&channel=sms&search=ada&archived=true"));
     expect(listCondition()).toContain('"conversations"."archived_at" is not null');
-    expect(listCondition()).toContain('"conversations"."channel" <> ');
+    expect(listCondition()).toContain('"conversations"."channel" not in ');
   });
 
   it("keeps the conversations one receptionist answered, by plain equality, since every conversation names its receptionist", async () => {
@@ -299,6 +318,10 @@ describe("GET /api/messages?conversationId=", () => {
     expect(body.messages.map(({ id, aiGenerated }) => ({ id, aiGenerated }))).toEqual([{ id: "m1", aiGenerated: false }, { id: "m2", aiGenerated: true }]);
     // The conversation's own receptionist can be switched off, so the check names the conversation.
     expect(mocks.textRepliesOnInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
+
+    // WhatsApp is answered as texts are.
+    mocks.rows = [row({ channel: "whatsapp", messageChannel: "whatsapp", visitorName: null, contactPhone: "+14165550134" })];
+    expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: true });
 
     // A website chat, or a call's texts, never reads the setting: the receptionist answers only text conversations.
     mocks.textRepliesOnInTransaction.mockClear();

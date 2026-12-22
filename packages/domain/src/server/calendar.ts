@@ -177,9 +177,10 @@ export async function updateAppointmentSyncState(
   });
 }
 
+/** `alert` is what the team reads about a failure, where the usual words don't say what to do. */
 export async function updateAppointmentSyncStateInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; appointmentId: string; state: string; externalEventId?: string; error?: string },
+  input: { businessId: string; appointmentId: string; state: string; externalEventId?: string; error?: string; alert?: string },
 ): Promise<void> {
     const [appointment] = await tx.update(appointments).set({
       calendarSyncState: input.state,
@@ -198,7 +199,7 @@ export async function updateAppointmentSyncStateInTransaction(
       });
       // Every attempt bumps the revision, so keying on it would alert once per job retry. Key on the
       // time and status instead: a rescheduled or canceled appointment can alert again.
-      if (input.error || input.state === "failed") await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `calendarSync:appointment:${appointment.id}:${appointment.startsAt.toISOString()}:${appointment.status}`, subject: "Calendar sync failed", body: "An appointment could not be synced to the connected calendar. Open integrations to review the connection." });
+      if (input.error || input.state === "failed") await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `calendarSync:appointment:${appointment.id}:${appointment.startsAt.toISOString()}:${appointment.status}`, subject: "Calendar sync failed", body: input.alert ?? "An appointment could not be synced to the connected calendar. Open integrations to review the connection." });
     }
 }
 

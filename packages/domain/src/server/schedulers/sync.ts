@@ -76,10 +76,10 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
   // includes the old booking of a Calendly move, which still holds its time.
   if (copy.connectionStatus === "disconnected") {
     const owed = input.payload?.action === "cancelReplaced"
-      ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel there the booking this appointment was moved from.`
-      : copy.status === "canceled" && !copy.cancelledAt ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel this booking there.` : undefined;
+      ? `An appointment was moved, and ${schedulerLabel(copy.provider)} is no longer connected. Cancel its earlier booking there.`
+      : copy.status === "canceled" && !copy.cancelledAt ? `An appointment was cancelled, and ${schedulerLabel(copy.provider)} is no longer connected. Cancel its booking there.` : undefined;
     if (owed && copy.calendarSyncState !== "failed") {
-      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", error: owed }));
+      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", alert: owed }));
     }
     return skipped(input.appointmentId);
   }
@@ -88,7 +88,16 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
   if (input.payload?.action === "cancelReplaced") {
     const bookingId = text(input.payload.bookingId);
     if (!bookingId) return skipped(input.appointmentId);
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
+    const show = async (state: string, alert?: string) => await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state, ...(alert ? { alert } : {}) }));
+    try {
+      await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
+    } catch (error) {
+      // The person still holds the old time there: the team sees it while the job tries again.
+      if (copy.calendarSyncState !== "failed") await show("failed", `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved. It is tried again for about three hours. If the appointment's Calendar column still says Failed after that, cancel the earlier booking there.`);
+      throw error;
+    }
+    // A cancelled copy that failed says so about its own booking.
+    if (copy.calendarSyncState === "failed" && copy.status !== "canceled") await show("not_required");
     forgetSchedulerOpenTimes(copy.connectionId);
     return completed(input.appointmentId);
   }
@@ -111,7 +120,7 @@ async function cancelInScheduler(context: DomainContext, copy: Copy, target: { b
     await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: copy.externalBookingId, reason: "Cancelled through LobbyStack." }));
   } catch (error) {
     if (!(error instanceof SchedulerError) || error.kind !== "rejected") throw error;
-    await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", error: `${schedulerLabel(target.provider)} refused to cancel it: ${error.message}`.slice(0, 500) }));
+    await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", alert: `An appointment was cancelled, and ${schedulerLabel(target.provider)} refused to cancel its booking. Cancel it there.` }));
     return completed(appointmentId);
   }
   forgetSchedulerOpenTimes(copy.connectionId);

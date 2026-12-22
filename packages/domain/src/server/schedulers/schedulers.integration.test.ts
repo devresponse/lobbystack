@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
@@ -172,6 +172,8 @@ async function seed(tx: DatabaseTransaction, provider: "calcom" | "calendly" = "
 }
 
 const outbox = async (tx: DatabaseTransaction, businessId: string, topic: string) => await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, topic)));
+/** The alerts queued for the business's team, by email and text. */
+const alerts = async (tx: DatabaseTransaction, businessId: string) => await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, businessId));
 
 describe.skipIf(!client)("services that book in a scheduler", () => {
   it("connects an account, links a service and books it in the scheduler, keeping a copy that sends no texts", async () => {
@@ -620,6 +622,35 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(fake.calls("cancel")).toEqual([]);
       const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
       expect(copy).toMatchObject({ status: "confirmed", calendarSyncState: "failed" });
+    });
+  });
+
+  it("shows the team the old booking of a Calendly move that can't be cancelled, until a later try cancels it", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      const replaced = (await outbox(tx, businessId, "calendar.syncAppointment")).map((message) => message.payload as Record<string, unknown>).find((payload) => payload.action === "cancelReplaced")!;
+      const shown = async () => (await tx.select({ state: appointments.calendarSyncState }).from(appointments).where(eq(appointments.id, appointmentId)))[0]?.state;
+      const cancel = fake.scheduler.cancel;
+      // Each failure fails the job, so it runs again. The team hears once.
+      for (const failure of [new SchedulerError("unavailable", "Calendly didn't answer."), new SchedulerError("limit", "Calendly cancellation failed with status 429.", 429), new SchedulerError("rejected", "Calendly cancellation failed with status 403.", 403)]) {
+        fake.scheduler.cancel = async () => { throw failure; };
+        await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced })).rejects.toBe(failure);
+        expect(await shown()).toBe("failed");
+      }
+      expect(await alerts(tx, businessId)).toEqual([{ subject: "Calendar sync failed", body: expect.stringContaining("Calendly didn't cancel the earlier booking of an appointment that was moved.") }]);
+      fake.scheduler.cancel = cancel;
+      await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced })).resolves.toMatchObject({ status: "completed" });
+      expect(fake.bookings.get("booking-1")?.status).toBe("cancelled");
+      expect(await shown()).toBe("not_required");
+      // A copy whose own cancellation Calendly refused keeps showing that.
+      await tx.update(appointments).set({ status: "canceled", calendarSyncState: "failed" }).where(eq(appointments.id, appointmentId));
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced });
+      expect(await shown()).toBe("failed");
     });
   });
 

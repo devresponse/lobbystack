@@ -94,7 +94,7 @@ const article: HelpArticle = {
     },
     {
       question: "An appointment shows Failed in the Calendar column.",
-      answer: "It couldn't be written to your connected calendar. Check the connection on the **Integrations** screen.",
+      answer: "It couldn't be written to your connected calendar. Check the connection on the **Integrations** screen. A booking made in Calendly shows it when the appointment was moved and its earlier booking is still in Calendly. The app keeps trying to cancel that one for about three hours. If the column still says **Failed** after that, cancel the earlier booking in Calendly.",
     },
     {
       question: "The time in my calendar app is a few hours off.",

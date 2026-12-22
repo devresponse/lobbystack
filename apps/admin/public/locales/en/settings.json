@@ -1061,10 +1061,10 @@
     },
     "answeredBy": {
       "label": "Answered by",
-      "hint": "Calls and texts to this number go to the receptionist you pick. While it's paused, {{name}} answers them.",
-      "saved": "Calls and texts to {{number}} go to {{name}} now.",
+      "hint": "Calls and new text conversations on this number go to the receptionist you pick. While it's paused, {{name}} answers them. People who texted before stay with the receptionist they have.",
+      "saved": "Calls and new text conversations on {{number}} go to {{name}} now. People who texted before stay with the receptionist they have.",
       "otherNumbers": "Other numbers",
-      "otherNumbersDescription": "Each number's calls and texts go to the receptionist you pick."
+      "otherNumbersDescription": "Each number's calls and new text conversations go to the receptionist you pick."
     }
   },
   "appearance": {

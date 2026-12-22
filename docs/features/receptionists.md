@@ -58,7 +58,7 @@ With one receptionist, **AI settings** is as it was. With several, it has two pa
 
 A phone number, a widget key and a QR link each name the receptionist that answers it. When that receptionist is paused or archived, the default one answers instead, and the screens say so ("Sales is paused, so Front desk answers for now"). A new number or widget key names the default receptionist until the owner picks another.
 
-- **Settings > Phone number:** **Answered by** under the business's number, and with several numbers, **Other numbers**, each with its own dropdown. A choice saves at once: "Calls and texts to +1 604 555 0188 go to Sales now." The receptionist then takes that number's calls and texts from the next one on.
+- **Settings > Phone number:** **Answered by** under the business's number, and with several numbers, **Other numbers**, each with its own dropdown. A choice saves at once: "Calls and new text conversations on (604) 555-0188 go to Sales now. People who texted before stay with the receptionist they have." The receptionist then takes that number's calls and new text conversations from the next one on. A text conversation never closes, so someone who texted before keeps the receptionist they have, until a text holds [another receptionist's code](sms.md#reach-a-listing-by-its-code). A WhatsApp chat follows the same rule. The screen says so since fork PR #382; before, it said that every text goes to the new receptionist.
 - **Settings > Website widget:** **Receptionist** on each key: "Chats and calls from this widget go to the receptionist you pick." A new key names the default receptionist unless the form picks another.
 - **Settings > QR code:** **Answered by** on each QR link ([use QR links](#use-qr-links)).
 

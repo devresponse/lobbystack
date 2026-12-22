@@ -1090,10 +1090,10 @@
     },
     "answeredBy": {
       "label": "Odgovara",
-      "hint": "Pozivi i SMS poruke na ovaj broj idu recepcioneru kog izaberete. Dok je pauziran, na njih odgovara {{name}}.",
-      "saved": "Pozivi i SMS poruke na {{number}} sada idu recepcioneru {{name}}.",
+      "hint": "Pozivi i novi SMS razgovori na ovom broju idu recepcioneru kog izaberete. Dok je pauziran, na njih odgovara {{name}}. Ko je ranije slao SMS poruke ostaje kod recepcionera kog već ima.",
+      "saved": "Pozivi i novi SMS razgovori na broju {{number}} sada idu recepcioneru {{name}}. Ko je ranije slao SMS poruke ostaje kod recepcionera kog već ima.",
       "otherNumbers": "Ostali brojevi",
-      "otherNumbersDescription": "Pozivi i SMS poruke na svaki broj idu recepcioneru kog izaberete."
+      "otherNumbersDescription": "Pozivi i novi SMS razgovori na svakom broju idu recepcioneru kog izaberete."
     }
   },
   "appearance": {

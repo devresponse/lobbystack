@@ -38,8 +38,8 @@ export async function requireAssignableReceptionistInTransaction(tx: DatabaseTra
 
 /**
  * Points one of the business's numbers that isn't reclaimed at a receptionist:
- * its calls and texts go to that receptionist from the next one on. A 404 for
- * a number the business doesn't have.
+ * its calls and new text conversations go to that receptionist from the next
+ * one on. A 404 for a number the business doesn't have.
  */
 export async function setPhoneNumberReceptionistInTransaction(
   tx: DatabaseTransaction,

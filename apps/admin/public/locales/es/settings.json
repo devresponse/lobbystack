@@ -1090,10 +1090,10 @@
     },
     "answeredBy": {
       "label": "Atendido por",
-      "hint": "Las llamadas y los mensajes de texto a este número van a la recepcionista que elija. Mientras esté en pausa, los atiende {{name}}.",
-      "saved": "Las llamadas y los mensajes de texto a {{number}} ahora van a {{name}}.",
+      "hint": "Las llamadas y las conversaciones nuevas por mensaje de texto a este número van a la recepcionista que elija. Mientras esté en pausa, las atiende {{name}}. Quienes ya habían enviado mensajes de texto siguen con la recepcionista que tienen.",
+      "saved": "Las llamadas y las conversaciones nuevas por mensaje de texto al {{number}} ahora van a {{name}}. Quienes ya habían enviado mensajes de texto siguen con la recepcionista que tienen.",
       "otherNumbers": "Otros números",
-      "otherNumbersDescription": "Las llamadas y los mensajes de texto de cada número van a la recepcionista que elija."
+      "otherNumbersDescription": "Las llamadas y las conversaciones nuevas por mensaje de texto de cada número van a la recepcionista que elija."
     }
   },
   "appearance": {

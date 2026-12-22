@@ -134,7 +134,7 @@ The rule for more: a copy answers its slots times 60, divided by the seconds a r
 
 ## Check it on a deployment
 
-- **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 200 with nothing in **Messages** means no business has that number: `pnpm whatsapp-sender show`.
+- **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 400 means the admin couldn't read a field, such as the addresses of texts sent to WhatsApp's address by mistake, and its log's `ops.twilio.webhook_invalid` names the field. 200 with nothing in **Messages** means no business has that number: `pnpm whatsapp-sender show`.
 - **It arrived and nobody answered:** look for `text_reply.quiet` in the worker's log with the message's ID, whose `reason` is one of those under [who gets an answer](#who-gets-an-answer). `allowance_used` on a first message means the business is on Free.
 - **A reply failed:** **Messages** says why. Twilio's error 63007 means the number isn't an online sender, 63015 that the phone hasn't joined the sandbox, 63016 that the window closed, and 63003 or 63024 that the customer isn't on WhatsApp.
 - `pnpm text:eval --channel whatsapp` plays the scripted customers over WhatsApp against the real text model ([testing](sms-replies-testing.md)).

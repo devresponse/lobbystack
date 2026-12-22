@@ -48,8 +48,11 @@ export async function POST(request: Request) {
     const message = parsed.data;
     const providerMessageId = message.MessageSid ?? message.SmsSid;
     const [from, to, user] = [parseWhatsAppAddress(message.From), parseWhatsAppAddress(message.To), parseWhatsAppAddress(message.ExternalUserId)];
-    if (!providerMessageId || !from || !to || !("phone" in to)) return answered();
-    const resolved = await getAppDatabase().db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${to.phone}) as business_id`);
+    const number = to && "phone" in to ? to.phone : undefined;
+    // An address WhatsApp doesn't have, as of a text sent here by mistake: Twilio's console and the log show the refusal.
+    if (!from || !number) return invalidTwilioWebhook({ issues: [...(from ? [] : ["From"]), ...(number ? [] : ["To"])].map((field) => ({ path: [field] })) }, { route: ROUTE, messageSid });
+    if (!providerMessageId) return answered();
+    const resolved = await getAppDatabase().db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${number}) as business_id`);
     const businessId = resolved.rows[0]?.business_id;
     if (!businessId) return answered();
     await receiveInboundWhatsApp(createWorkerDomainContext(), {
@@ -58,7 +61,7 @@ export async function POST(request: Request) {
       from,
       ...(user && "userId" in user ? { userId: user.userId } : {}),
       ...(message.ProfileName ? { profileName: message.ProfileName } : {}),
-      to: to.phone,
+      to: number,
       body: messageBody(message),
       media: twilioInboundMedia(params),
       payload: { From: message.From, To: message.To, Body: message.Body, MessageSid: providerMessageId, ...(message.NumMedia !== undefined ? { NumMedia: message.NumMedia } : {}) },

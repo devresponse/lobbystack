@@ -8,6 +8,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({ ...await importOrigin
 import { searchKnowledgeEvidence } from "@lobbystack/domain";
 import { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_PICTURES_NOTE, TEXT_UNSEEN_MEDIA_NOTE, writeTextReply, type TextReplyWritingInput } from "./textReplyWriter";
 import type { BookingHooks } from "./tools";
+import { WHATSAPP_REPLY_STYLE, WHATSAPP_VOICE_NOTE } from "./whatsappReplies";
 
 // The receptionist writing a text's reply, with a scripted model: what it is
 // given, what the text tools tell the reply job, and how the reply is cleaned.
@@ -368,6 +369,33 @@ describe("writeTextReply with info packages", () => {
     expect(failed.outcome).toEqual({ kind: "failed", reason: "generation_failed" });
     expect(failed.acted).toBe(true);
     expect(failed.toolNames).toEqual(["sendInfoPackage"]);
+  });
+});
+
+describe("writeTextReply on WhatsApp", () => {
+  const system = (calls: ReadonlyArray<{ prompt: ReadonlyArray<{ role: string }> }>) => JSON.stringify(calls[0]!.prompt.filter((message) => message.role === "system"));
+
+  it("writes one WhatsApp message by WhatsApp's rules, marks kept, and says who answers when the model didn't", async () => {
+    const { model, calls } = scriptedModel([reply("We're open **Saturday** from 9 to 1 \u2014 see you then!")]);
+    const writing = await writeTextReply(model, input({ channel: "whatsapp", history: [{ role: "user", content: "Are you open on Saturday?" }] }));
+    expect(writing.outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: "You're chatting with Maple Family Clinic's AI assistant. You can ask for a person at any time.\n\nWe're open *Saturday* from 9 to 1 \u2014 see you then!", segments: 1, labeled: true }) });
+    expect(writing.trace.instructions).toContain(WHATSAPP_REPLY_STYLE);
+    expect(calls[0]!.tools?.map((tool) => tool.name)).toEqual(expect.arrayContaining(["optOutOfTexts", "passToTeam"]));
+    // A text's rules as before, without a channel.
+    const text = scriptedModel([reply("We're open **Saturday**.")]);
+    const sent = await writeTextReply(text.model, input({ firstReply: false }));
+    expect(sent.outcome).toMatchObject({ sms: { text: "We're open Saturday." } });
+    expect(system(text.calls)).not.toContain("WhatsApp");
+  });
+
+  it("tells the receptionist that a file may be a voice note it can't hear", async () => {
+    const { model, calls } = scriptedModel([reply("I can't listen to voice notes here. Could you write it?")]);
+    await writeTextReply(model, input({ channel: "whatsapp", history: [{ role: "user", content: "Can you do this? [file]" }], hasMedia: true }));
+    expect(system(calls)).toContain(TEXT_MEDIA_NOTE);
+    expect(system(calls)).toContain(WHATSAPP_VOICE_NOTE);
+    const plain = scriptedModel([reply("Sure.")]);
+    await writeTextReply(plain.model, input({ channel: "whatsapp" }));
+    expect(system(plain.calls)).not.toContain(WHATSAPP_VOICE_NOTE);
   });
 });
 

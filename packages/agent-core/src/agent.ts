@@ -1,6 +1,7 @@
 import { stepCountIs, ToolLoopAgent, type LanguageModel, type StopCondition, type StreamTextOnErrorCallback, type ToolExecutionOptions, type ToolSet } from "ai";
 
 import type { AiTraceStep } from "@lobbystack/domain";
+import { isTextChannel } from "@lobbystack/shared";
 import { reportError, withOpenSpan } from "@lobbystack/telemetry/node";
 
 import { infoPackageGuidance } from "./infoPackages";
@@ -99,7 +100,7 @@ export function createReceptionistAgent(input: {
   // One lookup, maybe a second, then the answer. Voice callers are waiting. A
   // website chat or a text gets one more step to save a question it couldn't
   // answer, and the same cap on what it writes.
-  const written = input.context.channel === "web_chat" || input.context.channel === "sms";
+  const written = input.context.channel === "web_chat" || isTextChannel(input.context.channel);
   const stopWhen: Array<StopCondition<ToolSet>> = [stepCountIs(written ? 5 : 4)];
   if (input.directToolAnswers) stopWhen.push(({ steps }) => directToolAnswer(steps.at(-1)) !== undefined);
   return new ToolLoopAgent({

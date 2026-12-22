@@ -1,5 +1,5 @@
 import { countKnowledgeTokens, requestInfoPackageForConversation, shareInfoPackageLinkForCall, shareInfoPackageLinkForConversation, type DomainContext, type InfoPackageCallLinkRequest, type InfoPackageChatLinkOutcome, type InfoPackageChatLinkRequest, type InfoPackageConversationRequest, type InfoPackageSendOutcome } from "@lobbystack/domain";
-import { infoPackagesEnabled, infoPackageSharesChatLink, normalizeEmailAddress, type BusinessContextSnapshot, type InfoPackageLinkRefusal, type InfoPackageSendRefusal, type SnapshotInfoPackage } from "@lobbystack/shared";
+import { infoPackagesEnabled, infoPackageSharesChatLink, isTextChannel, normalizeEmailAddress, type BusinessContextSnapshot, type InfoPackageLinkRefusal, type InfoPackageSendRefusal, type SnapshotInfoPackage } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
@@ -92,7 +92,7 @@ export function offeredInfoPackages(offer: Offer, env: Readonly<Record<string, s
  * packages that don't go by email only.
  */
 export function linkableInfoPackages(offer: ChatOffer, env: Readonly<Record<string, string | undefined>> = process.env): SnapshotInfoPackage[] {
-  const where = offer.channel === "web_chat" || offer.channel === "sms" ? offer.conversationId : offer.channel === "web_voice" ? offer.callId : undefined;
+  const where = offer.channel === "web_chat" || isTextChannel(offer.channel) ? offer.conversationId : offer.channel === "web_voice" ? offer.callId : undefined;
   if (!where || !offer.infoPackages?.onLinkShared) return [];
   return offeredInfoPackages(offer, env).filter(infoPackageSharesChatLink);
 }
@@ -202,7 +202,7 @@ function writtenGuidance(packages: SnapshotInfoPackage[], links: boolean, place:
 export function infoPackageGuidance(offer: ChatOffer): string {
   const packages = offeredInfoPackages(offer);
   if (!packages.length) return "";
-  if (offer.channel === "web_chat" || offer.channel === "sms") return writtenGuidance(packages, linkableInfoPackages(offer).length > 0, offer.channel === "sms" ? TEXT_PLACE : CHAT_PLACE);
+  if (offer.channel === "web_chat" || isTextChannel(offer.channel)) return writtenGuidance(packages, linkableInfoPackages(offer).length > 0, offer.channel === "web_chat" ? CHAT_PLACE : TEXT_PLACE);
   if (!linkableInfoPackages(offer).length) return `You can email the caller an info package with sendInfoPackage. ${CALL_ADDRESS}`;
   return [
     "You can give the caller one of the business's info packages in two ways: shareInfoPackageLink shows its download link in the chat window on the caller's screen, and sendInfoPackage emails it.",
@@ -398,7 +398,7 @@ export function createInfoPackageTools(context: Pick<AgentToolContext, "domain" 
   if (first === undefined) return {};
   const { snapshot } = context;
   const businessId = snapshot.businessId;
-  const channel = context.channel === "web_chat" ? "chat" as const : context.channel === "sms" ? "text" as const : "call" as const;
+  const channel = context.channel === "web_chat" ? "chat" as const : isTextChannel(context.channel) ? "text" as const : "call" as const;
   const send: InfoPackageSender = context.infoPackages?.send ?? (async (request) => await requestInfoPackageForConversation(context.domain as DomainContext, request));
   const log = (packageId: string, request: string, outcome: string) => logEvent("info", "info_package.requested", {
     businessId,

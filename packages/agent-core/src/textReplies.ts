@@ -1,5 +1,5 @@
 import { estimateSmsSegments, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
-import { canTextNumber, normalizeBookingMode, textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale } from "@lobbystack/shared";
+import { canTextNumber, normalizeBookingMode, textPackageLinkLine, type BusinessContextSnapshot, type InterfaceLocale, type TextChannel } from "@lobbystack/shared";
 
 import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 
@@ -116,11 +116,11 @@ export function textBookingGuidance(consent: SmsConsentOnFile | undefined): stri
 /** When the customer asks to stop texts: optOutOfTexts, whose confirmation the reply job sends in place of a reply. */
 export const TEXT_OPT_OUT = "When the customer asks not to get texts from the business any more, in any words and any language, such as \"please stop texting me\", use optOutOfTexts and don't write a reply: a confirmation goes out by itself. When they only ask how to stop the texts, tell them to reply STOP.";
 
-/** That the customer is texting with the business's AI assistant: said in a conversation's first reply, and whenever asked. */
-export function textAiRule(snapshot: Pick<BusinessContextSnapshot, "displayName">, firstReply: boolean): string {
+/** That the customer is texting with the business's AI assistant: said in a conversation's first reply, which on WhatsApp offers a person too, and whenever asked. */
+export function textAiRule(snapshot: Pick<BusinessContextSnapshot, "displayName">, firstReply: boolean, channel: TextChannel = "sms"): string {
   const assistant = `${snapshot.displayName}'s AI assistant`;
   return [
-    firstReply ? `This is your first reply in this conversation: begin it by saying you're ${assistant}, in the customer's language.` : "",
+    firstReply ? `This is your first reply in this conversation: begin it by saying you're ${assistant}${channel === "whatsapp" ? " and that they can ask for a person at any time" : ""}, in the customer's language.` : "",
     `Whenever the customer asks whether they're texting with a person or a machine, say you're ${assistant}.`,
   ].filter(Boolean).join(" ");
 }
@@ -166,24 +166,29 @@ const SAYS_AI = new RegExp(String.raw`(?:^|[^\p{L}\p{N}])(?:${AI_NAME}${BETWEEN}
 
 /** Whether a reply's start already says it comes from an AI, in English, French, Spanish or Serbian. */
 function namesAi(text: string): boolean {
-  const start = text.slice(0, 200);
+  // On WhatsApp a word can stand between the marks of bold or italics.
+  const start = text.slice(0, 200).replace(/[*_~]/g, "");
   return SAYS_AI.test(start) || /\b(virtual assistant|assistant virtuel|assistante virtuelle|asistente virtual|virtuelni asistent)\b/i.test(start);
 }
 
-// Markdown a model may write even when asked not to, taken out line by line
-// and then within lines, so a text keeps the words and drops the marks.
-function plainText(markdown: string): string {
-  const lines = markdown.replace(/\r\n?/g, "\n").split("\n")
-    // A code fence's own line and a rule's go; a quote's mark, a heading's and a list item's go, the words stay.
-    .filter((line) => !/^\s*(```|~~~)/.test(line) && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(line))
-    .map((line) => line.replace(/^\s{0,3}>\s?/, "").replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*[-*+\u2022]\s+/, ""));
-  return lines.join("\n")
+/** A Markdown reply's lines, without a code fence's own line and a rule's, each as `line` writes it, and its links as words and addresses. */
+export function markdownLines(markdown: string, line: (text: string) => string): string {
+  return markdown.replace(/\r\n?/g, "\n").split("\n")
+    .filter((text) => !/^\s*(```|~~~)/.test(text) && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(text))
+    .map(line).join("\n")
     // [words](address) and ![words](address): the words, then the address, unless the words are the address.
     .replace(/!?\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?(?:\s+"[^"\n]*")?\s*\)/g, (_, words: string, address: string) => {
       const said = words.trim();
       return !said || said === address || `https://${said}` === address || `http://${said}` === address ? address : `${said} ${address}`;
     })
-    .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, "$1")
+    .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/gi, "$1");
+}
+
+// Markdown a model may write even when asked not to, taken out line by line
+// and then within lines, so a text keeps the words and drops the marks: a
+// quote's, a heading's and a list item's first.
+function plainText(markdown: string): string {
+  return markdownLines(markdown, (line) => line.replace(/^\s{0,3}>\s?/, "").replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\s*[-*+\u2022]\s+/, ""))
     .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, "$2")
     .replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=$|[\s).,!?:;])/gm, "$1$2")
     .replace(/(^|[\s(])_(?=\S)([^_\n]*?\S)_(?=$|[\s).,!?:;])/gm, "$1$2")
@@ -238,12 +243,10 @@ function tidy(text: string): string {
 }
 
 /**
- * The longest start of the text that fits in `max` segments with `after`
- * behind it: up to the end of a sentence or a line when one fits, else up to
- * the last word that does, with "..." after it.
+ * The longest start of the text that fits: up to the end of a sentence or a
+ * line when one fits, else up to the last word that does, with "..." after it.
  */
-function fitSegments(text: string, max: number, after = ""): { text: string; cut: boolean } {
-  const fits = (candidate: string) => estimateSmsSegments(`${candidate}${after}`) <= max;
+function cutToFit(text: string, fits: (candidate: string) => boolean): { text: string; cut: boolean } {
   if (fits(text)) return { text, cut: false };
   let fitting = "";
   // Each run of marks is read once, then ends a sentence only before a space,
@@ -268,14 +271,14 @@ function fitSegments(text: string, max: number, after = ""): { text: string; cut
 /** A package's download link the reply ends with: the package's name, and the deployment's own download page. */
 export type TextPackageLink = { packageName: string; url: string };
 
-/** The links' lines, each address once, in the order shared, as many as fit in `max` segments after the AI label, when the reply has one. */
-function linkLines(links: ReadonlyArray<TextPackageLink>, max: number, label: string): string[] {
+/** The links' lines, each address once, in the order shared, as many as fit in the reply after the AI label, when it has one. */
+function linkLines(links: ReadonlyArray<TextPackageLink>, fits: (text: string) => boolean, label: string): string[] {
   const lines: string[] = [];
   const seen = new Set<string>();
   for (const link of links) {
     if (seen.has(link.url)) continue;
     const line = textPackageLinkLine(plainCharacters(link.packageName), link.url);
-    if (estimateSmsSegments([label, [...lines, line].join("\n")].filter(Boolean).join("\n\n")) > max) break;
+    if (!fits([label, [...lines, line].join("\n")].filter(Boolean).join("\n\n"))) break;
     seen.add(link.url);
     lines.push(line);
   }
@@ -318,26 +321,40 @@ export type SmsText = {
 /** A STOP and HELP line, as the reminder question and every appointment text end with. */
 const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
 
+/** What a channel makes of a reply: the model's words in the channel's own marks, the AI label, and what one reply holds and takes of the allowance. */
+export type ReplyForm = {
+  write: (reply: string) => string;
+  labels: Record<InterfaceLocale, (businessName: string) => string>;
+  fits: (text: string) => boolean;
+  segments: (text: string) => number;
+};
+
 /**
- * A model's reply as a text: plain, with only the business's own addresses,
- * the AI label in front of a first reply that didn't say it, the question
- * after the words, the package links after them, and cut at the end of the
- * last sentence that fits in 4 segments with the question and the links.
+ * A model's reply in a channel's form, with only the business's own
+ * addresses, the AI label in front of a first reply that didn't say it, the
+ * question after the words, the package links after them, and cut at the end
+ * of the last sentence that fits with the question and the links.
  */
-export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
-  const plain = plainCharacters(plainText(reply));
-  const addresses = options.known ? keepKnownAddresses(plain, options.known) : { text: plain, removed: 0 };
+export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegments">, form: ReplyForm): SmsText {
+  const written = form.write(reply);
+  const addresses = options.known ? keepKnownAddresses(written, options.known) : { text: written, removed: 0 };
   const body = tidy(addresses.text);
-  const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
   // The label goes first, so the links leave it room: a first reply that is only a link still says it's an AI.
-  const label = options.aiLabel && !namesAi(body) ? AI_LABELS[options.aiLabel.locale](options.aiLabel.businessName) : "";
+  const label = options.aiLabel && !namesAi(body) ? form.labels[options.aiLabel.locale](options.aiLabel.businessName) : "";
   const question = options.question && body && !OPT_OUT_LINE.test(body) ? plainCharacters(options.question) : "";
-  const lines = options.links?.length ? linkLines(options.links, max, [label.trimEnd(), question].filter(Boolean).join(" ")) : [];
+  const lines = options.links?.length ? linkLines(options.links, form.fits, [label.trimEnd(), question].filter(Boolean).join(" ")) : [];
   const links = lines.join("\n");
   const labeled = Boolean(label && (body || links));
   const words = labeled ? `${label}${body}`.trimEnd() : body;
-  const fitted = fitSegments(words, max, `${question ? ` ${question}` : ""}${links ? `\n\n${links}` : ""}`);
+  const after = `${question ? ` ${question}` : ""}${links ? `\n\n${links}` : ""}`;
+  const fitted = cutToFit(words, (candidate) => form.fits(`${candidate}${after}`));
   const asked = Boolean(question && fitted.text);
   const text = [asked ? `${fitted.text} ${question}` : fitted.text, links].filter(Boolean).join("\n\n");
-  return { text, segments: text ? estimateSmsSegments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length, ...(asked ? { asked } : {}) };
+  return { text, segments: text ? form.segments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length, ...(asked ? { asked } : {}) };
+}
+
+/** A model's reply as a text (cleanReply): plain, and at most 4 segments. */
+export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
+  const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
+  return cleanReply(reply, options, { write: (words) => plainCharacters(plainText(words)), labels: AI_LABELS, fits: (text) => estimateSmsSegments(text) <= max, segments: estimateSmsSegments });
 }

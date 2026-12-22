@@ -98,6 +98,31 @@ describe("passToTeam", () => {
   });
 });
 
+describe("the receptionist's tools on WhatsApp", () => {
+  const whatsapp = (textReply: TextReplyHooks = hooks()): AgentToolContext => ({ ...text(demoSnapshot, textReply), channel: "whatsapp" });
+
+  it("are a text's, without the answer about texts, which a WhatsApp chat never asks for", () => {
+    const asking = whatsapp({ ...hooks(), textConsent: "not_asked", textPreference: vi.fn() });
+    const names = Object.keys(createReceptionistTools(asking));
+    expect(names).toEqual(Object.keys(createReceptionistTools(text())));
+    expect(names).toEqual(expect.arrayContaining(["optOutOfTexts", "passToTeam", "noteUnansweredQuestion", ...CHANGE_TOOLS]));
+  });
+
+  it("pass a change to the team where the business asks for a texted code, as a text does", () => {
+    const names = Object.keys(createReceptionistTools({ ...whatsapp(), snapshot: withChanges("otp_required") }));
+    for (const name of [...CHANGE_TOOLS, "sendAppointmentChangeOtp"]) expect(names).not.toContain(name);
+  });
+
+  it("say what an opt-out stops, and where the team answers", async () => {
+    const textReply = hooks();
+    expect(await run(whatsapp(textReply), "optOutOfTexts", { language: "fr" })).toEqual({ ok: true, status: "The customer won't get WhatsApp messages from the business any more. A confirmation goes out by itself, so don't write a reply." });
+    expect(textReply.optOut).toHaveBeenCalledWith("fr");
+    expect(await run(whatsapp(textReply), "passToTeam", { reason: "A bill" })).toEqual({ ok: true, status: "The team was told. Tell the customer someone from the team will write to them here soon." });
+    vi.setSystemTime(new Date("2026-10-04T14:00:00Z"));
+    expect(await run(whatsapp(), "passToTeam")).toMatchObject({ status: expect.stringContaining("someone from the team will write to them here once the business is open.") });
+  });
+});
+
 describe("recordTextPreference on a text", () => {
   /** A conversation whose reply job read the customer's answer on file, and hears the new one. */
   const asking = (snapshot: BusinessContextSnapshot = demoSnapshot, textConsent: TextReplyHooks["textConsent"] = "not_asked"): AgentToolContext => text(snapshot, { ...hooks(), textConsent, textPreference: vi.fn() });

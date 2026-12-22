@@ -4,7 +4,7 @@ import type { TextPicture, TextReplyWriter, TextReplyWriting } from "@lobbystack
 import type { JobEnvelope } from "@lobbystack/contracts";
 import { decideTextReply, getCachedReceptionistSnapshot, holdTextReplyUsage, loadTextReplyWork, phoneNumberOwnReceptionist, queueOperatorAlert, recordAiGenerationEvent, recordAiTrace, recordAssistantOptOut, recordQuietTextReply, saveTextReply, startTextReplyWriting, unansweredTextAlert, type DomainContext, type TextReplyFailure, type TextReplyInterrupted, type TextReplyWork } from "@lobbystack/domain";
 import type { TwilioProvider } from "@lobbystack/providers/twilio/twilioProvider";
-import { isTextRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, isUuid, receptionistsAreListings, TEXT_PICTURE_READ_MAX_BYTES, textPictureBytesMatch, textRepliesPerDay, textRepliesReadPictures, type BusinessContextSnapshot, type TextChannel } from "@lobbystack/shared";
 import { logEvent, reportError } from "@lobbystack/telemetry/node";
 
 import type { JobExecution, JobResult } from "./handlers";
@@ -26,15 +26,17 @@ import { businessIdOrThrow } from "./jobInput";
 // and the team takes over, instead of running the model again. Where the worker's
 // AI_TEXT_REPLIES_PICTURES is on, the pictures the customer texted since the
 // last reply are fetched from Twilio for the model to look at
-// (docs/features/sms.md#let-the-receptionist-read-pictures). Its log lines
-// name the business, the conversation and the text, never the words, the
-// number, a picture or a package's link.
+// (docs/features/sms.md#let-the-receptionist-read-pictures). A WhatsApp
+// message runs through the same job and queue, by its own switch, and shows
+// the customer that a reply is on its way (docs/features/whatsapp.md). Its log
+// lines name the business, the conversation and the text, never the words,
+// the number, a picture or a package's link.
 
 type Dependencies = {
   domain: DomainContext;
   textReplyWriter?: TextReplyWriter | undefined;
-  /** Fetches the pictures the receptionist looks at. Without it, it says it couldn't open them. */
-  twilio?: Partial<Pick<TwilioProvider, "fetchMessageMedia">> | undefined;
+  /** Fetches the pictures the receptionist looks at, and shows on WhatsApp that it is writing. Without it, it says it couldn't open them. */
+  twilio?: Partial<Pick<TwilioProvider, "fetchMessageMedia" | "showTyping">> | undefined;
   saveRetryDelaysMs?: readonly number[] | undefined;
 };
 
@@ -47,10 +49,11 @@ const SAVE_RETRY_DELAYS_MS = [250, 1000, 4000] as const;
 /** How long a text waits, each time, while the reply to an older text of its conversation is still being written. */
 const OLDER_REPLY_WAIT_MS = 3_000;
 
-type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null };
-type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId">;
+type RunKeys = { businessId: string; conversationId: string; messageId: string; receptionistId: string | null; channel: TextChannel };
+type LogIds = Pick<RunKeys, "businessId" | "conversationId" | "messageId"> & Partial<Pick<RunKeys, "channel">>;
 
-const logIds = (keys: RunKeys): LogIds => ({ businessId: keys.businessId, conversationId: keys.conversationId, messageId: keys.messageId });
+/** What a log line names the text by, with the channel when it isn't a text. */
+const logIds = (keys: RunKeys): LogIds => ({ businessId: keys.businessId, conversationId: keys.conversationId, messageId: keys.messageId, ...(keys.channel === "whatsapp" ? { channel: keys.channel } : {}) });
 
 const sleep = async (ms: number) => await new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -91,7 +94,7 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
     throw error;
   }
   if (!work) return { status: "skipped", entityId: messageId };
-  const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId };
+  const keys: RunKeys = { businessId, conversationId: work.conversationId, messageId: work.messageId, receptionistId: work.receptionistId, channel: work.channel };
   // An earlier try stopped while the model wrote: its tools may have acted, so the model never runs again.
   if ("interrupted" in work) return await recordFailure(dependencies, keys, "interrupted");
   // The reply to an older text is still being written: wait for it, so the two never run side by side and this one reads what it did.
@@ -104,7 +107,7 @@ export async function runTextReplyJob(dependencies: Dependencies, job: JobEnvelo
   let pictures: TextPicture[] | undefined;
   try {
     const picturesEnabled = textRepliesReadPictures(process.env);
-    const decision = decideTextReply({ ...work.decision, enabled: isTextRepliesEnabled(process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
+    const decision = decideTextReply({ ...work.decision, enabled: isChannelRepliesEnabled(work.channel, process.env), deploymentDayCap: textRepliesPerDay(process.env), modelConfigured: writer !== undefined, picturesEnabled }, now);
     if (!decision.answer || !writer) {
       const reason = decision.answer ? "no_model" : decision.reason;
       const recorded = await recordQuietTextReply(dependencies.domain, { ...keys, outcome: "quiet", reason, alert: decision.answer ? "today" : decision.alert, now });
@@ -205,6 +208,17 @@ async function loadPictures(dependencies: Dependencies, keys: RunKeys, work: Tex
 }
 
 /**
+ * Shows the customer on WhatsApp that a reply is being written, for up to 25
+ * seconds or until it comes, and marks their message read. The reply never
+ * waits for it or fails with it.
+ */
+function showTyping(dependencies: Dependencies, keys: RunKeys, work: TextReplyWork): void {
+  if (work.channel !== "whatsapp" || !work.providerMessageId) return;
+  dependencies.twilio?.showTyping?.({ messageSid: work.providerMessageId })
+    .catch((error: unknown) => logEvent("info", "text_reply.typing_unavailable", { ...logIds(keys), reason: error instanceof Error ? error.message : "unknown" }));
+}
+
+/**
  * Runs the receptionist once and saves what came of it. A save that fails on
  * every retry is reported and recorded as a failure, which alerts the team:
  * trying the job again would run the model, and its tools, a second time. A
@@ -215,6 +229,7 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
   const packageLinkUrl = textedPackageLinkUrl();
   // The files of the customer's texts since the last reply, at least one when Twilio said this text came with one.
   const files = Math.max(work.unansweredFiles, work.decision.text.hasMedia ? 1 : 0);
+  showTyping(dependencies, keys, work);
   let writing: TextReplyWriting;
   try {
     writing = await dependencies.textReplyWriter.write({
@@ -224,7 +239,8 @@ async function answerText(dependencies: Dependencies & { textReplyWriter: TextRe
       hasMedia: files > (pictures?.length ?? 0),
       ...(pictures ? { pictures } : {}),
       ...(packageLinkUrl ? { packageLinkUrl } : {}),
-      textConsent: work.textConsent,
+      // A WhatsApp chat asks nothing about texts: a booking there promises none.
+      ...(work.channel === "whatsapp" ? { channel: work.channel } : { textConsent: work.textConsent }),
       ...(work.textCode ? { textCode: work.textCode } : {}),
     });
   } catch (error) {
@@ -315,7 +331,7 @@ async function recordGeneration(domain: DomainContext, input: { keys: RunKeys; w
     ...writing.trace,
     businessId: keys.businessId,
     kind: "chat_reply",
-    channel: "sms",
+    channel: keys.channel,
     conversationId: keys.conversationId,
     messageId,
     model: writing.usage.model,

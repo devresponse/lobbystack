@@ -73,7 +73,7 @@ export type WorkerDependencies = {
   domain: DomainContext;
   storage?: RuntimeStorageProvider;
   email?: Pick<SmtpEmailProvider, "sendTemplate">;
-  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk" | "fetchMessageMedia" | "deleteMessageMedia">>;
+  twilio?: Pick<TwilioProvider, "sendSms"> & Partial<Pick<TwilioProvider, "getMessagePricing" | "getCallPricing" | "findTrunkCall" | "releasePhoneNumber" | "verifyPhone" | "findOwnedPhoneNumber" | "purchasePhoneNumber" | "addNumberToSipTrunk" | "fetchMessageMedia" | "showTyping" | "deleteMessageMedia">>;
   twilioAlerts?: Pick<TwilioProvider, "sendSms"> & { from: string };
   /** The deployment's billing provider (ADR 0010), from createBillingProvider. Without it, billing jobs wait or report the provider unavailable. */
   billing?: BillingProvider;

@@ -1,6 +1,6 @@
 import { and, asc, eq, gte, isNull, or } from "drizzle-orm";
 
-import { businesses, infoPackageDeliveries, infoPackageItems, infoPackages, storageObjects, withBusinessTransaction } from "@lobbystack/db";
+import { businesses, contacts, infoPackageDeliveries, infoPackageItems, infoPackages, storageObjects, withBusinessTransaction } from "@lobbystack/db";
 import { fillInfoPackageText, infoPackageTextFor, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
@@ -12,8 +12,8 @@ import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction, type
 // What the worker's `package.send` job reads and writes
 // (docs/features/info-packages.md#sending). It reads everything the email
 // needs in one transaction, checks again what the request checked, since a
-// package can be paused or an address unsubscribed while the job waits, and
-// records what became of the send.
+// package can be paused, an address unsubscribed or a contact blocked while
+// the job waits, and records what became of the send.
 
 export type InfoPackageSendItem = { name: string; kind: "file" | "link"; contentType: string | null; sizeBytes: number | null; objectKey: string | null };
 
@@ -40,7 +40,7 @@ export type InfoPackageSendWork = {
   settings: Pick<InfoPackageSettingsView, "senderName" | "replyTo" | "mailingAddress" | "contactLine" | "privacyUrl">;
   timeZone: string;
   /** Why the email must not go out now, or null when it may. */
-  hold: "packages_off" | "package_off" | "sending_paused" | "not_ready" | "unsubscribed" | null;
+  hold: "packages_off" | "link_off" | "blocked" | "package_off" | "sending_paused" | "not_ready" | "unsubscribed" | null;
 };
 
 /** A queued package email with all it needs, or null when it isn't queued any more. */
@@ -66,7 +66,10 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
     const locale = normalizeInterfaceLocale(delivery.locale) ?? "en";
     const text = infoPackageTextFor({ subject: found?.subject ?? "", body: found?.body ?? "" }, found?.translations, locale);
     const packageOff = !found || found.status === "archived" || (delivery.request !== "test" && found.status !== "active");
-    const hold = packageOff ? "package_off"
+    const [contact] = delivery.contactId ? await tx.select({ blockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, delivery.contactId))).limit(1) : [];
+    const hold = delivery.linkDisabledAt ? "link_off"
+      : contact?.blockedAt ? "blocked"
+      : packageOff ? "package_off"
       : settings.pausedAt ? "sending_paused"
       : !infoPackageSettingsComplete(settings) || !sendable.length || !found.subject.trim() ? "not_ready"
       : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash, delivery.request) ? "unsubscribed"
@@ -84,6 +87,9 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
     };
   });
 }
+
+/** What the team did itself to stop an email that waited, so nobody needs telling. */
+const STOPPED_BY_TEAM: ReadonlySet<string | undefined> = new Set(["link_off", "blocked"]);
 
 /**
  * Records what became of a queued package email: sent, with the provider's
@@ -107,7 +113,7 @@ export async function finishInfoPackageSend(context: DomainContext, input: { bus
     }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), eq(infoPackageDeliveries.status, "queued"))).returning({ id: infoPackageDeliveries.id, request: infoPackageDeliveries.request, erasedAt: infoPackageDeliveries.erasedAt });
     const [finished] = updated;
     if (finished && input.status === "sent" && finished.request !== "test") await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "info_package.sent", resourceId: finished.id });
-    if (input.status !== "sent") await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: updated, now });
+    if (input.status !== "sent" && !STOPPED_BY_TEAM.has(input.reason)) await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: updated, now });
     return updated.length > 0;
   });
 }

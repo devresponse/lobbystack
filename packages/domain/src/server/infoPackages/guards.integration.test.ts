@@ -323,13 +323,14 @@ describe.skipIf(!client)("telling the team that a package didn't arrive", () => 
     });
   });
 
-  it("tells nobody of an email that went, a test, one whose call, chat or contact was deleted, or while packages are off", async () => {
+  it("tells nobody of an email that went, a test, one the team stopped, one whose call, chat or contact was deleted, or while packages are off", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
       await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "sent" });
       await apply(tx, maple, await sentEmail(tx, maple, packageId, { channel: "dashboard", request: "test" }), "email.bounced");
       await finish(tx, maple, await sentEmail(tx, maple, packageId, { ...QUEUED, channel: "dashboard", request: "test" }), { status: "failed", reason: "invalid_api_key" });
+      for (const reason of ["link_off", "blocked"]) await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "failed", reason });
       await apply(tx, maple, await sentEmail(tx, maple, packageId, { recipientEmail: null, erasedAt: new Date() }), "email.bounced");
       vi.stubEnv("PACKAGES_ENABLED", "false");
       await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "failed", reason: "packages_off" });

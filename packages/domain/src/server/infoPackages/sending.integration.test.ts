@@ -521,7 +521,8 @@ describe.skipIf(!client)("the worker's send", () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
-      const deliveryId = queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple))));
+      const where = await chat(tx, maple);
+      const deliveryId = queued(await send(tx, maple, asked(maple, packageId, where)));
       const input = { businessId: maple.businessId, deliveryId };
       const work = await worker(tx, (context) => loadInfoPackageSend(context, input));
       expect(work).toMatchObject({
@@ -536,6 +537,9 @@ describe.skipIf(!client)("the worker's send", () => {
       });
       expect(work!.items.map((item) => [item.name, item.kind, item.objectKey === null])).toEqual([["Bylaws", "file", false], ["Elevator booking", "link", true]]);
 
+      await tx.update(contacts).set({ operatorBlockedAt: new Date() }).where(eq(contacts.id, where.contactId));
+      expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("blocked");
+      await tx.update(contacts).set({ operatorBlockedAt: null }).where(eq(contacts.id, where.contactId));
       await tx.update(infoPackageSettings).set({ pausedAt: new Date(), pausedReason: "Too many bounces" }).where(eq(infoPackageSettings.businessId, maple.businessId));
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("sending_paused");
       await tx.update(infoPackageSettings).set({ pausedAt: null, pausedReason: null }).where(eq(infoPackageSettings.businessId, maple.businessId));
@@ -543,6 +547,8 @@ describe.skipIf(!client)("the worker's send", () => {
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("unsubscribed");
       await owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId, action: "archive" }));
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("package_off");
+      await owner(tx, maple, (actor) => turnOffInfoPackageLinkInTransaction(tx, { ...actor, deliveryId }));
+      expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("link_off");
 
       expect(await worker(tx, (context) => finishInfoPackageSend(context, { ...input, status: "sent", provider: "resend", providerMessageId: "email_123" }))).toBe(true);
       expect(await worker(tx, (context) => finishInfoPackageSend(context, { ...input, status: "failed", reason: "late" }))).toBe(false);

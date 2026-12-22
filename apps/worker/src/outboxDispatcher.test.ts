@@ -136,6 +136,27 @@ describe("OutboxDispatcher", () => {
     expect(mocks.markOutboxFailed).not.toHaveBeenCalled();
   });
 
+  it("queues an ended call's summary on the call-summaries queue and its survey's answers on the survey-answers queue, and the live update beside them on the default one", async () => {
+    // Both wait on the model, one job for each call, so each has a queue of its own (docs/architecture/overview.md#know-the-worker-queues).
+    const businessId = "00000000-0000-4000-8000-000000000002";
+    const callId = "00000000-0000-4000-8000-000000000008";
+    const responseId = "00000000-0000-4000-8000-000000000009";
+    const summary = { ...row, id: "00000000-0000-4000-8000-00000000000a", topic: "conversation.finalizeSession", businessId, aggregateType: "call", aggregateId: callId, dedupeKey: `call:${callId}:finalize`, payload: { callId } };
+    const answers = { ...row, id: "00000000-0000-4000-8000-00000000000b", topic: "survey.fill", businessId, aggregateType: "survey_response", aggregateId: responseId, dedupeKey: `survey-response:${responseId}:fill`, payload: { responseId, callId } };
+    const update = { ...row, id: "00000000-0000-4000-8000-00000000000c", topic: "realtime.publish", businessId, aggregateType: "call", aggregateId: callId, dedupeKey: `call:${callId}:completed:3`, payload: { type: "call.completed", entityId: callId, revision: 3 } };
+    mocks.claimOutboxBatch.mockResolvedValue([update, summary, answers]);
+    mocks.markOutboxPublished.mockResolvedValue(true);
+    const { jobQueues } = await import("@lobbystack/jobs");
+    const queues = new Map(jobQueues.map((name) => [name, { name } as never]));
+    await new OutboxDispatcher({} as Database, queues).dispatchOnce();
+    expect(mocks.enqueueJob.mock.calls.map(([queue, input]) => [(queue as { name: string }).name, input.type, input.idempotencyKey])).toEqual([
+      ["default", "realtime.publish", update.dedupeKey],
+      ["call-summaries", "conversation.finalizeSession", summary.dedupeKey],
+      ["survey-answers", "survey.fill", answers.dedupeKey],
+    ]);
+    expect(mocks.markOutboxFailed).not.toHaveBeenCalled();
+  });
+
   it("does not report a fenced claim as published", async () => {
     mocks.claimOutboxBatch.mockResolvedValue([row]);
     mocks.markOutboxPublished.mockResolvedValue(false);

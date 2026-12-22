@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { jobEnvelopeSchema, jobQueues, jobTypes } from "@lobbystack/contracts";
 
-import { DEFAULT_QUEUE_CONCURRENCY, enqueueJob, createRedisConnection, createWorkerOptions, isKnownJobType, jobEnvelopeSchema as reexportedEnvelopeSchema, jobQueues as reexportedQueues, jobTypes as reexportedTypes, queueForJobType } from "./index";
+import { DEFAULT_QUEUE_CONCURRENCY, enqueueJob, createQueueConnection, createRedisConnection, createWorkerOptions, isKnownJobType, jobEnvelopeSchema as reexportedEnvelopeSchema, jobQueues as reexportedQueues, jobTypes as reexportedTypes, queueForJobType } from "./index";
 
 const UUID_V5_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -43,12 +43,28 @@ describe("job queue contracts", () => {
     // queues two: on the default queue they held up the live updates and alerts behind them.
     expect(queueForJobType["conversation.translate"]).toBe("translations");
     expect(jobTypes.filter((type) => queueForJobType[type] === "translations")).toEqual(["conversation.translate"]);
-    // A call's summary, which translates the call beside it, and a survey's answers stay on the default queue.
-    expect(queueForJobType["conversation.finalizeSession"]).toBe("default");
-    expect(queueForJobType["survey.fill"]).toBe("default");
-    // And the live updates and alerts a burst of translations must not hold up.
+    // The live updates and alerts a burst of translations must not hold up stay on the default queue.
     expect(queueForJobType["realtime.publish"]).toBe("default");
     expect(queueForJobType["notification.dispatch"]).toBe("default");
+  });
+
+  it("gives a call's summary a queue that nothing else shares", () => {
+    // Each summary holds its slot while the model writes it and translates the call beside it, up to 20 s:
+    // on the default queue, calls ending in the same seconds held up every live update and alert behind them.
+    expect(queueForJobType["conversation.finalizeSession"]).toBe("call-summaries");
+    expect(jobTypes.filter((type) => queueForJobType[type] === "call-summaries")).toEqual(["conversation.finalizeSession"]);
+  });
+
+  it("gives the reading of a survey's answers a queue that nothing else shares, not even the call's summary", () => {
+    // A reading waits on the model for up to 45 s and comes back for hours when it fails, while a summary
+    // gives up after 20 s and files the call: on one queue, slow readings would hold the slots the summaries need.
+    expect(queueForJobType["survey.fill"]).toBe("survey-answers");
+    expect(jobTypes.filter((type) => queueForJobType[type] === "survey-answers")).toEqual(["survey.fill"]);
+    // What neither may hold up stays on the default queue: the live updates, the alerts and the email after a call.
+    expect(queueForJobType["realtime.publish"]).toBe("default");
+    expect(queueForJobType["notification.dispatch"]).toBe("default");
+    // Sorting a survey's responses into its cohorts asks no model, and stays there too.
+    expect(queueForJobType["survey.sortCohorts"]).toBe("default");
   });
 
   it("recognizes only declared job types", () => {
@@ -57,7 +73,7 @@ describe("job queue contracts", () => {
   });
 
   it("uses queue-aware worker concurrency without opening a connection", () => {
-    const expected = { bulk: 2, default: 8, critical: 8, maintenance: 8, webhooks: 8, "text-replies": 8, translations: 8 } as const;
+    const expected = { bulk: 2, default: 8, critical: 8, maintenance: 8, webhooks: 8, "text-replies": 8, translations: 8, "call-summaries": 8, "survey-answers": 8 } as const;
     expect(Object.keys(DEFAULT_QUEUE_CONCURRENCY).sort()).toEqual([...jobQueues].sort());
     for (const queue of jobQueues) {
       const options = createWorkerOptions(queue, { prefix: "test-prefix" });
@@ -78,6 +94,26 @@ describe("job queue contracts", () => {
     const connection = createRedisConnection({ prefix: "test-prefix" });
     expect(connection.options).toMatchObject({ protocol: 2, maxRetriesPerRequest: null, connectionName: "test-prefix:client" });
     connection.disconnect();
+  });
+
+  it("names the connection a copy's queues share, with the same settings BullMQ needs", () => {
+    const shared = createQueueConnection({ prefix: "test-prefix" });
+    // Its own name, so a list of Redis clients tells it from the copy's other connections.
+    expect(shared.options).toMatchObject({ protocol: 2, maxRetriesPerRequest: null, lazyConnect: true, connectionName: "test-prefix:queues" });
+    // BullMQ refuses a connection that puts a prefix of its own on every key.
+    expect(shared.options.keyPrefix ?? "").toBe("");
+    shared.disconnect();
+  });
+
+  it("opens no connection for a worker that is handed one: every queue's worker gets the same", () => {
+    const shared = createQueueConnection({ prefix: "test-prefix" });
+    for (const queue of jobQueues) {
+      const options = createWorkerOptions(queue, { prefix: "test-prefix", connection: shared });
+      // The very connection, not a copy: three connections for each queue was what ran a small Redis plan out of them.
+      expect(options.connection).toBe(shared);
+      expect(options.prefix).toBe("test-prefix");
+    }
+    shared.disconnect();
   });
 });
 
@@ -145,9 +181,9 @@ describe("enqueueJob job ids", () => {
     for (const short of options.slice(6)) expect(short).not.toHaveProperty("attempts");
   });
 
-  it("retries the reading of a survey call's answers for hours on the default queue, since nothing queues it again", async () => {
-    expect(queueForJobType["survey.fill"]).toBe("default");
-    const { queue, add } = createQueueStub("default");
+  it("retries the reading of a survey call's answers for hours on its own queue, since nothing queues it again", async () => {
+    expect(queueForJobType["survey.fill"]).toBe("survey-answers");
+    const { queue, add } = createQueueStub("survey-answers");
     await enqueueJob(queue, { type: "survey.fill", businessId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3e", payload: { responseId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3f" }, idempotencyKey: "survey-response:3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3f:fill" });
     const [, , options] = add.mock.calls[0] as unknown as [string, unknown, Record<string, unknown>];
     expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });

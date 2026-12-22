@@ -101,7 +101,7 @@ The same 240 texts in 20 s, with two versions of the worker.
 
 1. **The translation slots.** Past 388 messages a minute for each copy, at 1.2 s a translation, translations arrive late: 71 s for the last of 480 at once on one copy. Nothing else waits with them. `AI_TRANSLATION_CONCURRENCY` or another copy raises it.
 2. **The AI provider's rate limits.** These runs had none. Translations run on the summary's model, so they count against its requests and tokens a minute; a request the provider refuses is a failed translation, which the conversation's next message or **Translate** tries again.
-3. **Call summaries and survey answers on `default`.** `conversation.finalizeSession`, which translates a call beside its summary for up to 20 s, and `survey.fill` still wait on the model there, one job for each call ([open items](../project/open-items.md#build-these-when-theyre-needed)).
+3. **Call summaries and survey answers on `default`.** `conversation.finalizeSession`, which translates a call beside its summary for up to 20 s, and `survey.fill` waited on the model there, one job for each call, until fork PR #376 gave each a queue of its own the same day ([its measurements](call-summaries-survey-answers-queues-2026-12-21.md)).
 
 ## Know what keeps it so
 
@@ -117,4 +117,4 @@ CI's `database` job runs the three Redis files by name.
 
 - **A real model.** The stand-in tells nothing about the provider's limits, or about how long real translations take. A first week in production tells more: watch `lobbystack.worker.job_wait_ms` for `translations` and `default`, and the queues on the fleet status address ([observability](../features/observability.md#chart-the-copies-load)).
 - **Calls under load.** A call's follow-up translation takes the same queue and the same lock, and the tests cover it, but these runs sent texts only.
-- **A queue for call summaries and survey answers,** the third limit above.
+- **A queue for call summaries and survey answers,** the third limit above: done by fork PR #376 ([its measurements](call-summaries-survey-answers-queues-2026-12-21.md)).

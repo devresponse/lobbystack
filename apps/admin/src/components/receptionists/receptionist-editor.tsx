@@ -131,7 +131,8 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
   const businessLanguage = businessLocale && businessLocale in runtimeLocaleEndonyms ? runtimeLocaleEndonyms[businessLocale as keyof typeof runtimeLocaleEndonyms] : businessLocale ?? "";
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    // A click beside the form doesn't close it and lose what was typed; its close button and Escape do.
+    <Dialog disablePointerDismissal open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{editing ? t("editor.editTitle", { name: editing.name }) : t("editor.addTitle")}</DialogTitle>

@@ -110,6 +110,19 @@ describe("adding a receptionist", () => {
   });
 });
 
+describe("closing the dialog", () => {
+  it("keeps what was typed when someone clicks beside it, and closes with Escape", async () => {
+    const { onOpenChange } = renderEditor();
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.click(document.querySelector("[data-slot='dialog-overlay']")!);
+    await userEvent.click(document.body);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(field("Name").value).toBe("Gastown store");
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange.mock.calls.map(([open]) => open as boolean)).toEqual([false]);
+  });
+});
+
 describe("a save the dialog blocks", () => {
   // The dialog scrolls: a mark below the fold, such as a listing's price, was left unseen.
   it("moves to the first field it marks", async () => {

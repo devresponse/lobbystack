@@ -36,25 +36,24 @@ async function failure(tx: DatabaseTransaction, run: () => Promise<unknown>): Pr
 
 const MEMBERSHIP_CALL = /\b(has_business_membership|can_access_business)\(/g;
 
-/** Whether the text at `index` sits inside a `( SELECT ...)` group, which PostgreSQL runs once for the statement. */
-function insideSubselect(text: string, index: number): boolean {
+/** Where the nearest `( SELECT ...)` group around the text at `index` opens, which PostgreSQL runs once for the statement, or -1. */
+function enclosingSubselect(text: string, index: number): number {
   let depth = 0;
   for (let position = index - 1; position >= 0; position -= 1) {
     const character = text[position];
     if (character === ")") depth += 1;
     else if (character === "(") {
       if (depth > 0) depth -= 1;
-      else if (/^\(\s*SELECT\b/i.test(text.slice(position, position + 12))) return true;
+      else if (/^\(\s*SELECT\b/i.test(text.slice(position, position + 12))) return position;
     }
   }
-  return false;
+  return -1;
 }
 
-/** Each membership call of a policy expression that would run once for each row, as "function(argument)". */
-function perRowMembershipChecks(expression: string | null): string[] {
+/** Each membership call of a policy expression, with its argument and where it is. */
+function membershipCalls(expression: string | null): { call: string; argument: string; index: number }[] {
   if (!expression) return [];
-  const found: string[] = [];
-  for (const match of expression.matchAll(MEMBERSHIP_CALL)) {
+  return [...expression.matchAll(MEMBERSHIP_CALL)].map((match) => {
     const start = match.index + match[0].length;
     let depth = 1, end = start;
     while (end < expression.length && depth > 0) {
@@ -63,9 +62,74 @@ function perRowMembershipChecks(expression: string | null): string[] {
       end += 1;
     }
     const argument = expression.slice(start, end - 1);
-    if (argument !== "app.current_business_id()" || !insideSubselect(expression, match.index)) found.push(`${match[1]}(${argument})`);
+    return { call: `${match[1]}(${argument})`, argument, index: match.index };
+  });
+}
+
+/** Each membership call of a policy expression that would run once for each row, as "function(argument)". */
+function perRowMembershipChecks(expression: string | null): string[] {
+  return membershipCalls(expression)
+    .filter(({ argument, index }) => argument !== "app.current_business_id()" || enclosingSubselect(expression!, index) < 0)
+    .map(({ call }) => call);
+}
+
+// The row's own business, as PostgreSQL prints it in a policy.
+const BUSINESS_PIN = /^\((referred_)?business_id = app\.current_business_id\(\)\)$/;
+
+/** The groups in parentheses around the text at `index`, innermost first, as [open, close] positions. */
+function enclosingGroups(text: string, index: number): [number, number][] {
+  const groups: [number, number][] = [];
+  let depth = 0;
+  for (let position = index - 1; position >= 0; position -= 1) {
+    if (text[position] === ")") depth += 1;
+    else if (text[position] === "(") {
+      if (depth > 0) depth -= 1;
+      else {
+        let inner = 1, close = position + 1;
+        while (close < text.length && inner > 0) {
+          if (text[close] === "(") inner += 1;
+          if (text[close] === ")") inner -= 1;
+          close += 1;
+        }
+        groups.push([position, close - 1]);
+      }
+    }
   }
-  return found;
+  return groups;
+}
+
+/** Whether a group joins its members by AND and one of them is the row's own business. PostgreSQL prints each AND or OR in parentheses of its own. */
+function andWithBusiness(text: string, [open, close]: [number, number]): boolean {
+  const inner = text.slice(open + 1, close);
+  const members: string[] = [];
+  let depth = 0, start = 0, joinedByAnd = false;
+  for (let position = 0; position < inner.length; position += 1) {
+    if (inner[position] === "(") depth += 1;
+    else if (inner[position] === ")") depth -= 1;
+    else if (depth === 0) {
+      const join = /^ (AND|OR) /.exec(inner.slice(position));
+      if (join) {
+        joinedByAnd = join[1] === "AND";
+        members.push(inner.slice(start, position));
+        start = position + join[0].length;
+        position = start - 1;
+      }
+    }
+  }
+  members.push(inner.slice(start));
+  return joinedByAnd && members.some((member) => BUSINESS_PIN.test(member.trim()));
+}
+
+/**
+ * Each membership check of a policy expression that no AND around it joins to
+ * the row's own business. Run once a statement, the check only says the person
+ * is a member of the business in context; the row's business_id is what keeps
+ * every other business's rows out.
+ */
+function unpinnedMembershipChecks(expression: string | null): string[] {
+  return membershipCalls(expression)
+    .filter(({ index }) => !enclosingGroups(expression!, index).some((group) => andWithBusiness(expression!, group)))
+    .map(({ call }) => call);
 }
 
 describe("perRowMembershipChecks", () => {
@@ -75,6 +139,21 @@ describe("perRowMembershipChecks", () => {
     expect(perRowMembershipChecks("((business_id = app.current_business_id()) AND ( SELECT ((app.current_actor_type() = ANY (ARRAY['system'::text])) OR app.has_business_membership(app.current_business_id())) AS \"?column?\"))")).toEqual([]);
     expect(perRowMembershipChecks("(app.can_access_business(id) OR (id = app.current_business_id()))")).toEqual(["can_access_business(id)"]);
     expect(perRowMembershipChecks(null)).toEqual([]);
+  });
+});
+
+describe("unpinnedMembershipChecks", () => {
+  it("passes a membership check joined by AND to the row's business, and finds one that isn't", () => {
+    expect(unpinnedMembershipChecks("((business_id = app.current_business_id()) AND ( SELECT ((app.current_actor_type() = ANY (ARRAY['worker'::text])) OR app.has_business_membership(app.current_business_id())) AS \"?column?\"))")).toEqual([]);
+    expect(unpinnedMembershipChecks("((app.current_actor_type() = ANY (ARRAY['system'::text])) OR ((referred_business_id = app.current_business_id()) AND ( SELECT app.has_business_membership(app.current_business_id()) AS has_business_membership)))")).toEqual([]);
+    // The business joined by AND further out, around a choice between the worker and the person themselves.
+    expect(unpinnedMembershipChecks("((business_id = app.current_business_id()) AND ((app.current_actor_type() = 'worker'::text) OR ((app.current_actor_type() = 'operator'::text) AND (user_id = app.current_user_id()) AND ( SELECT app.has_business_membership(app.current_business_id()) AS has_business_membership))))")).toEqual([]);
+    expect(unpinnedMembershipChecks("(((business_id = app.current_business_id()) AND (user_id = app.current_user_id())) OR ( SELECT app.has_business_membership(app.current_business_id()) AS has_business_membership))")).toEqual(["has_business_membership(app.current_business_id())"]);
+    // Alone, the check once a statement says only that the person is a member
+    // of the business in context, and would let them read every business's rows.
+    expect(unpinnedMembershipChecks("( SELECT app.has_business_membership(app.current_business_id()) AS has_business_membership)")).toEqual(["has_business_membership(app.current_business_id())"]);
+    expect(unpinnedMembershipChecks("((business_id = app.current_business_id()) OR ( SELECT app.has_business_membership(app.current_business_id()) AS has_business_membership))")).toEqual(["has_business_membership(app.current_business_id())"]);
+    expect(unpinnedMembershipChecks(null)).toEqual([]);
   });
 });
 
@@ -119,6 +198,17 @@ describe.skipIf(!client)("tenant policies", () => {
       .filter((policy) => policy.policyname !== "businesses_tenant_isolation")
       .flatMap((policy) => [...perRowMembershipChecks(policy.qual), ...perRowMembershipChecks(policy.with_check)].map((call) => `${policy.policyname}: ${call}`));
     expect(perRow).toEqual([]);
+  });
+
+  it("join every membership check to the row's own business", async () => {
+    const policies = (await client!.db.execute<{ tablename: string; policyname: string; qual: string | null; with_check: string | null }>(sql`
+      select tablename, policyname, qual, with_check from pg_policies where schemaname = 'public' order by tablename, policyname
+    `)).rows;
+    const unpinned = policies
+      // The businesses row itself, which checks the membership of its own id.
+      .filter((policy) => policy.policyname !== "businesses_tenant_isolation")
+      .flatMap((policy) => [...unpinnedMembershipChecks(policy.qual), ...unpinnedMembershipChecks(policy.with_check)].map((call) => `${policy.policyname}: ${call}`));
+    expect(unpinned).toEqual([]);
   });
 
   it("check a member's membership once a statement, however many rows they read", async () => {

@@ -49,6 +49,6 @@ On a bench copy of 42 businesses with 255,000 contacts, 510,000 calls, 1.5 milli
 ## Know how it's tested
 
 - `packages/domain/src/server/contactActivity.integration.test.ts`: the time each kind of row sets, never back and never to an appointment still to come; a deleted call or chat, a chat that moves between contacts, and a business deleted with everything in it; the worker's pass filling in and raising, in batches and within its time, and only for the worker; a new text that never waits for a contact another transaction holds; and the list's order, paging without gaps and counts on each row.
-- `packages/domain/src/server/tenantPolicies.integration.test.ts`: every tenant policy checks membership in a subselect, a member reading many rows checks it once, and a non-member or a canceled business sees nothing.
+- `packages/domain/src/server/tenantPolicies.integration.test.ts`: every tenant policy checks membership in a subselect joined by `AND` to the row's own business, a member reading many rows checks it once, and a non-member or a canceled business sees nothing.
 - `apps/worker/src/activity.test.ts`: the job logs `ops.contact_activity.refresh` only when it filled times in.
 - `VERIFY_RLS_BEHAVIOR=true pnpm db:verify-rls` also checks that someone who isn't a member reads no contacts or services.

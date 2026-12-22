@@ -265,7 +265,7 @@ const article: HelpArticle = {
     },
     {
       question: "How do I get **Answer WhatsApp**?",
-      answer: "Your business needs a WhatsApp number, which the people who run the app register and connect: ask them. It can be the number your customers already call and text. Once it's connected, **Answer WhatsApp** shows after **Answer texts**, and an owner or admin turns it on. Meta, which runs WhatsApp, locks a number that gets no messages for about 30 days, so write to yours now and then.",
+      answer: "Your business needs a WhatsApp number, which the people who run the app register and connect: ask them. It can be the number your customers already call and text. Once it's connected, **Answer WhatsApp** shows after **Answer texts**, and an owner or admin turns it on. Meta, which runs WhatsApp, locks a number with no traffic for about 30 days, so write to yours now and then, and check that it answers.",
     },
     {
       question: "**Answer texts** is on, but one AI agent's texts aren't answered. Why?",

@@ -1,6 +1,6 @@
 # Handle text messages
 
-Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. On `main` the receptionist never answers a text; on `develop/sms`, and on `develop/r3` since fork PR #364, it can, once the deployment and the business switch it on ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`; the registrations against `develop/r3` at `3bf403f5`, on 2026-12-06; the opt-out words against `develop/sms`, on 2026-12-19, with fork PR #329; who agreed to texts against `develop/sms`, on 2026-12-20, with fork PR #353; codes in texts the same day, with fork PR #354, signs that invite texts with fork PR #355, the page's text button with fork PR #356, the pictures people text with fork PR #357, and the receptionist reading them with fork PR #358.
+Texts sent to a business's number land in the dashboard's **Messages**, and the team answers them by hand. Messages sent to its WhatsApp number take much the same path, with a page of their own: [answer customers on WhatsApp](whatsapp.md). On `main` the receptionist never answers a text; on `develop/sms`, and on `develop/r3` since fork PR #364, it can, once the deployment and the business switch it on ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). LobbyStack also sends texts of its own: alerts to the team, appointment confirmations and reminders, and verification codes. This page covers both directions, who a text comes from, and what the fork changed. Checked against `main` at `da1f548`; the registrations against `develop/r3` at `3bf403f5`, on 2026-12-06; the opt-out words against `develop/sms`, on 2026-12-19, with fork PR #329; who agreed to texts against `develop/sms`, on 2026-12-20, with fork PR #353; codes in texts the same day, with fork PR #354, signs that invite texts with fork PR #355, the page's text button with fork PR #356, the pictures people text with fork PR #357, and the receptionist reading them with fork PR #358.
 
 ## Receive texts
 
@@ -26,6 +26,8 @@ What it changes:
 Since fork PR #355, a sign can say so. Where the receptionist answers texts, **Invite texts** on the sign card of **Settings > QR code** prints "Or text K7M3QX to (604) 555-0100" under a link's call to scan, with the number replies go out from, or "Or text us at (604) 555-0100" on the business page's sign ([print QR code signs](public-profile-and-qr.md#print-qr-code-signs)). Since fork PR #356, the page does too: **Send a text** on a listing's page opens a text to that number that starts with the listing's MLS® number, or its sign's code, where the listing answers texts ([text from the page](public-profile-and-qr.md#text-from-the-page)).
 
 ## Know the opt-out words
+
+These are the words by text. WhatsApp has [fewer](whatsapp.md#opt-out), and an opt-out on one channel leaves the other alone.
 
 LobbyStack reads a text as a keyword only when it is the whole text. Accents are folded, everything but letters and digits is taken out, and the rest is upper-cased, so "Opt out", "opt-out" and `OPTOUT` are one word, and so are "Arrêt !" and `ARRET` (`normalizeSmsKeyword` in `packages/domain/src/server/sms.ts`). Since fork PR #329, phase 0 of [letting the receptionist answer texts](../roadmap/sms-ai-replies.md#follow-the-plan), on `develop/sms`:
 
@@ -117,6 +119,8 @@ Since fork PR #357, on `develop/sms`, on every deployment, **Messages** shows wh
 
 A number receives pictures only where Twilio's number can take MMS, as most Canadian and US local numbers can, and Twilio bills a text with a picture as an MMS.
 
+The pictures, voice notes and files people send on [WhatsApp](whatsapp.md) are saved, shown and deleted the same way, on `develop/WhatsApp`.
+
 ## Let the receptionist read pictures
 
 Since fork PR #358, on `develop/sms`, where the receptionist answers texts, the worker's `AI_TEXT_REPLIES_PICTURES=true` lets it look at the pictures customers text, so a photo of a form, a sign or a leak under a sink gets an answer of its own. It is off unless an operator turns it on ([appendix A](../deployment/guide/appendix-a-variables.md)): each picture goes to the deployment's AI provider and costs the model more than words, and the text model, `AI_CHAT_*`, has to read pictures, or every reply with one fails and goes to the team. As for the texts themselves, the deployment's privacy policy should say that the pictures customers text are processed by an AI provider before it goes on.
@@ -131,7 +135,7 @@ Since fork PR #358, on `develop/sms`, where the receptionist answers texts, the 
 
 ## Send texts to other systems
 
-Since fork PR #351, on `develop/sms`, two webhook events send a business's texts to its own systems, on every deployment: `text.received` for each text a customer sends, the opt-out and help words included, and `text.sent` for each text to a customer once Twilio takes it, whoever wrote it: the receptionist, the team or a fixed reply. Each carries the text as `GET /texts/{text_id}` gives it, with `sent_by` naming who wrote it and `status` what became of it, and both need the scope `texts:read` ([API, CLI and integrations](api-cli-integrations.md#read-texts)). Twilio's later report that a text arrived or didn't changes its status without another event, and appointment confirmations and reminders, which aren't messages of a conversation, send none. Since fork PR #357, both name the type of each picture or file a customer's text came with, as `media` ([above](#see-the-pictures-people-text)).
+Since fork PR #351, on `develop/sms`, two webhook events send a business's texts to its own systems, on every deployment: `text.received` for each text a customer sends, the opt-out and help words included, and `text.sent` for each text to a customer once Twilio takes it, whoever wrote it: the receptionist, the team or a fixed reply. Each carries the text as `GET /texts/{text_id}` gives it, with `sent_by` naming who wrote it and `status` what became of it, and both need the scope `texts:read` ([API, CLI and integrations](api-cli-integrations.md#read-texts)). Twilio's later report that a text arrived or didn't changes its status without another event, and appointment confirmations and reminders, which aren't messages of a conversation, send none. Since fork PR #357, both name the type of each picture or file a customer's text came with, as `media` ([above](#see-the-pictures-people-text)). On `develop/WhatsApp`, both also carry the business's WhatsApp messages, and `channel` says which one a message came by.
 
 ## Know who a text comes from
 

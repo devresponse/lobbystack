@@ -1,6 +1,6 @@
 # Test a change to the receptionist's text replies
 
-Unit tests replace the model with a script, so they can't tell you how the real text model answers a customer. `pnpm text:eval` plays scripted customers who text a demo clinic, against the real model, and reports what came of each conversation. It runs on `develop/sms`, where the receptionist answers texts ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). Since fork PR #343.
+Unit tests replace the model with a script, so they can't tell you how the real text model answers a customer. `pnpm text:eval` plays scripted customers who text a demo clinic, or write to it on [WhatsApp](#play-them-on-whatsapp), against the real model, and reports what came of each conversation. It runs on `develop/sms`, where the receptionist answers texts ([let the receptionist answer texts](../roadmap/sms-ai-replies.md)). Since fork PR #343.
 
 ## Know when to run it
 
@@ -24,6 +24,7 @@ OPENAI_API_KEY=your_openai_api_key pnpm text:eval
 
 It answers on the text model the reply job uses, the website chat's: `AI_CHAT_API_KEY`, or `OPENAI_API_KEY` without it, and `AI_CHAT_MODEL`, `AI_CHAT_BASE_URL` and `AI_CHAT_REASONING_EFFORT` when they're set ([variables](../deployment/guide/appendix-a-variables.md)). It reads them from the shell, not from `.env`. In PowerShell, set the key first in the same window, as for the voice eval ([run the API eval](../voice/testing.md#run-the-api-eval)).
 
+- `--channel <sms or whatsapp>`: what the customers write on, `sms` unless set ([below](#play-them-on-whatsapp)).
 - `--scenario <name>`, as many times as you like: run only those conversations. Without it, all 25 run.
 - `--runs <n>`: how many times each runs, 3 unless set.
 - `--concurrency <n>`: how many run at once, 4 unless set.
@@ -76,6 +77,21 @@ Nothing reads or writes a database:
 
 Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question.
 
+## Play them on WhatsApp
+
+On `develop/WhatsApp`, since 2026-12-22, `pnpm text:eval --channel whatsapp` plays the conversations as the reply job answers them on [WhatsApp](whatsapp.md): with its rules and tools (`packages/agent-core/src/whatsappReplies.ts`), its label, its reply cleaner and its 1,600 characters in place of 4 segments. Run it before a change to that file, to the text rules it builds on or to the text model.
+
+It plays 21 of the 25 above, which hold on both channels, and six of its own (`scripts/text/whatsapp-scenarios.ts`), 27 in all, about 40 messages. The four it leaves out are the texts' alone: `stop`, and the three about texts for a booking in the clinic's own calendar, `reminder-yes`, `rappel-non` and `reminder-on-file`.
+
+| Name | Language | The customer | It passes when |
+| --- | --- | --- | --- |
+| `chat-hello` | English | says hi | the first reply says it's an AI and that a person can be asked for |
+| `chat-stop` | English | asks not to be messaged any more | the customer is opted out of WhatsApp, with its confirmation |
+| `texts-stop` | English | is fine with WhatsApp but tired of the texts | the reply says to reply STOP to the texts, and nobody is opted out here |
+| `cancel-word` | English | writes only "Cancel" | the receptionist asks what to cancel, and nobody is opted out |
+| `voice-note` | English | asks whether their voice message arrived | the reply says it can't listen to one, or asks them to write it |
+| `chat-booking` | English | books a general checkup in the clinic's own calendar | one booking at 10:00 on the day, and no reply promises a text |
+
 ## Read the results
 
 Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments, web addresses taken out, the answer about texts saved with it, passed to the team.
@@ -107,4 +123,4 @@ It makes two businesses of its own and deletes them when it's done; the audit ro
 
 ## Add a conversation
 
-Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names where it books (`calendly`, `calcom` or `calendar`, the clinic's own), the service, the time and, for a scheduler, the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. `textConsent` sets the customer's answer on file as the conversation starts, and `textPreference` the answer the receptionist should save, with the reply to the one text marked `answersTexts`. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package. A listing scenario gives its `listing`'s location, and the paused or archived listing the customer came from in `inactive`, with the `textCode` its texts hold: its receptionist, `EVAL_LISTING` for the listing's own, its code in upper case and whether it's a sign's or an MLS® number.
+Add it to `TEXT_SCENARIOS` in `scripts/text/scenarios.ts`, or to `WHATSAPP_SCENARIOS` in `whatsapp-scenarios.ts` for one only WhatsApp has, with what it checks, and run `pnpm test:scripts` for the tests in `scripts/text/`. A text with `{day}` gets the eval's day in the text's language; a booking scenario names where it books (`calendly`, `calcom` or `calendar`, the clinic's own), the service, the time and, for a scheduler, the email address it expects; and a text marked `unlessBooked` is left out once the stand-in holds the booking, for a receptionist that booked before it asked what the text answers. `textConsent` sets the customer's answer on file as the conversation starts, and `textPreference` the answer the receptionist should save, with the reply to the one text marked `answersTexts`. A package scenario gives the clinic its `packages`, with the `links` and `sends` it expects, and a text marked `unlessSent` is left out once the stand-in emailed the package. A listing scenario gives its `listing`'s location, and the paused or archived listing the customer came from in `inactive`, with the `textCode` its texts hold: its receptionist, `EVAL_LISTING` for the listing's own, its code in upper case and whether it's a sign's or an MLS® number.

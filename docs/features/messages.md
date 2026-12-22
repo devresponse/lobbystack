@@ -10,6 +10,8 @@ On `develop/sms`, since fork PR #335, each message the receptionist wrote is mar
 
 On `develop/sms`, since fork PR #357, a text's pictures show in its thread, above its words, and its other files as **Download file 1** and so on; a conversation whose newest text is only a picture reads **Attachment: Photo** in the list ([see the pictures people text](sms.md#see-the-pictures-people-text)). Since fork PR #358, where the worker's `AI_TEXT_REPLIES_PICTURES` is on, the receptionist looks at them too, and answers a text that is only a photo ([let the receptionist read pictures](sms.md#let-the-receptionist-read-pictures)).
 
+On `develop/WhatsApp`, since 2026-12-22, a business's WhatsApp chats are in the same list ([answer customers on WhatsApp](whatsapp.md)). A **WhatsApp** filter, after **SMS**, is there for a business that has any. The thread works as a text conversation's does, with **Take over**, **Resume AI** and the receptionist's mark, and three things of its own: a message the customer opened says **Read**, a line above the reply box says until when WhatsApp lets the team write, and once those 24 hours are over the box says why nothing can be sent. A customer who hides their number is listed by their WhatsApp name.
+
 ## Archive a conversation
 
 1. Open the conversation in **Messages** and choose **Archive**, at the right of its header.

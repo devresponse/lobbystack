@@ -8,6 +8,8 @@ Texts sent to a business's number land in **Messages**, and the team answers the
 - **The design:** [the full design](sms-ai-replies-design.md) has the flow, the checks before each reply, every file it touches and how each behaviour of today is kept; where it and this page differ, this page wins, since the design predates `develop/locations` ([what changed](sms-ai-replies-design.md#know-what-developlocations-changes)). [The rules for AI replies to texts](../research/sms-ai-replies-rules.md) has the research on carriers, consent, opt-outs, AI labels, privacy, cost and rival products.
 - **Why now:** RealInfoBot's website and terms already promise text replies, which the app doesn't give ([open items](../project/open-items.md#do-these-on-the-deployments), item 16), and the FCC's opt-out words have been in force since 2026-11-25.
 
+The same code answers customers on WhatsApp since 2026-12-22, on `develop/WhatsApp`: [answer customers on WhatsApp](../features/whatsapp.md).
+
 ## Know what it gives
 
 - A text to a business's number gets a short answer within about half a minute, at any hour and in the texter's language, from the receptionist of the number texted, or of the listing whose sign's code or MLS® number the text holds (or the default receptionist), with the same knowledge, services, hours, listings and booking rules as its calls and chats. The first reply of each conversation says it is the business's AI assistant, and so does any reply when asked.

@@ -30,7 +30,7 @@ The copies send the same figures as metrics, split by `service.instance.id`, so 
 
 ## TextRepliesHeldBack
 
-Only where the receptionist answers texts (`develop/sms`, with `AI_TEXT_REPLIES_ENABLED` on). Alert on any of these warnings in the logs:
+Only where the receptionist answers texts (`develop/sms`, with `AI_TEXT_REPLIES_ENABLED` on) or WhatsApp messages (`develop/WhatsApp`, with `AI_WHATSAPP_REPLIES_ENABLED` on). A line about WhatsApp has `channel: "whatsapp"`, and no carrier filters messages there. Alert on any of these warnings in the logs:
 
 - `text_reply.quiet` with the reason `cap_deployment_day`, from the worker: the deployment sent `AI_TEXT_REPLIES_PER_DAY` replies, 2,000 unless set, in the last 24 hours, so every business's new texts wait for its team until the count falls, and each business it stops gets **Text replies paused for now** once a day (fork PR #349). Read Twilio's messaging logs for the numbers that sent the most before you raise the variable on the worker: a sudden rise is most likely a conversation with another bot that the loop guard missed, or someone running up the bill.
 - `text_reply.filtered`, from the admin: a mobile carrier filtered one of the receptionist's replies, Twilio's error 30007. The business's team already has the conversation and an alert. When one business shows up more than once, read its **SMS instructions** and its latest replies for links or words that read like advertising, and check its number's registration in Twilio's console: filtering that goes on can get the number blocked ([let the receptionist answer texts](../roadmap/sms-ai-replies.md#know-what-is-built-so-far)).

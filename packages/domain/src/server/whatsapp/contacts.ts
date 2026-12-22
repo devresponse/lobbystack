@@ -42,12 +42,14 @@ export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTrans
   const profileName = cleanProfileName(input.profileName);
   const own = (id: string) => and(eq(contacts.id, id), eq(contacts.businessId, input.businessId));
   const matches = or(phone ? eq(contacts.phone, phone) : undefined, userId ? eq(contacts.whatsappUserId, userId) : undefined);
+  // The contact the user ID leaves. The second try no longer finds it by that ID, so it's kept from the first.
+  let other: Pick<typeof contacts.$inferSelect, keyof typeof contactColumns> | undefined;
   // Twice: a contact another message is creating right now is found once that message is saved.
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const known = await tx.select(contactColumns).from(contacts).where(and(eq(contacts.businessId, input.businessId), matches)).orderBy(contacts.id).for("update");
     const holder = userId ? known.find((row) => row.whatsappUserId === userId) : undefined;
     const contact = phone ? known.find((row) => row.phone === phone) ?? (holder?.phone === null ? holder : undefined) : holder;
-    const other = holder && holder !== contact ? holder : undefined;
+    if (holder && holder !== contact) other = holder;
     // A user ID is one contact's in a business, so the other lets go of it first.
     if (other) await tx.update(contacts).set({ whatsappUserId: null, updatedAt: new Date() }).where(own(other.id));
     const next = {

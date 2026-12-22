@@ -46,6 +46,7 @@ describe("decideTextReply", () => {
     ["the customer opted out or was blocked since the text", (input) => ({ ...input, reachable: false }), "unreachable", "today"],
     ["the text is a picture without words", (input) => ({ ...input, text: { ...input.text, body: " ", hasMedia: true, pictures: 1, wordsSinceReply: false } }), "media_only", "today"],
     ["the text is only a file the receptionist can't open, even where it reads pictures", (input) => ({ ...input, picturesEnabled: true, text: { ...input.text, body: "", hasMedia: true, pictures: 0, wordsSinceReply: false } }), "media_only", "today"],
+    ["the text is blank, as WhatsApp passes on one from someone with disappearing messages on", (input) => ({ ...input, text: { ...input.text, body: "", hasMedia: false, wordsSinceReply: false } }), "media_only", "today"],
     ["20 answers in the conversation this hour", (input) => ({ ...input, answered: { ...input.answered, conversationHour: 20 } }), "cap_conversation_hour", "cap"],
     ["50 answers in the conversation today", (input) => ({ ...input, answered: { ...input.answered, conversationDay: 50 } }), "cap_conversation_day", "cap"],
     ["300 answers for the business today", (input) => ({ ...input, answered: { ...input.answered, businessDay: 300 } }), "cap_business_day", "cap"],

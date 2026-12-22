@@ -83,6 +83,7 @@
       "windowClosed": "Ovaj kontakt je poslednji put pisao pre više od 24 sata. WhatsApp Vam dozvoljava da mu odgovorite tek kada Vam ponovo piše."
     },
     "whatsappWindow": "WhatsApp Vam dozvoljava da ovde pišete do {{time}}, i još 24 sata posle svake nove poruke ovog kontakta.",
+    "whatsappBlank": "Ova poruka je stigla prazna. WhatsApp ne prosleđuje tekst kada je klijent uključio poruke koje nestaju.",
     "whatsappHoldPlaceholder": "Ovom kontaktu ne možete pisati na WhatsApp-u.",
     "whatsappHold": {
       "noPhone": "Ovaj razgovor nema kontakt kome se može pisati na WhatsApp-u.",

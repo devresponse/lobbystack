@@ -34403,7 +34403,7 @@
           },
           "body": {
             "type": "string",
-            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+            "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture, and for a WhatsApp message that came blank, as from a customer who has disappearing messages on."
           },
           "media": {
             "type": "array",
@@ -42080,7 +42080,7 @@
               },
               "body": {
                 "type": "string",
-                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture, and for a WhatsApp message that came blank, as from a customer who has disappearing messages on."
               },
               "media": {
                 "type": "array",
@@ -42239,7 +42239,7 @@
               },
               "body": {
                 "type": "string",
-                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture."
+                "description": "The words of the text. [Expired by the retention policy] once the business's plan no longer keeps them. Empty for a text of only a picture, and for a WhatsApp message that came blank, as from a customer who has disappearing messages on."
               },
               "media": {
                 "type": "array",

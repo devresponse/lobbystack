@@ -1,4 +1,4 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
 import { auditLogs, whatsappSenders, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import { parseWhatsAppAddress, whatsappAddress } from "@lobbystack/shared";
@@ -61,10 +61,21 @@ export async function linkWhatsAppSender(
 
 /** Takes the business's WhatsApp number away: it answers nobody there, and its conversations stay in Messages. False when it had none. */
 export async function unlinkWhatsAppSender(context: DomainContext, input: { businessId: string }): Promise<boolean> {
-  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [unlinked] = await tx.delete(whatsappSenders).where(eq(whatsappSenders.businessId, input.businessId)).returning({ id: whatsappSenders.id, number: whatsappSenders.e164 });
-    if (!unlinked) return false;
-    await tx.insert(auditLogs).values({ businessId: input.businessId, eventType: "whatsapp_sender.unlinked", entityType: "whatsapp_sender", entityId: unlinked.id, payload: { number: unlinked.number } });
-    return true;
-  });
+  return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await unlinkInTransaction(tx, input));
+}
+
+/**
+ * Unlinks a number the app gave back to Twilio, when it is the business's
+ * WhatsApp number too: whoever gets it next could be another business, whose
+ * customers' messages would land here. False when it isn't.
+ */
+export async function unlinkReleasedWhatsAppNumberInTransaction(tx: DatabaseTransaction, input: { businessId: string; number: string }): Promise<boolean> {
+  return await unlinkInTransaction(tx, { ...input, reason: "number_released" });
+}
+
+async function unlinkInTransaction(tx: DatabaseTransaction, input: { businessId: string; number?: string; reason?: string }): Promise<boolean> {
+  const [unlinked] = await tx.delete(whatsappSenders).where(and(eq(whatsappSenders.businessId, input.businessId), input.number ? eq(whatsappSenders.e164, input.number) : undefined)).returning({ id: whatsappSenders.id, number: whatsappSenders.e164 });
+  if (!unlinked) return false;
+  await tx.insert(auditLogs).values({ businessId: input.businessId, eventType: "whatsapp_sender.unlinked", entityType: "whatsapp_sender", entityId: unlinked.id, payload: { number: unlinked.number, ...(input.reason ? { reason: input.reason } : {}) } });
+  return true;
 }

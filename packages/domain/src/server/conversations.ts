@@ -196,7 +196,8 @@ export async function insertMessageInTransaction(tx: DatabaseTransaction, input:
     ...(input.userId ? { sentByUserId: input.userId } : {}),
     aiGenerated: input.aiGenerated ?? false,
     status: input.direction === "outbound" ? "queued" : "received",
-    ...(input.providerStatus ? { providerStatus: input.providerStatus } : {}),
+    // Saved in one transaction with the message it answers, so by that transaction's own time it could show above it.
+    ...(input.providerStatus ? { providerStatus: input.providerStatus, createdAt: sql`clock_timestamp()` } : {}),
   }).onConflictDoNothing({ target: messages.providerMessageId }).returning({ id: messages.id });
   if (!message) return null;
   // A new message brings an archived conversation back to the Messages list.

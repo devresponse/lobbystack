@@ -1324,7 +1324,7 @@ A release is final: the number goes back to Twilio, and its monthly fee stops. T
    - A number that goes back to `active`: the worker couldn't release it at Twilio. It tries again every hour, and its log has a `job.failed` line that says why ([7.11](#711-logs-error-ids-and-following-one-call)).
 
 - Before releasing a US number that texts, remove it from the campaign's Sender Pool *(whether a release does it: not confirmed)*.
-- Before releasing a number that is on WhatsApp, unlink it (below), and delete its sender under **WhatsApp senders** in Twilio.
+- Releasing a number that is on WhatsApp unlinks it too (below). Its sender at Twilio is yours to delete, under **WhatsApp senders**: the worker's log warns you of it as the number goes, with the operation `job.phoneNumber.reclaim`.
 - Don't release numbers in Twilio's console while LobbyStack uses them. LobbyStack would still count the number as the business's, so the business couldn't buy another *(inferred)*. Twilio can restore a number released there within 10 days, but under a new ID that LobbyStack doesn't know.
 - A number that stops answering calls although it's `active` may have left the trunk: [7.15](#715-calls-not-answered-or-dropping) puts it back.
 

@@ -88,11 +88,12 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (input.texterIsOwnNumber || !(whatsapp ? isCanadianOrUsLocalNumber : isCanadianLocalNumber)(input.texterPhone)) return quiet("texter_number", "today");
   // A STOP, or a block, in the seconds since the text: no reply could go out, so the model doesn't run.
   if (!input.reachable) return quiet("unreachable", "today");
-  // A text of only a picture or a file: the team's, unless the receptionist
-  // looks at pictures and it holds one, or the customer's texts since the last
-  // reply have words to answer, which the receptionist answers saying what it
-  // couldn't open.
-  if (input.text.hasMedia && !input.text.body.trim() && !input.text.wordsSinceReply && !(input.picturesEnabled && input.text.pictures > 0)) return quiet("media_only", "today");
+  // A text of only a picture or a file, or a blank one, as WhatsApp passes on
+  // those of someone who has disappearing messages on: the team's, unless the
+  // receptionist looks at pictures and it holds one, or the customer's texts
+  // since the last reply have words to answer, which the receptionist answers
+  // saying what it couldn't open.
+  if (!input.text.body.trim() && !input.text.wordsSinceReply && !(input.picturesEnabled && input.text.pictures > 0)) return quiet("media_only", "today");
   if (input.answered.conversationHour >= TEXT_REPLY_CAPS.conversationHour) return quiet("cap_conversation_hour", "cap");
   if (input.answered.conversationDay >= TEXT_REPLY_CAPS.conversationDay) return quiet("cap_conversation_day", "cap");
   if (input.answered.businessDay >= TEXT_REPLY_CAPS.businessDay) return quiet("cap_business_day", "cap");

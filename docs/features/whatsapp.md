@@ -15,6 +15,8 @@ This is stage 1: a number the deployment's operator registers in its Twilio acco
 
 The operator does this once for each number. Twilio's labels are from its documentation on 2026-12-22 ([register a sender](https://www.twilio.com/docs/whatsapp/self-sign-up), [the sandbox](https://www.twilio.com/docs/whatsapp/sandbox)).
 
+**The business needs AI SMS replies on its plan.** [Free includes none](../billing/README.md#know-the-plans), so there the team gets every message. Starter, Pro and prepaid packs include some, and a self-hosted business has no limit. To try WhatsApp with a business on Free, put it on Enterprise with `pnpm lobbystack billing managed-plan`.
+
 ### Try it on Twilio's sandbox first
 
 The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 8886, to people who join it.
@@ -22,7 +24,7 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
 1. Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker of a test deployment, and let both redeploy.
 2. In Twilio's legacy console, open **Try WhatsApp**, accept the terms, and under **Sandbox settings** set **When a Message Comes in** to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST`.
 3. Link the sandbox's number to your test business, as in step 5 below: `--number +14155238886`.
-4. In the dashboard, open **AI settings**, turn on **Answer WhatsApp** and save.
+4. In the dashboard, open **AI settings**, turn on **Answer WhatsApp**. It saves at once.
 5. From your phone, send `join <your sandbox code>` to the sandbox's number on WhatsApp, then a question. The sandbox forgets a phone after three days, takes one message every three seconds, and refuses to write to a phone that hasn't joined (error 63015).
 
 ### Register the number
@@ -40,7 +42,7 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
    The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <ID>` says what a business has, and `unlink` takes its number away. A business has one WhatsApp number, and a number belongs to one business. Only the operator can link one: a number tied to the wrong business would hand it someone else's customers.
 6. **Switch it on.** Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin turns on **Answer WhatsApp** in **AI settings**.
 
-Unlink a number before you release it at Twilio, since whoever gets it next could be another business.
+**When a number goes back to Twilio,** its link has to go with it, since whoever gets it next could be another business. A number LobbyStack gives back itself, after a change, a release or a plan's end, is unlinked as it goes, and the worker's log warns you to delete its sender in Twilio's console. A deleted business takes its link with it, without that warning. Before you release one in Twilio's console by hand, unlink it ([release a number](../deployment/guide/part-7-operations.md#721-buy-change-and-release-numbers)).
 
 ## Who gets an answer
 
@@ -51,6 +53,7 @@ The team gets **New message needs a reply** instead, as for a text, when:
 - the deployment's switch, **Answer WhatsApp** or the receptionist's own **Answer its texts** is off
 - the customer's number is outside Canada and the US, or they [hide it](#contacts)
 - the message is only a voice note or a file, or only a picture where the receptionist doesn't [look at pictures](sms.md#let-the-receptionist-read-pictures)
+- the message came blank, as those of someone who has disappearing messages on do ([Twilio's list of what comes blank](https://help.twilio.com/articles/19191283763355-Why-Am-I-Receiving-Blank-Inbound-WhatsApp-Messages-)); **Messages** says so in place of the words
 - the team has the chat, or the customer opted out and wrote again
 - the message is more than 10 minutes old when its turn comes, a cap is reached, the month's replies are used up, or the reply failed
 
@@ -80,6 +83,7 @@ WhatsApp gives each customer an ID for the business and, unless they hide it beh
 
 - **With a number,** the customer is the same contact as when they call or text. The profile name fills a contact's empty name and never replaces one.
 - **Without one,** they are a contact known by their WhatsApp ID. The team answers them, and so can't call or text them. When a later message brings their number, the two contacts' WhatsApp chats come together under the number's contact, with a block or an opt-out either one had.
+- **Blocking a contact** covers WhatsApp too: what they write is saved, nobody is alerted, and nothing goes out to them.
 
 ## Opt out
 
@@ -88,7 +92,7 @@ WhatsApp has no carrier that stops messages, so LobbyStack does. An opt-out here
 - **A message that is only `STOP`, `STOPALL`, `UNSUBSCRIBE`, "opt out" or `ARRÊT`** opts the customer out, with one confirmation in English or French. `CANCEL`, `END`, `QUIT` and `HELP` are ordinary words in a chat, such as an appointment to cancel, so the receptionist answers them.
 - **Asking in their own words,** such as "please stop messaging me", does the same through the receptionist.
 - **`START`** from someone who opted out brings them back, with a confirmation.
-- **Someone who opted out and writes again** gets a person, not the receptionist, and the team may answer. Nothing else goes to them.
+- **Someone who opted out and writes again** gets a person, not the receptionist, so **Messages** doesn't call the AI active in their chat, and the team may answer. Nothing else goes to them. Another `STOP` closes the chat to the team too, without a second confirmation, until they write something else.
 
 Each change leaves an audit row, `contact.whatsapp_opted_out` or `contact.whatsapp_opted_in`, with what asked for it.
 
@@ -126,11 +130,11 @@ WhatsApp replies share the texts' queue and its slots, `AI_TEXT_REPLIES_CONCURRE
 - WhatsApp messages and texts at 8 a second side by side, on two copies with 16 slots each, didn't slow each other down.
 - Twilio's typing indicator hanging on every message slowed nothing.
 
-The rule for more: a copy answers its slots times 60, divided by the seconds a reply takes ([scale up](../deployment/guide/part-7-operations.md#724-scale-up)).
+The rule for more: a copy answers its slots times 60, divided by the seconds a reply takes ([scale up](../deployment/guide/part-7-operations.md#724-scale-up)). Twilio isn't the limit: it sends up to 80 messages a second from one WhatsApp number and queues the rest ([its FAQ](https://www.twilio.com/docs/whatsapp/best-practices-and-faqs)).
 
 ## Check it on a deployment
 
 - **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 200 with nothing in **Messages** means no business has that number: `pnpm whatsapp-sender show`.
-- **It arrived and nobody answered:** look for `text_reply.quiet` in the worker's log with the message's ID, whose `reason` is one of those under [who gets an answer](#who-gets-an-answer).
+- **It arrived and nobody answered:** look for `text_reply.quiet` in the worker's log with the message's ID, whose `reason` is one of those under [who gets an answer](#who-gets-an-answer). `allowance_used` on a first message means the business is on Free.
 - **A reply failed:** **Messages** says why. Twilio's error 63007 means the number isn't an online sender, 63015 that the phone hasn't joined the sandbox, 63016 that the window closed, and 63003 or 63024 that the customer isn't on WhatsApp.
 - `pnpm text:eval --channel whatsapp` plays the scripted customers over WhatsApp against the real text model ([testing](sms-replies-testing.md)).

@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { auditLogs, businessMemberships, businesses, contacts, createDatabaseClient, phoneNumbers, textReplySettings, users, whatsappSenders, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
-import { linkWhatsAppSender, unlinkWhatsAppSender, whatsappSenderInTransaction } from "./senders";
+import { linkWhatsAppSender, unlinkReleasedWhatsAppNumberInTransaction, unlinkWhatsAppSender, whatsappSenderInTransaction } from "./senders";
 
 // A business's WhatsApp number (migration 0194): who links it, who reads it,
 // and which business a message to it reaches, with the app's and the worker's
@@ -138,6 +138,30 @@ describe.skipIf(!client)("a business's WhatsApp number", () => {
       await asOwner(tx);
       await tx.update(businesses).set({ status: "canceled" }).where(eq(businesses.id, other.businessId));
       expect(await failure(tx, async (inner) => { await asWorker(inner); await linkWhatsAppSender({ db: inner as unknown as Database }, { businessId: shop.businessId, number: spare }); })).toMatch(/Another business has that number/);
+    });
+  });
+
+  it("goes with its phone number once the app gives that back to Twilio, so the next business with it gets its messages", async () => {
+    await rollbackTest(async (tx) => {
+      const shop = await seed(tx);
+      const next = await seed(tx);
+      await shop.link({ number: shop.number });
+      const released = async (number: string) => {
+        await asWorker(tx);
+        return await withBusinessTransaction(tx as unknown as Database, { businessId: shop.businessId, actorType: "worker" }, async (inner) => await unlinkReleasedWhatsAppNumberInTransaction(inner, { businessId: shop.businessId, number }));
+      };
+      // Another number of the business's was given back: WhatsApp stays.
+      expect(await released(localNumber())).toBe(false);
+      expect(await reached(tx, shop.number)).toBe(shop.businessId);
+      expect(await released(shop.number)).toBe(true);
+      expect(await released(shop.number)).toBe(false);
+      expect(await shop.asOperator(async (appTx) => await whatsappSenderInTransaction(appTx, { businessId: shop.businessId }))).toBeNull();
+
+      await asOwner(tx);
+      expect(await tx.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, shop.businessId), eq(auditLogs.eventType, "whatsapp_sender.unlinked")))).toEqual([{ payload: { number: shop.number, reason: "number_released" } }]);
+      await tx.update(phoneNumbers).set({ status: "reclaimed" }).where(eq(phoneNumbers.businessId, shop.businessId));
+      await tx.insert(phoneNumbers).values({ businessId: next.businessId, e164: shop.number });
+      expect(await reached(tx, shop.number)).toBe(next.businessId);
     });
   });
 

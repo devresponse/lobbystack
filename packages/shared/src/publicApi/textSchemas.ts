@@ -29,7 +29,7 @@ export const apiTextSchema = z.object({
   channel: z.enum(TEXT_CHANNELS).describe("sms: a text. whatsapp: a WhatsApp message, where the business has a WhatsApp number."),
   direction: z.enum(["inbound", "outbound"]).describe("inbound: the customer texted the business. outbound: the business texted the customer."),
   sent_by: z.enum(TEXT_SENDERS).describe("customer: an inbound text. receptionist: a reply the AI receptionist wrote, where it answers texts. team: a reply someone on the team sent from Messages. automatic: a fixed reply, such as the confirmation of STOP or the answer to HELP."),
-  body: z.string().describe(`The words of the text. ${EXPIRED_TEXT_BODY} once the business's plan no longer keeps them. Empty for a text of only a picture.`),
+  body: z.string().describe(`The words of the text. ${EXPIRED_TEXT_BODY} once the business's plan no longer keeps them. Empty for a text of only a picture, and for a WhatsApp message that came blank, as from a customer who has disappearing messages on.`),
   media: z.array(z.object({
     content_type: z.string().describe("The file's type, such as image/jpeg, as Twilio gave it; application/octet-stream when it gave none."),
   })).describe("The pictures and files the customer's text came with, in order, up to 10: their types only. The team sees them in Messages; the API doesn't serve them. Empty for a text without any, for the business's texts, and once the business's plan no longer keeps the text's content."),

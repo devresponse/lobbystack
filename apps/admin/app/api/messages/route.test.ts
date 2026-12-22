@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   loadSmsReachInTransaction: vi.fn(),
   requestConversationTranslation: vi.fn(),
   textRepliesOnInTransaction: vi.fn(),
+  whatsappOptedOutInTransaction: vi.fn(),
   whatsappSenderInTransaction: vi.fn(),
   /** What the thread query returns, newest first as the database does. */
   rows: [] as Array<Record<string, unknown>>,
@@ -59,7 +60,7 @@ vi.mock("@/lib/domain-context", () => ({ createDomainContext: () => ({ db: "app"
 vi.mock("@lobbystack/domain", async (importOriginal) => {
   const domain = await importOriginal<typeof import("@lobbystack/domain")>();
   // The list and thread queries live in the domain (AUDIT-014), so the real ones run here and these tests still read the SQL they build.
-  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction, whatsappSenderInTransaction: mocks.whatsappSenderInTransaction };
+  return { listConversationsInTransaction: domain.listConversationsInTransaction, readConversationThreadInTransaction: domain.readConversationThreadInTransaction, loadThreadTranslationStateInTransaction: domain.loadThreadTranslationStateInTransaction, appendMessage: mocks.appendMessage, setAutomationState: mocks.setAutomationState, setConversationArchived: mocks.setConversationArchived, findNewerWidgetChatInTransaction: mocks.findNewerWidgetChatInTransaction, loadSmsReachInTransaction: mocks.loadSmsReachInTransaction, requestConversationTranslation: mocks.requestConversationTranslation, textRepliesOnInTransaction: mocks.textRepliesOnInTransaction, whatsappOptedOutInTransaction: mocks.whatsappOptedOutInTransaction, whatsappSenderInTransaction: mocks.whatsappSenderInTransaction };
 });
 
 import { GET, PATCH, POST } from "./route";
@@ -82,6 +83,7 @@ beforeEach(() => {
   mocks.conditions = [];
   mocks.loadSmsReachInTransaction.mockResolvedValue({ ok: true, to: "+14165550134", from: "+14375550100" });
   mocks.textRepliesOnInTransaction.mockResolvedValue(false);
+  mocks.whatsappOptedOutInTransaction.mockResolvedValue(false);
   mocks.whatsappSenderInTransaction.mockResolvedValue(null);
 });
 
@@ -330,6 +332,19 @@ describe("GET /api/messages?conversationId=", () => {
       expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: false });
     }
     expect(mocks.textRepliesOnInTransaction).not.toHaveBeenCalled();
+  });
+
+  it("doesn't call the receptionist active in a WhatsApp chat whose customer opted out: the team answers them until they send START", async () => {
+    mocks.textRepliesOnInTransaction.mockResolvedValue(true);
+    mocks.whatsappOptedOutInTransaction.mockResolvedValue(true);
+    mocks.rows = [row({ channel: "whatsapp", messageChannel: "whatsapp", visitorName: null, contactPhone: "+14165550134" })];
+
+    expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: false });
+    expect(mocks.whatsappOptedOutInTransaction).toHaveBeenCalledWith(expect.anything(), { businessId, conversationId });
+
+    // Opting out of WhatsApp says nothing about texts, which have their own consent.
+    mocks.rows = [row({ channel: "sms", messageChannel: "sms", visitorName: null, contactPhone: "+14165550134" })];
+    expect(await (await GET(new Request(`http://localhost/api/messages?conversationId=${conversationId}`))).json()).toMatchObject({ textReplies: true });
   });
 
   it("names the type of each picture or file a text came with, never where Twilio keeps it, and none once the text's content expired", async () => {

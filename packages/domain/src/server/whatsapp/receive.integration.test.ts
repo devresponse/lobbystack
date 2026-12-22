@@ -1,11 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { and, eq, sql } from "drizzle-orm";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { businesses, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
 import { TEXT_REPLY_DELAY_MS } from "@lobbystack/shared";
 
-import { asOwner, inboundWhatsApp, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
+import { readConversationThreadInTransaction } from "../conversations";
+import { asOwner, inboundWhatsApp, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
+import { whatsappOptedOutInTransaction } from "./reach";
 import { receiveInboundWhatsApp } from "./receive";
 
 // A customer's WhatsApp message as the webhook hands it over, against
@@ -150,6 +152,32 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     expect(known.find((row) => row.phone === current)).toMatchObject({ userId });
   }));
 
+  it("keeps a block and an opt-out when the customer's new number becomes a contact at that moment", async () => {
+    const businessId = randomUUID();
+    const number = vancouverNumber();
+    const current = vancouverNumber();
+    const userId = whatsappUserId();
+    try {
+      await client!.db.insert(businesses).values({ id: businessId, slug: businessId, name: "A number at once", timezone: "America/Vancouver", businessType: "test", telemetryEnabled: false });
+      await client!.db.insert(contacts).values({ businessId, phone: vancouverNumber(), whatsappUserId: userId, operatorBlockedAt: new Date(), whatsappOptedOutAt: new Date() });
+      // Their call from the new number is saved but not committed when their WhatsApp message looks for it.
+      let message: Promise<unknown> | undefined;
+      await client!.db.transaction(async (tx) => {
+        await tx.insert(contacts).values({ businessId, phone: current });
+        message = receiveInboundWhatsApp({ db: client!.db }, inboundWhatsApp(businessId, number, { from: current, userId }));
+        await vi.waitFor(async () => {
+          const waiting = await client!.db.execute(sql`select 1 from pg_stat_activity where wait_event_type = 'Lock' and query ilike 'insert into "contacts"%'`);
+          expect(waiting.rows.length).toBeGreaterThan(0);
+        }, { timeout: 5_000, interval: 50 });
+      });
+      await message;
+      const [known] = await client!.db.select({ userId: contacts.whatsappUserId, optedOutAt: contacts.whatsappOptedOutAt, blockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.businessId, businessId), eq(contacts.phone, current)));
+      expect(known).toEqual({ userId, optedOutAt: expect.any(Date), blockedAt: expect.any(Date) });
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, businessId));
+    }
+  });
+
   it("opens one contact and one conversation for a new customer's messages that come at once", async () => {
     // Each message in its own connection and transaction, as the webhook takes them.
     const businessId = randomUUID();
@@ -187,10 +215,38 @@ describe.skipIf(!client)("opting out of WhatsApp", () => {
     expect(await shop.outbox("sms.answer")).toEqual([]);
     expect(await shop.alerts()).toEqual([]);
     expect(await shop.audit()).toEqual([{ eventType: "contact.whatsapp_opted_out", entityId: contact!.id, payload: { source: "keyword:STOP" } }]);
+  }));
+
+  it("shows each confirmation after the message it answers", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    for (const word of ["STOP", "START"]) {
+      await shop.receive({ from: customer, body: word });
+      const [chat] = await shop.conversations();
+      const thread = await shop.asOperator(async (appTx) => await readConversationThreadInTransaction(appTx, { businessId: shop.businessId, conversationId: chat!.id }));
+      const asked = thread.find((row) => row.body === word)!;
+      const confirmation = thread.at(-1)!;
+      expect(confirmation).toMatchObject({ direction: "outbound", providerStatus: "compliance_reply" });
+      expect(confirmation.createdAt.getTime()).toBeGreaterThan(asked.createdAt.getTime());
+    }
+  }));
+
+  it("holds the team's replies again after a second STOP, without confirming it twice", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    await shop.receive({ from: customer, body: "STOP" });
+    // They wrote since, so the team may answer them, until they say STOP again.
+    await asOwner(tx);
+    await tx.update(contacts).set({ whatsappOptedOutAt: minutesAgo(20) }).where(eq(contacts.businessId, shop.businessId));
+    const [chat] = await shop.conversations();
+    await shop.insert(chat!.id, { body: "What do I owe you?", direction: "inbound", at: minutesAgo(10) });
+    await expect(shop.write(chat!.id)).resolves.toBeTruthy();
 
     await shop.receive({ from: customer, body: "STOP" });
-    expect(await confirmations()).toHaveLength(1);
-    expect((await shop.contacts())[0]!.optedOutAt).toEqual(contact!.optedOutAt);
+    await expect(shop.write(chat!.id)).rejects.toMatchObject({ status: 409, code: "sms_opted_out" });
+    expect((await shop.thread()).filter((row) => row.providerStatus === "compliance_reply")).toHaveLength(1);
+    expect((await shop.audit()).map((row) => row.eventType)).toEqual(["contact.whatsapp_opted_out"]);
+    expect(await shop.alerts()).toEqual([]);
   }));
 
   it("confirms arrêt in French", test(async (tx) => {
@@ -216,6 +272,21 @@ describe.skipIf(!client)("opting out of WhatsApp", () => {
     // From a customer who never opted out, "start" is a message like any other.
     const { messageId } = await shop.receive({ from: customer, body: "Start", replies: true });
     expect((await shop.outbox("sms.answer")).map((row) => row.aggregateId)).toEqual([messageId]);
+  }));
+
+  it("tells Messages that a customer opted out, also once they write again, until START", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    await shop.receive({ from: customer, body: "Are you open Saturday?" });
+    const [chat] = await shop.conversations();
+    const optedOut = async () => await shop.asOperator(async (appTx) => await whatsappOptedOutInTransaction(appTx, { businessId: shop.businessId, conversationId: chat!.id }));
+    expect(await optedOut()).toBe(false);
+    await shop.receive({ from: customer, body: "STOP" });
+    expect(await optedOut()).toBe(true);
+    await shop.receive({ from: customer, body: "Actually, can I book for Friday?" });
+    expect(await optedOut()).toBe(true);
+    await shop.receive({ from: customer, body: "START" });
+    expect(await optedOut()).toBe(false);
   }));
 
   it("saves a blocked contact's messages and answers none of them", test(async (tx) => {

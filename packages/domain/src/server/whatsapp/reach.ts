@@ -31,3 +31,17 @@ export async function whatsappReachInTransaction(tx: DatabaseTransaction, input:
   const from = await onlineWhatsAppNumberInTransaction(tx, input);
   return from ? { ok: true, to: whatsappAddress(party), from: whatsappAddress(from) } : held("no_sender");
 }
+
+/**
+ * Whether a WhatsApp chat's customer opted out of WhatsApp. The team may
+ * answer whatever they write after that, but the receptionist answers them
+ * again only once they send START (receive.ts).
+ */
+export async function whatsappOptedOutInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<boolean> {
+  const [contact] = await tx.select({ optedOutAt: contacts.whatsappOptedOutAt })
+    .from(conversations)
+    .innerJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
+    .where(and(eq(conversations.id, input.conversationId), eq(conversations.businessId, input.businessId)))
+    .limit(1);
+  return Boolean(contact?.optedOutAt);
+}

@@ -83,6 +83,7 @@
       "windowClosed": "This contact last wrote more than 24 hours ago. WhatsApp lets you write to them again once they write to you."
     },
     "whatsappWindow": "WhatsApp lets you write here until {{time}}, and for 24 hours after each new message from them.",
+    "whatsappBlank": "This message came blank. WhatsApp leaves out the words when the customer has disappearing messages on.",
     "whatsappHoldPlaceholder": "You can't write to this contact on WhatsApp.",
     "whatsappHold": {
       "noPhone": "This chat has no contact to write to on WhatsApp.",

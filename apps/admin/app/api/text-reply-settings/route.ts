@@ -11,14 +11,16 @@ export const dynamic = "force-dynamic";
 // The business's Answer texts setting (docs/roadmap/sms-ai-replies.md): off,
 // or always, when the receptionist answers the texts people send the
 // business's number; and, while it's on, whether each receptionist answers
-// the texts that come to it (migration 0189). Every member can read them;
-// owners and admins change them. Both answer 404 while AI_TEXT_REPLIES_ENABLED
-// is off. Answer WhatsApp (docs/features/whatsapp.md) is here too, behind
-// AI_WHATSAPP_REPLIES_ENABLED: GET gives it with the business's number once
-// one is online, and PUT saves it with channel: "whatsapp". GET also says whether the business texts from a Canadian local
-// number of its own, the only kind replies go out from in phase 1: AI settings
-// explains, and keeps the setting from going on, without one. PUT saves
-// either way, and the reply job stays quiet (business_number) until the
+// the texts that come to it (migration 0189). Answer WhatsApp
+// (docs/features/whatsapp.md) is here too: GET gives it with the business's
+// number once one is online, and PUT saves it with channel: "whatsapp".
+// Every member can read them; owners and admins change them. Both answer 404
+// while the deployment answers neither (AI_TEXT_REPLIES_ENABLED,
+// AI_WHATSAPP_REPLIES_ENABLED), and PUT for a setting whose own switch is
+// off. GET also says whether the business texts from a Canadian local number
+// of its own, the only kind replies to texts go out from in phase 1: AI
+// settings explains, and keeps Answer texts from going on, without one. PUT
+// saves either way, and the reply job stays quiet (business_number) until the
 // business has one.
 
 /** What PUT takes: the business's setting, for texts or for WhatsApp, or one receptionist's. */

@@ -83,6 +83,7 @@
       "windowClosed": "Este contacto escribió por última vez hace más de 24 horas. WhatsApp le permitirá responderle cuando le escriba de nuevo."
     },
     "whatsappWindow": "WhatsApp le permite escribir aquí hasta el {{time}}, y durante 24 horas después de cada mensaje nuevo de este contacto.",
+    "whatsappBlank": "Este mensaje llegó en blanco. WhatsApp no pasa el texto cuando el cliente tiene activados los mensajes temporales.",
     "whatsappHoldPlaceholder": "No puede escribir a este contacto por WhatsApp.",
     "whatsappHold": {
       "noPhone": "Esta conversación no tiene ningún contacto a quien escribir por WhatsApp.",

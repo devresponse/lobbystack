@@ -83,6 +83,7 @@
       "windowClosed": "Ce contact a écrit pour la dernière fois il y a plus de 24 heures. WhatsApp vous laissera lui répondre quand il vous écrira de nouveau."
     },
     "whatsappWindow": "WhatsApp vous laisse écrire ici jusqu'au {{time}}, puis pendant 24 heures après chaque nouveau message de ce contact.",
+    "whatsappBlank": "Ce message est arrivé vide. WhatsApp n'en transmet pas le texte quand le client a activé les messages éphémères.",
     "whatsappHoldPlaceholder": "Vous ne pouvez pas écrire à ce contact sur WhatsApp.",
     "whatsappHold": {
       "noPhone": "Cette conversation n'a aucun contact à qui écrire sur WhatsApp.",

@@ -84,6 +84,13 @@ describe("an open WhatsApp chat", () => {
     expect((await screen.findByText("common:channels.whatsapp", { selector: "p" }))).toBeTruthy();
   });
 
+  it("says why a message came blank, in the chat and in the list", async () => {
+    const blank = message("m1", "", "inbound", { media: [] });
+    show(blank, { messages: [blank, message("m2", "We're open until 5.", "outbound")], textReplies: true, smsReplyHold: null });
+    await openChat(/Ada Chatter.*page\.whatsappBlank/);
+    expect((await screen.findAllByText("page.whatsappBlank")).length).toBe(2);
+  });
+
   it("says until when the team may write, from the customer's last message, and sends the reply on WhatsApp", async () => {
     const earlier = message("m0", "Hello", "inbound", { createdAt: new Date(Date.now() - 5 * 60 * 60_000).toISOString() });
     const fetchMock = show(question, { messages: [earlier, question, message("m2", "Yes, from 9 to 1.", "outbound", { createdAt: new Date().toISOString() })], textReplies: true, smsReplyHold: null });

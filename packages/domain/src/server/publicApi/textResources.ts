@@ -1,11 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { contacts, conversations, messages, type DatabaseTransaction } from "@lobbystack/db";
-import { EXPIRED_TEXT_BODY, TEXT_STATUSES, textMediaList, type ApiText, type TextSender, type TextStatus } from "@lobbystack/shared";
+import { EXPIRED_TEXT_BODY, TEXT_CHANNELS, TEXT_STATUSES, textChannelOf, textMediaList, type ApiText, type TextSender, type TextStatus } from "@lobbystack/shared";
 
 // Texts in the v1 API (docs/features/api-cli-integrations.md#read-texts): the
-// SMS messages of a business's conversations, each way. GET /texts/{text_id}
-// (texts.ts) reads one, and the text.received and text.sent webhook events
-// carry one (webhooks.ts), so both read it here.
+// SMS and WhatsApp messages of a business's conversations, each way. GET
+// /texts/{text_id} (texts.ts) reads one, and the text.received and text.sent
+// webhook events carry one (webhooks.ts), so both read it here.
 
 const textColumns = {
   id: messages.id,
@@ -13,6 +13,7 @@ const textColumns = {
   contactId: conversations.contactId,
   contactPhone: contacts.phone,
   receptionistId: conversations.receptionistId,
+  channel: messages.channel,
   direction: messages.direction,
   aiGenerated: messages.aiGenerated,
   sentByUserId: messages.sentByUserId,
@@ -23,7 +24,7 @@ const textColumns = {
   createdAt: messages.createdAt,
 };
 
-type TextRow = { id: string; conversationId: string; contactId: string | null; contactPhone: string | null; receptionistId: string; direction: string; aiGenerated: boolean; sentByUserId: string | null; body: string; media: unknown; status: string; expired: boolean; createdAt: Date };
+type TextRow = { id: string; conversationId: string; contactId: string | null; contactPhone: string | null; receptionistId: string; channel: string; direction: string; aiGenerated: boolean; sentByUserId: string | null; body: string; media: unknown; status: string; expired: boolean; createdAt: Date };
 
 /**
  * Who wrote a text: the customer, for one they sent; the receptionist, for a
@@ -46,6 +47,7 @@ function serializeText(row: TextRow): ApiText {
     contact_id: row.contactId,
     contact_phone: row.contactPhone,
     receptionist_id: row.receptionistId,
+    channel: textChannelOf(row.channel),
     direction: row.direction === "inbound" ? "inbound" : "outbound",
     sent_by: textSender(row),
     body: row.expired ? EXPIRED_TEXT_BODY : row.body,
@@ -62,7 +64,7 @@ export async function loadTextResource(tx: DatabaseTransaction, businessId: stri
   const [row] = await tx.select(textColumns).from(messages)
     .innerJoin(conversations, and(eq(conversations.id, messages.conversationId), eq(conversations.businessId, messages.businessId)))
     .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, conversations.businessId)))
-    .where(and(eq(messages.businessId, businessId), eq(messages.id, textId), eq(messages.channel, "sms")))
+    .where(and(eq(messages.businessId, businessId), eq(messages.id, textId), inArray(messages.channel, [...TEXT_CHANNELS])))
     .limit(1);
   return row ? serializeText(row) : null;
 }

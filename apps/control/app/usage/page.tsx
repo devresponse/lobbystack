@@ -23,7 +23,7 @@ export default async function UsagePage({ searchParams }: { searchParams: Search
   return (
     <>
       <h1>Usage</h1>
-      <p className="lead">What every business did in a UTC month: calls, texts, website chats and bookings, beside what billing counted against its plan.</p>
+      <p className="lead">What every business did in a UTC month: calls, texts (WhatsApp messages included), website chats and bookings, beside what billing counted against its plan.</p>
       <nav className="pills" aria-label="Month">
         {[...months].reverse().map((row) => (
           <Link key={row.month} href={`/usage?month=${row.month}`} aria-current={row.month === month ? "page" : undefined}>

@@ -69,7 +69,7 @@ import {
   MAX_RECEPTIONISTS_PER_REQUEST,
   parseApiInput,
   apiOperations,
-  isTextRepliesEnabled,
+  isAnyChannelRepliesEnabled,
   receptionistsAreListings,
   textReplyModes,
   weekdays,
@@ -195,8 +195,8 @@ const hoursWindowInput = z.object({
 
 const knowledgeTypes = ["faq", "text"] as const;
 
-/** Whether the deployment answers texts (AI_TEXT_REPLIES_ENABLED), so Answer texts' tools are listed. */
-const textRepliesOn = () => isTextRepliesEnabled(process.env);
+/** Whether the deployment answers texts (AI_TEXT_REPLIES_ENABLED) or WhatsApp messages (AI_WHATSAPP_REPLIES_ENABLED), so Answer texts' tools are listed. */
+const textRepliesOn = () => isAnyChannelRepliesEnabled(process.env);
 
 // The REST request body each creating tool stands for. Both transports hash
 // this body for idempotency, so a retry on either replays the first result.
@@ -309,7 +309,7 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "get_text_reply_settings",
     title: "Get the Answer texts setting",
-    description: "Says whether the receptionists answer the texts people send the business's number (mode always) or leave them to the team (off), whether the business texts from a Canadian local number of its own (canadian_number), the only kind replies go out from, and, for each receptionist, whether it answers its own texts while mode is always (receptionists, answers).",
+    description: "Says whether the receptionists answer the texts people send the business's number (mode always) or leave them to the team (off), whether the business texts from a Canadian local number of its own (canadian_number), the only kind replies go out from, the same choice for the business's WhatsApp number (whatsapp_mode, whatsapp_number), and, for each receptionist, whether it answers its own texts and WhatsApp messages while these are always (receptionists, answers).",
     operation: "getTextReplySettings",
     annotations: readOnly,
     available: textRepliesOn,
@@ -320,19 +320,20 @@ export const mcpTools: McpTool[] = [
   tool({
     name: "update_text_reply_settings",
     title: "Turn Answer texts on or off",
-    description: "Turns on (always) or off whether the receptionists answer the texts people send the business's number, and switches one receptionist's own texts on or off (receptionists, with ids from get_text_reply_settings or list_receptionists). With always each receptionist that answers its texts does so for texts from Canadian phones at any hour until the business's AI replies are used up, and the team still sees every conversation in Messages and can take one over. Turning the business's on needs a Canadian local number of its own (canadian_number from get_text_reply_settings). Turning it, or a receptionist, on leaves with the team the text conversations it wrote in during the last 12 hours. Send mode, receptionists or both. Confirm the change with the owner first. Returns the settings, with kept_with_team.",
+    description: "Turns on (always) or off whether the receptionists answer the texts people send the business's number, and switches one receptionist's own texts on or off (receptionists, with ids from get_text_reply_settings or list_receptionists). With always each receptionist that answers its texts does so for texts from Canadian phones at any hour until the business's AI replies are used up, and the team still sees every conversation in Messages and can take one over. Turning the business's on needs a Canadian local number of its own (canadian_number from get_text_reply_settings). whatsapp_mode does the same for the messages people send the business's WhatsApp number, and needs one (whatsapp_number). Turning one, or a receptionist, on leaves with the team the conversations it wrote in during the last 12 hours. Send mode, whatsapp_mode or receptionists, or several. Confirm the change with the owner first. Returns the settings, with kept_with_team.",
     operation: "updateTextReplySettings",
     annotations: updates,
     available: textRepliesOn,
     inputSchema: z.object({
       mode: z.enum(textReplyModes).optional().describe("always to have the receptionists answer texts, off to leave every text to the team."),
+      whatsapp_mode: z.enum(textReplyModes).optional().describe("always to have the receptionists answer WhatsApp messages, off to leave every one to the team."),
       receptionists: z.array(z.object({
         receptionist_id: uuid("receptionist").describe("The receptionist, from get_text_reply_settings or list_receptionists."),
         answers: z.boolean().describe("true to have it answer its texts while mode is always, false to leave them to the team."),
       })).min(1).max(MAX_RECEPTIONISTS_PER_REQUEST).optional().describe("Receptionists to switch on or off, each named once; the others stay as they are."),
     }),
     outputSchema: contractSchema(apiTextReplySettingsUpdatedSchema),
-    run: async ({ context, caller, operations }, input) => await operations.updateTextReplySettingsForApi(context, caller, contractBody(apiTextReplySettingsUpdateSchema, defined({ mode: input.mode, receptionists: input.receptionists }))),
+    run: async ({ context, caller, operations }, input) => await operations.updateTextReplySettingsForApi(context, caller, contractBody(apiTextReplySettingsUpdateSchema, defined({ mode: input.mode, whatsapp_mode: input.whatsapp_mode, receptionists: input.receptionists }))),
   }),
   tool({
     name: "list_services",

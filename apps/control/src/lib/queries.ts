@@ -4,7 +4,8 @@ import type { Queryable } from "./db";
  * Every question the panel asks the database. Each reads only the columns
  * migration 0153 grants lobbystack_control (packages/db/src/control-role.ts);
  * queries.integration.test.ts runs them all as that role. Months are UTC
- * months, as the pages say.
+ * months, as the pages say. Texts are SMS and WhatsApp messages, which the
+ * same receptionists and team answer.
  */
 
 async function all<Row>(db: Queryable, text: string, values: unknown[] = []): Promise<Row[]> {
@@ -138,7 +139,7 @@ export async function monthlyActivity(db: Queryable, { months = 12, businessId =
     ),
     t as (
       select to_char(date_trunc('month', created_at), 'YYYY-MM') as month, count(*)::int as n
-      from messages, since where channel = 'sms' and created_at >= since.at and ($2::uuid is null or business_id = $2::uuid) group by 1
+      from messages, since where channel in ('sms', 'whatsapp') and created_at >= since.at and ($2::uuid is null or business_id = $2::uuid) group by 1
     ),
     w as (
       select to_char(date_trunc('month', created_at), 'YYYY-MM') as month, count(*)::int as n
@@ -616,7 +617,7 @@ export async function usageByBusiness(db: Queryable, month: string, limit = 100)
       select c.business_id, count(*)::int as calls, (sum(${CALL_SECONDS}) / 60)::float8 as minutes
       from calls c, bounds where c.started_at >= bounds.start and c.started_at < bounds.stop group by 1
     ),
-    t as (select business_id, count(*)::int as n from messages, bounds where channel = 'sms' and created_at >= bounds.start and created_at < bounds.stop group by 1),
+    t as (select business_id, count(*)::int as n from messages, bounds where channel in ('sms', 'whatsapp') and created_at >= bounds.start and created_at < bounds.stop group by 1),
     w as (select business_id, count(*)::int as n from conversations, bounds where channel = 'web_chat' and created_at >= bounds.start and created_at < bounds.stop group by 1),
     a as (select business_id, count(*)::int as n from appointments, bounds where created_at >= bounds.start and created_at < bounds.stop group by 1),
     um as (
@@ -797,7 +798,7 @@ export type RecentActivity = {
   /** Calls still open: started in the last two hours, and started earlier (in the last 7 days) and never closed. */
   openCalls: number;
   stuckCalls: number;
-  /** Texts the receptionist or a team member sent in the last 24 hours, and how many failed or weren't delivered. */
+  /** Texts and WhatsApp messages the receptionist or a team member sent in the last 24 hours, and how many failed or weren't delivered. */
   texts: number;
   failedTexts: number;
   /** Texts still waiting to go out after 15 minutes (in the last 7 days). */
@@ -818,11 +819,11 @@ export async function recentActivity(db: Queryable): Promise<RecentActivity> {
         where status = 'started' and ended_at is null and started_at < now() - make_interval(mins => $1)
           and started_at >= now() - interval '7 days') as stuck_calls,
       (select count(*)::int from messages
-        where direction = 'outbound' and channel = 'sms' and created_at >= now() - interval '24 hours') as texts,
+        where direction = 'outbound' and channel in ('sms', 'whatsapp') and created_at >= now() - interval '24 hours') as texts,
       (select count(*)::int from messages
-        where direction = 'outbound' and channel = 'sms' and created_at >= now() - interval '24 hours' and status in ('failed', 'undelivered')) as failed_texts,
+        where direction = 'outbound' and channel in ('sms', 'whatsapp') and created_at >= now() - interval '24 hours' and status in ('failed', 'undelivered')) as failed_texts,
       (select count(*)::int from messages
-        where direction = 'outbound' and channel = 'sms' and status in ('queued', 'sending')
+        where direction = 'outbound' and channel in ('sms', 'whatsapp') and status in ('queued', 'sending')
           and created_at < now() - make_interval(mins => $2) and created_at >= now() - interval '7 days') as stuck_texts,
       (select count(*)::int from conversations where channel = 'web_chat' and created_at >= now() - interval '24 hours') as chats
   `, [STUCK_CALL_MINUTES, STUCK_TEXT_MINUTES]);

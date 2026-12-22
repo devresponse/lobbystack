@@ -179,6 +179,7 @@ describe("v1 resource serializers match the published schemas", () => {
     const expired = serializeMessage({ ...base, expired: true });
     expect(expired).toMatchObject({ caller_name: null, callback_phone: null, body: "[Expired by the retention policy]" });
     expect(message).toMatchObject({ request: null, appointment_id: null });
+    expect(serializeMessage({ ...base, metadata: { channel: "whatsapp" }, expired: false }).channel).toBe("whatsapp");
   });
 
   it("shows a cancellation request with the appointment it matched", () => {

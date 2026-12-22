@@ -1,0 +1,69 @@
+import { randomUUID } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { afterAll, describe, expect, it } from "vitest";
+import { webhookEndpoints, webhookEvents } from "@lobbystack/db";
+import { apiTextSchema, apiWebhookEventSchemas } from "@lobbystack/shared";
+
+import { getTextForApi } from "../publicApi/texts";
+import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
+import { markSmsSent, updateSmsDeliveryStatus } from "../sms";
+import { asOwner, asWorker, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
+
+// WhatsApp messages in the v1 API and its webhooks (docs/features/whatsapp.md):
+// GET /texts/{id} and the text.received and text.sent events carry them as
+// they carry texts, naming the channel.
+
+const client = whatsappTestClient();
+afterAll(async () => { await client?.pool.end(); });
+
+const sid = () => `SM${randomUUID().replaceAll("-", "")}`;
+
+describe.skipIf(!client)("WhatsApp messages in the v1 API", () => {
+  it("sends text.received and text.sent for them, and reads each one with its channel", async () => {
+    await rollbackTest(client!, async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const caller = { businessId: shop.businessId, apiKeyId: randomUUID() };
+      await asOwner(tx);
+      await tx.insert(webhookEndpoints).values({ businessId: shop.businessId, url: `https://hooks.example.com/${randomUUID()}`, events: ["text.received", "text.sent"], status: "enabled", encryptedSecret: encryptWebhookSecret(generateWebhookSecret()) });
+      const events = async () => {
+        await asOwner(tx);
+        return await tx.select({ type: webhookEvents.type, payload: webhookEvents.payload }).from(webhookEvents).where(eq(webhookEvents.businessId, shop.businessId));
+      };
+      const read = async (id: string) => {
+        await asWorker(tx);
+        return await getTextForApi({ db: shop.db }, caller, id);
+      };
+
+      const customer = vancouverNumber();
+      const received = await shop.receive({ from: customer, body: "Are you open Saturday?" });
+      const [first] = await events();
+      expect(first!.type).toBe("text.received");
+      expect(apiWebhookEventSchemas["text.received"].parse(first!.payload).data).toMatchObject({ id: received.messageId, channel: "whatsapp", contact_phone: customer, direction: "inbound", sent_by: "customer", body: "Are you open Saturday?", status: "received" });
+
+      const [conversation] = await shop.conversations();
+      const reply = await shop.write(conversation!.id);
+      await shop.send(reply);
+      const twilioSid = sid();
+      await asWorker(tx);
+      await markSmsSent({ db: shop.db }, { businessId: shop.businessId, messageId: reply, providerMessageId: twilioSid });
+      await updateSmsDeliveryStatus({ db: shop.db }, { businessId: shop.businessId, messageId: reply, providerMessageId: twilioSid, providerStatus: "read" });
+      const sent = (await events()).filter((event) => event.type === "text.sent");
+      expect(sent).toHaveLength(1);
+      expect(apiWebhookEventSchemas["text.sent"].parse(sent[0]!.payload).data).toMatchObject({ id: reply, channel: "whatsapp", direction: "outbound", sent_by: "team", status: "sent" });
+      // Only WhatsApp says a message was read.
+      const text = await read(reply);
+      expect(apiTextSchema.parse(text)).toEqual(text);
+      expect(text).toMatchObject({ channel: "whatsapp", status: "read" });
+    });
+  });
+
+  it("gives no number for a customer who hides theirs", async () => {
+    await rollbackTest(client!, async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ from: whatsappUserId(), at: minutesAgo(3) });
+      await asWorker(tx);
+      expect(await getTextForApi({ db: shop.db }, { businessId: shop.businessId, apiKeyId: randomUUID() }, chat.messageId)).toMatchObject({ channel: "whatsapp", contact_id: chat.contactId, contact_phone: null });
+    });
+  });
+});

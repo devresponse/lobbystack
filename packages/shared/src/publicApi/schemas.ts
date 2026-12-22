@@ -857,11 +857,11 @@ export const apiCalendarConnectLinkSchema = z.object({
 // The alerts the dashboard's notification settings show, by their API names.
 const notificationEventDescriptions = {
   voice_message: "A caller left a message during a call.",
-  text_message: "A customer texted the business number.",
+  text_message: "A customer texted the business number, or wrote to it on WhatsApp.",
   customer_sms_failed: "A confirmation or reminder text to a customer failed or wasn't delivered.",
   calendar_sync: "An appointment couldn't sync to the connected calendar.",
   transfer_failed: "The receptionist tried to transfer a caller to a person, and the transfer didn't complete.",
-  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts (GET /text-reply-settings).",
+  text_reply_failed: "Something went wrong while the receptionist wrote a reply to a customer's text or WhatsApp message, so none was sent. text_message comes for the text too. Sent only where the deployment answers texts or WhatsApp messages (GET /text-reply-settings).",
   website_chat: "A visitor wrote through the website chat widget. At most one alert per chat a day.",
   website_live_chat: "A visitor in the website chat asked to talk with a person. Someone on the team has 3 minutes to reply from Messages before the receptionist offers to take a message.",
   survey_cohort: "A new response to a survey joined a cohort whose alert is on. One alert for each such cohort the response joins.",
@@ -1087,8 +1087,8 @@ export const apiCallDetailSchema = apiCallSchema.extend({
 // AI debug traces (ADR 0009): what the receptionist's models were given and did.
 export const apiAiTraceSchema = z.object({
   id,
-  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms, to a text. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
-  channel: z.string().describe("web_chat, web_voice, voice or sms."),
+  kind: z.enum(["chat_reply", "voice_session", "voice_delegation"]).describe("chat_reply: one written reply, to a website chat or, with the channel sms or whatsapp, to a text or a WhatsApp message. voice_session: the instructions a call's voice model started with. voice_delegation: one request the voice model handed to the backend."),
+  channel: z.string().describe("web_chat, web_voice, voice, sms or whatsapp."),
   call_id: id.nullable(),
   conversation_id: id.nullable(),
   message_id: id.nullable().describe("The reply message, for a website chat's or a text's reply."),
@@ -1193,7 +1193,7 @@ export const apiAppointmentSchema = z.object({
   contact_id: id,
   contact_name: z.string().nullable(),
   contact_phone: z.string().nullable(),
-  source: z.string().describe("Where the booking came from: voice (a phone call), web_voice (a call from the website), web_chat (the website chat), sms (a text) or api. A booking made before this field existed may show another value."),
+  source: z.string().describe("Where the booking came from: voice (a phone call), web_voice (a call from the website), web_chat (the website chat), sms (a text), whatsapp or api. A booking made before this field existed may show another value."),
   calendar_sync_status: z.enum(["pending", "synced", "failed", "not_required"]),
   created_at: timestamp,
   updated_at: timestamp,
@@ -1232,7 +1232,7 @@ export const apiMessageSchema = z.object({
   callback_phone: z.string().nullable(),
   urgency: z.enum(["low", "normal", "urgent"]).nullable(),
   callback_window: z.string().nullable(),
-  channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).nullable(),
+  channel: z.enum(["voice", "web_voice", "web_chat", "sms", "whatsapp"]).nullable(),
   call_id: id.nullable(),
   request: z.enum(messageRequests).nullable().describe("appointment_cancellation: the caller asked to cancel an appointment. null: an ordinary message."),
   appointment_id: id.nullable().describe("For a cancellation request, the appointment the receptionist matched. The message closes by itself once that appointment is cancelled. null when it couldn't tell which one."),
@@ -1355,7 +1355,7 @@ export const apiUnansweredQuestionSchema = z.object({
   times_asked: z.number().int().describe("How many times it was asked: case, punctuation and spacing don't make it another question."),
   first_asked_at: timestamp,
   last_asked_at: timestamp,
-  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts."),
+  last_channel: z.enum(["voice", "web_voice", "web_chat", "sms", "whatsapp"]).describe("Where it was last asked. voice: a phone call. web_voice: a call from the website. web_chat: the website chat. sms: a text to the business's number, once the receptionist answers texts. whatsapp: a WhatsApp message to it, once the receptionist answers those."),
   last_call_id: id.nullable().describe("The call it was last asked on, for GET /calls/{call_id}, while the business keeps it."),
   last_conversation_id: id.nullable().describe("The chat or text conversation it was last asked in, while the business keeps it."),
   asked_of: z.array(z.object({

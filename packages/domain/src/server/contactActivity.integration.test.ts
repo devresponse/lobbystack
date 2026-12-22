@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { appointments, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, messages, services, staff, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { refreshContactActivity } from "./contactActivity";
-import { findOrCreateContactByPhone } from "./contacts";
+import { findOrCreateContactByPhone, listContacts } from "./contacts";
 
 // contacts.last_activity_at (migrations 0197-0199): the time the Contacts list
 // sorts by, kept by database triggers on calls, messages, conversations and
@@ -331,6 +331,47 @@ describe.skipIf(!client)("refreshContactActivity, the worker's pass", () => {
       expect(outcome.filled).toBe(1);
       const left = await Promise.all(contactIds.map((contactId) => stored(tx, contactId)));
       expect(left.filter((time) => time === null)).toHaveLength(2);
+    });
+  });
+});
+
+describe.skipIf(!client)("the Contacts list, latest activity first", () => {
+  it("orders by the stored time, pages without gaps, and counts each row on the page", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const called = await addContact(tx, seeded);
+      await addCall(tx, seeded, called, FIRST_CALL);
+      const texted = await addContact(tx, seeded);
+      await addChat(tx, seeded, texted, [TEXT, at("2026-01-06T11:31:00.000Z")]);
+      const booked = await addContact(tx, seeded);
+      await addAppointment(tx, seeded, booked, PAST_APPOINTMENT);
+      await addAppointment(tx, seeded, booked, FUTURE_APPOINTMENT);
+      const quiet = await addContact(tx, seeded, at("2025-12-01T00:00:00.000Z"));
+      // The list reads the stored time, whatever wrote it.
+      const imported = await addContact(tx, seeded);
+      await tx.update(contacts).set({ lastActivityAt: at("2026-02-01T00:00:00.000Z") }).where(eq(contacts.id, imported));
+      // A time the backfill hasn't reached yet sorts last and shows the contact's creation.
+      const unreached = await addContact(tx, seeded, at("2025-11-01T00:00:00.000Z"));
+      await addCall(tx, seeded, unreached, SECOND_CALL);
+      await tx.update(contacts).set({ lastActivityAt: null }).where(eq(contacts.id, unreached));
+
+      await tx.execute(sql`set local role lobbystack_app`);
+      const page = (offset: number) => listContacts({ db: tx as unknown as Database }, { userId: seeded.userId, businessId: seeded.businessId, limit: 4, offset });
+      const first = await page(0);
+      const second = await page(4);
+      await tx.execute(sql`reset role`);
+
+      expect(first.pagination).toEqual({ limit: 4, offset: 0, total: 6, hasNext: true });
+      expect(second.pagination).toEqual({ limit: 4, offset: 4, total: 6, hasNext: false });
+      const rows = [...first.contacts, ...second.contacts].map((contact) => ({ id: contact.id, lastInteractionAt: new Date(contact.lastInteractionAt), callCount: Number(contact.callCount), messageCount: Number(contact.messageCount), appointmentCount: Number(contact.appointmentCount), channels: contact.channels }));
+      expect(rows).toEqual([
+        { id: imported, lastInteractionAt: at("2026-02-01T00:00:00.000Z"), callCount: 0, messageCount: 0, appointmentCount: 0, channels: [] },
+        { id: booked, lastInteractionAt: PAST_APPOINTMENT, callCount: 0, messageCount: 0, appointmentCount: 2, channels: [] },
+        { id: texted, lastInteractionAt: at("2026-01-06T11:31:00.000Z"), callCount: 0, messageCount: 2, appointmentCount: 0, channels: ["sms"] },
+        { id: called, lastInteractionAt: FIRST_CALL, callCount: 1, messageCount: 0, appointmentCount: 0, channels: ["voice"] },
+        { id: quiet, lastInteractionAt: at("2025-12-01T00:00:00.000Z"), callCount: 0, messageCount: 0, appointmentCount: 0, channels: [] },
+        { id: unreached, lastInteractionAt: at("2025-11-01T00:00:00.000Z"), callCount: 1, messageCount: 0, appointmentCount: 0, channels: ["voice"] },
+      ]);
     });
   });
 });

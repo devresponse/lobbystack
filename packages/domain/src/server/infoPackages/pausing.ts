@@ -1,7 +1,7 @@
 import { and, desc, eq, gte, inArray, isNull, ne, sql } from "drizzle-orm";
 
 import { auditLogs, infoPackageDeliveries, infoPackageSettings, type DatabaseTransaction } from "@lobbystack/db";
-import { INFO_PACKAGE_PAUSE_RULES, INFO_PACKAGE_SEND_LIMITS, infoPackagePauseReason, type InfoPackagePauseReason } from "@lobbystack/shared";
+import { INFO_PACKAGE_PAUSE_RULES, INFO_PACKAGE_SEND_LIMITS, infoPackagePauseReason, infoPackagesEnabled, type InfoPackageDeliveryRequest, type InfoPackagePauseReason } from "@lobbystack/shared";
 import { logEvent } from "@lobbystack/telemetry/node";
 
 import { queueOperatorAlertInTransaction } from "../notifications";
@@ -11,7 +11,8 @@ import { refreshSnapshotForInfoPackages } from "./refresh";
 // The guards that tell the team about a business's package emails
 // (docs/features/info-packages.md#know-when-sending-pauses): sending pauses on
 // its own when the emails bounce or are marked as spam too often, and the team
-// hears once a day when the plan's allowance stops a receptionist's send.
+// hears once a day when the plan's allowance stops a receptionist's send, and
+// once a day when a package doesn't arrive.
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Emails that went out, whatever became of them after. */
@@ -20,11 +21,11 @@ const WENT_OUT = ["sent", "delivered", "bounced", "complained"] as const;
 const PAUSE_ALERTS: Record<InfoPackagePauseReason, { subject: string; body: string }> = {
   bounces: {
     subject: "Package emails are paused: too many bounced",
-    body: `More than ${INFO_PACKAGE_PAUSE_RULES.bounceShare * 100}% of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.bounceWindowDays} days bounced, so the AI receptionist stopped offering and sending packages. An address that bounces was often misheard or mistyped. Look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
+    body: `More than ${INFO_PACKAGE_PAUSE_RULES.bounceShare * 100}% of your package emails from the last ${INFO_PACKAGE_PAUSE_RULES.bounceWindowDays} days bounced, so the AI receptionist stopped offering and sending packages. An address that bounces was often misheard or mistyped. Look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
   },
   complaints: {
     subject: "Package emails are paused: marked as spam",
-    body: `${INFO_PACKAGE_PAUSE_RULES.complaints} of your info package emails from the last ${INFO_PACKAGE_PAUSE_RULES.complaintWindowDays} days were marked as spam, so the AI receptionist stopped offering and sending packages. Check that each package goes only to people who ask for it, and look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
+    body: `${INFO_PACKAGE_PAUSE_RULES.complaints} of your package emails from the last ${INFO_PACKAGE_PAUSE_RULES.complaintWindowDays} days were marked as spam, so the AI receptionist stopped offering and sending packages. Check that each package goes only to people who ask for it, and look over the Sent tab under Autoresponders, then choose Resume sending on the Autoresponders page.`,
   },
 };
 
@@ -89,8 +90,8 @@ export async function alertInfoPackageLimitInTransaction(tx: DatabaseTransaction
   if (!emailsPerMonth) return;
   const perDay = Math.max(1, Math.floor(emailsPerMonth * INFO_PACKAGE_SEND_LIMITS.dailyShareOfMonth));
   const body = input.reason === "monthly_limit"
-    ? `The AI receptionist couldn't email an info package because your plan's ${emailsPerMonth} package emails for this month are used. Until the month ends (UTC), it offers to take a message instead. Settings > Usage shows what is used.`
-    : `The AI receptionist couldn't email an info package because your business sent ${perDay} in the last 24 hours, the most one day allows on your plan. It offers to take a message instead until fewer went out in the last 24 hours. If today wasn't unusually busy, someone may be asking for packages to use up your plan's emails.`;
+    ? `The AI receptionist couldn't email a package because your plan's ${emailsPerMonth} package emails for this month are used. Until the month ends (UTC), it offers to take a message instead. Settings > Usage shows what is used.`
+    : `The AI receptionist couldn't email a package because your business sent ${perDay} in the last 24 hours, the most one day allows on your plan. It offers to take a message instead until fewer went out in the last 24 hours. If today wasn't unusually busy, someone may be asking for packages to use up your plan's emails.`;
   await queueOperatorAlertInTransaction(tx, {
     businessId: input.businessId,
     eventKind: "infoPackages",
@@ -98,5 +99,22 @@ export async function alertInfoPackageLimitInTransaction(tx: DatabaseTransaction
     eventKey: `info-package-limit:${input.businessId}:${now.toISOString().slice(0, 10)}`,
     subject: "Package emails reached their limit",
     body,
+  });
+}
+
+/**
+ * Tells the team, once a day, that a package someone asked for didn't arrive:
+ * its email bounced, failed or was held back. The Sent tab names each one, so
+ * an email it no longer shows, as after its contact was deleted, tells nobody,
+ * and neither does a test, or an email stopped because packages are off.
+ */
+export async function alertInfoPackageNotDeliveredInTransaction(tx: DatabaseTransaction, input: { businessId: string; emails: ReadonlyArray<{ request: InfoPackageDeliveryRequest; erasedAt: Date | null }>; now?: Date }): Promise<void> {
+  if (!infoPackagesEnabled() || !input.emails.some((email) => email.request !== "test" && !email.erasedAt)) return;
+  await queueOperatorAlertInTransaction(tx, {
+    businessId: input.businessId,
+    eventKind: "infoPackages",
+    eventKey: `info-package-not-delivered:${input.businessId}:${(input.now ?? new Date()).toISOString().slice(0, 10)}`,
+    subject: "A package email didn't arrive",
+    body: "A package someone asked for didn't reach them: its email bounced, failed or wasn't sent. The Sent tab under Autoresponders names each one, with its address and what went wrong. An address that bounces was often misheard or mistyped, so check it with the person, then send the package again. You get this alert once a day at most, however many didn't arrive.",
   });
 }

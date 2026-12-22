@@ -1716,8 +1716,8 @@
         "description": "Quand {{appName}} cesse d'envoyer des événements à un point de terminaison webhook parce que toutes les livraisons ont échoué pendant environ une journée."
       },
       "infoPackages": {
-        "title": "Courriels de lot en pause ou à leur limite",
-        "description": "Quand les courriels de lot se mettent en pause parce que trop ont rebondi ou ont été signalés comme indésirables, et une fois par jour quand la limite de votre forfait empêche la réceptionniste IA d’envoyer un lot."
+        "title": "Problème avec les courriels de lot",
+        "description": "Quand un courriel de lot n’arrive pas, et quand la limite de votre forfait empêche la réceptionniste IA d’envoyer un lot, au plus une fois par jour dans chaque cas. Aussi quand les courriels de lot se mettent en pause parce que trop ont rebondi ou ont été signalés comme indésirables."
       },
       "callTranscript": {
         "summary": {

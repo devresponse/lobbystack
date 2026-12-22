@@ -146,8 +146,8 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 ## Good to know about the Autoresponders screen (continued)
 
-- Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
-- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
+- Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Problem with package emails** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
+- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**. When a package someone asked for doesn't arrive, the team gets the **Problem with package emails** alert, at most once a day.
 - Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
 ## Why isn't Autoresponders in the sidebar? (Autoresponders screen)

@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { infoPackageDeliveries, type DatabaseTransaction } from "@lobbystack/db";
 import type { InfoPackageDeliveryStatus, InfoPackagePauseReason } from "@lobbystack/shared";
 
-import { pauseInfoPackageSendingIfNeededInTransaction } from "./pausing";
+import { alertInfoPackageNotDeliveredInTransaction, pauseInfoPackageSendingIfNeededInTransaction } from "./pausing";
 
 // What Resend's webhook says became of a package email
 // (docs/features/info-packages.md#know-what-became-of-an-email). The webhook
@@ -74,8 +74,8 @@ export type InfoPackageEmailEventInput = {
 /**
  * Applies a Resend event to the package email with its ID: the email's
  * status, the deployment's suppression list for a bounce for good or a
- * complaint, and a pause when the business's emails bounce or are marked as
- * spam too often. Answers what changed, or null when no package email has
+ * complaint, a pause when the business's emails bounce or are marked as spam
+ * too often, and the team's alert for one that didn't arrive. Answers what changed, or null when no package email has
  * that ID or the event changes nothing.
  */
 export async function applyInfoPackageEmailEventInTransaction(tx: DatabaseTransaction, input: InfoPackageEmailEventInput): Promise<{ deliveryId: string; status: EventStatus; paused: InfoPackagePauseReason | null } | null> {
@@ -90,10 +90,11 @@ export async function applyInfoPackageEmailEventInTransaction(tx: DatabaseTransa
     ...(wentOut ? { sentAt: sql`coalesce(${infoPackageDeliveries.sentAt}, ${now})` } : {}),
     updatedAt: now,
   }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.providerMessageId, input.emailId), inArray(infoPackageDeliveries.status, [...change.from])))
-    .returning({ id: infoPackageDeliveries.id, recipientHash: infoPackageDeliveries.recipientHash, request: infoPackageDeliveries.request });
+    .returning({ id: infoPackageDeliveries.id, recipientHash: infoPackageDeliveries.recipientHash, request: infoPackageDeliveries.request, erasedAt: infoPackageDeliveries.erasedAt });
   if (!updated) return null;
   // Only the worker may add to the deployment's list, through the one function granted to it.
   if (change.suppress) await tx.execute(sql`select app.add_info_package_global_suppression(${updated.recipientHash}, ${change.suppress})`);
   const paused = change.checkPause && updated.request !== "test" ? await pauseInfoPackageSendingIfNeededInTransaction(tx, { businessId: input.businessId, now }) : null;
+  if (change.status === "bounced" || change.status === "suppressed" || change.status === "failed") await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: [updated], now });
   return { deliveryId: updated.id, status: change.status, paused };
 }

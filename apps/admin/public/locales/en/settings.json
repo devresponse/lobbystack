@@ -1686,8 +1686,8 @@
         "description": "When {{appName}} stops sending events to a webhook endpoint because every delivery failed for about a day."
       },
       "infoPackages": {
-        "title": "Info package emails paused or at their limit",
-        "description": "When package emails pause because too many bounced or were marked as spam, and once a day when your plan's limit stops the receptionist from emailing a package."
+        "title": "Problem with package emails",
+        "description": "When a package email doesn't arrive, and when your plan's limit stops the receptionist from emailing a package, at most once a day each. Also when package emails pause because too many bounced or were marked as spam."
       },
       "callTranscript": {
         "summary": {

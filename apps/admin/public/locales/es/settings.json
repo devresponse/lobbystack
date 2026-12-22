@@ -1716,8 +1716,8 @@
         "description": "Cuando {{appName}} deja de enviar eventos a un endpoint de webhook porque todas las entregas fallaron durante aproximadamente un día."
       },
       "infoPackages": {
-        "title": "Correos de paquete en pausa o en su límite",
-        "description": "Cuando los correos de paquete se pausan porque demasiados rebotaron o se marcaron como spam, y una vez al día cuando el límite de su plan impide que la recepcionista de IA envíe un paquete."
+        "title": "Problema con los correos de paquete",
+        "description": "Cuando un correo de paquete no llega, y cuando el límite de su plan impide que la recepcionista de IA envíe un paquete, como máximo una vez al día en cada caso. También cuando los correos de paquete se pausan porque demasiados rebotaron o se marcaron como spam."
       },
       "callTranscript": {
         "summary": {

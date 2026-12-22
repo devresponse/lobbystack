@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   auditLogs,
   billingAccounts,
@@ -21,14 +21,16 @@ import { runPrivacyRetentionSweep } from "../privacy";
 import { applyInfoPackageEmailEventInTransaction, type InfoPackageEmailEventInput } from "./events";
 import { activePackage, chat, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, type Seeded } from "./fixtures.testing";
 import { alertInfoPackageLimitInTransaction } from "./pausing";
+import { finishInfoPackageSend } from "./send";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendRequest } from "./sending";
 import { resumeInfoPackageSendingInTransaction } from "./settings";
 import { infoPackageAddressHash } from "./tokens";
 
 // Part 4's guards on PostgreSQL: what Resend's events make of a package email,
 // the deployment's suppression list they fill, pausing a business whose
-// emails bounce or are marked as spam, the team's alert when the plan's limit
-// stops a send, and the privacy sweep's deletion of old emails. Steps run
+// emails bounce or are marked as spam, the team's alerts when the plan's limit
+// stops a send or a package doesn't arrive, and the privacy sweep's deletion of
+// old emails. Steps run
 // under the worker's own login where an alert is checked, since the database
 // names an alert's recipients to that login alone.
 
@@ -178,7 +180,7 @@ describe.skipIf(!client)("info package guards on PostgreSQL", () => {
       expect(audits).toEqual([{ actor: null, payload: { reason: "bounces", sent: 20, hardBounces: 2, complaints: 0 } }]);
       const refreshes = await tx.select({ dedupeKey: outboxMessages.dedupeKey }).from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "snapshot.refresh")));
       expect(refreshes.some((row) => row.dedupeKey?.includes(":paused:"))).toBe(true);
-      expect(await alerts(tx, maple.businessId)).toEqual([expect.objectContaining({ eventKind: "infoPackages", subject: "Package emails are paused: too many bounced", body: expect.stringContaining("More than 5% of your info package emails from the last 30 days bounced") })]);
+      expect(await alerts(tx, maple.businessId)).toEqual([expect.objectContaining({ eventKind: "infoPackages", subject: "Package emails are paused: too many bounced", body: expect.stringContaining("More than 5% of your package emails from the last 30 days bounced") })]);
       // Paused, nothing more is asked for, and a third bounce doesn't pause it twice.
       const where = await chat(tx, maple);
       expect(await asWorkerLogin(tx, maple.businessId, (scoped) => requestInfoPackageSendInTransaction(scoped, { businessId: maple.businessId, packageId, email: "new@example.com", channel: "chat", request: "asked", receptionistId: maple.mainId, conversationId: where.conversationId, contactId: where.contactId }))).toEqual({ status: "refused", reason: "sending_paused" });
@@ -276,6 +278,62 @@ describe.skipIf(!client)("info package guards on PostgreSQL", () => {
       expect(left.map((row) => row.id)).toEqual([kept.id]);
       const suppressions = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions).where(eq(emailSuppressions.businessId, maple.businessId));
       expect(suppressions).toEqual([{ hash: expired.hash }]);
+    });
+  });
+});
+
+describe.skipIf(!client)("telling the team that a package didn't arrive", () => {
+  beforeEach(() => { vi.stubEnv("PACKAGES_ENABLED", "true"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
+
+  const QUEUED = { status: "queued", provider: null, providerMessageId: null, sentAt: null } as const;
+  const finish = (tx: DatabaseTransaction, seeded: Seeded, email: Email, result: Pick<Parameters<typeof finishInfoPackageSend>[1], "status" | "reason">) =>
+    asWorkerLogin(tx, seeded.businessId, (scoped) => finishInfoPackageSend({ db: scoped as unknown as Database }, { businessId: seeded.businessId, deliveryId: email.id, ...result }));
+
+  it("tells it once a day, whatever the provider or the worker said, and never names the address", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      const [arrived, bounced, failed, held] = [await sentEmail(tx, maple, packageId), await sentEmail(tx, maple, packageId), await sentEmail(tx, maple, packageId), await sentEmail(tx, maple, packageId)];
+      await apply(tx, maple, arrived, "email.delivered");
+      expect(await alerts(tx, maple.businessId)).toEqual([]);
+
+      await apply(tx, maple, bounced, "email.bounced", { bounceType: "Transient" });
+      const told = await alerts(tx, maple.businessId);
+      expect(told).toEqual([expect.objectContaining({ eventKey: `info-package-not-delivered:${maple.businessId}:${new Date().toISOString().slice(0, 10)}`, subject: "A package email didn't arrive", body: expect.stringContaining("The Sent tab under Autoresponders") })]);
+      expect(JSON.stringify(told)).not.toContain("@example.com");
+      await apply(tx, maple, failed, "email.failed", { failedReason: "Reached daily quota" });
+      expect(await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "failed", reason: "invalid_api_key" })).toBe(true);
+      expect(await alerts(tx, maple.businessId)).toHaveLength(1);
+      await apply(tx, maple, held, "email.suppressed", { now: new Date(Date.now() + DAY_MS) });
+      expect(await alerts(tx, maple.businessId)).toHaveLength(2);
+    });
+  });
+
+  it("tells it of an email the worker couldn't send, the team's own too, and of one that waited a day", async () => {
+    await rollbackTest(async (tx) => {
+      const [maple, harbour, cedar] = [await seedBusiness(tx), await seedBusiness(tx, "pro", "Harbour Strata"), await seedBusiness(tx, "pro", "Cedar Strata")];
+      await finish(tx, maple, await sentEmail(tx, maple, await activePackage(tx, maple), QUEUED), { status: "failed", reason: "invalid_api_key" });
+      expect(await alerts(tx, maple.businessId)).toHaveLength(1);
+      await finish(tx, harbour, await sentEmail(tx, harbour, await activePackage(tx, harbour), { ...QUEUED, channel: "dashboard", request: "team" }), { status: "suppressed", reason: "unsubscribed" });
+      expect(await alerts(tx, harbour.businessId)).toHaveLength(1);
+      await sentEmail(tx, cedar, await activePackage(tx, cedar), { ...QUEUED, createdAt: new Date(Date.now() - DAY_MS - HOUR_MS) });
+      await asWorkerLogin(tx, cedar.businessId, (scoped) => runPrivacyRetentionSweep({ db: scoped as unknown as Database }, { businessId: cedar.businessId }));
+      expect(await alerts(tx, cedar.businessId)).toHaveLength(1);
+    });
+  });
+
+  it("tells nobody of an email that went, a test, one whose call, chat or contact was deleted, or while packages are off", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "sent" });
+      await apply(tx, maple, await sentEmail(tx, maple, packageId, { channel: "dashboard", request: "test" }), "email.bounced");
+      await finish(tx, maple, await sentEmail(tx, maple, packageId, { ...QUEUED, channel: "dashboard", request: "test" }), { status: "failed", reason: "invalid_api_key" });
+      await apply(tx, maple, await sentEmail(tx, maple, packageId, { recipientEmail: null, erasedAt: new Date() }), "email.bounced");
+      vi.stubEnv("PACKAGES_ENABLED", "false");
+      await finish(tx, maple, await sentEmail(tx, maple, packageId, QUEUED), { status: "failed", reason: "packages_off" });
+      expect(await alerts(tx, maple.businessId)).toEqual([]);
     });
   });
 });

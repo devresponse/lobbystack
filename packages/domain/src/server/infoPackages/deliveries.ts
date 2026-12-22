@@ -5,6 +5,7 @@ import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPa
 import { infoPackageFileName, isUuid, type InfoPackageDeliveryChannel, type InfoPackageDeliveryRequest, type InfoPackageDeliveryStatus, type InfoPackageLinkState } from "@lobbystack/shared";
 
 import { failure } from "../requestHelpers";
+import { alertInfoPackageNotDeliveredInTransaction } from "./pausing";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
 import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens";
 
@@ -265,13 +266,15 @@ export const INFO_PACKAGE_SEND_DEADLINE_MS = 24 * 60 * 60 * 1000;
  * Marks failed, as `not_sent_in_time`, the business's package emails still
  * queued a day after they were asked for. Their job is gone, as when the
  * database was down for its last try, so nothing would send them, and a
- * queued email counts toward the limits. The hourly privacy sweep calls it.
+ * queued email counts toward the limits. The team is told, as of any email
+ * that didn't arrive. The hourly privacy sweep calls it.
  */
 export async function stopStaleInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date }): Promise<number> {
   const stopped = await tx.update(infoPackageDeliveries)
     .set({ status: "failed", statusReason: "not_sent_in_time", updatedAt: input.now })
     .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.status, "queued"), lt(infoPackageDeliveries.createdAt, new Date(input.now.getTime() - INFO_PACKAGE_SEND_DEADLINE_MS))))
-    .returning({ id: infoPackageDeliveries.id });
+    .returning({ request: infoPackageDeliveries.request, erasedAt: infoPackageDeliveries.erasedAt });
+  await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: stopped, now: input.now });
   return stopped.length;
 }
 

@@ -1716,8 +1716,8 @@
         "description": "Kada {{appName}} prestane da šalje događaje na webhook endpoint jer nijedna isporuka nije uspela oko jedan dan."
       },
       "infoPackages": {
-        "title": "Imejlovi sa paketima su pauzirani ili na limitu",
-        "description": "Kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta, i jednom dnevno kada limit Vašeg plana spreči AI recepcionera da pošalje paket."
+        "title": "Problem sa slanjem paketa imejlom",
+        "description": "Kada imejl sa paketom ne stigne, i kada limit Vašeg plana spreči AI recepcionera da pošalje paket, u oba slučaja najviše jednom dnevno. I kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta."
       },
       "callTranscript": {
         "summary": {

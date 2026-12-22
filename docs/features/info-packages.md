@@ -241,12 +241,13 @@ Test emails don't count, and neither does anything sent before the business last
 
 ## Know who is told
 
-Each member of the team gets the **Info package emails paused or at their limit** alert (`infoPackages`) by email until they turn it off under **Settings > Notifications**, among the system issues, where the row shows only while the switch is on:
+Each member of the team gets the **Problem with package emails** alert (`infoPackages`) by email until they turn it off under **Settings > Notifications**, among the system issues, where the row shows only while the switch is on:
 
 - each time sending pauses, with why and what to look at;
-- once a day when the plan's emails for the month, or a quarter of them in 24 hours, stop the receptionist from emailing a package (`alertInfoPackageLimitInTransaction`). The dashboard's own sends, a test or **Send again**, say so on the page instead, and a plan without package emails tells nobody.
+- once a day when the plan's emails for the month, or a quarter of them in 24 hours, stop the receptionist from emailing a package (`alertInfoPackageLimitInTransaction`). The dashboard's own sends, a test or **Send again**, say so on the page instead, and a plan without package emails tells nobody;
+- once a day when a package someone asked for doesn't arrive, since fork PR #382 (`alertInfoPackageNotDeliveredInTransaction`): its email bounced, failed or was held back, as Resend, the worker or the privacy sweep found. Before, only the Sent tab showed it, while the person had been told that the email was on its way. The alert says so without the address, and sends the reader to the **Sent** tab, which names each one. The team's own sends count, and a test doesn't. An email that the tab no longer shows, as after its contact was deleted, tells nobody.
 
-Its button, **Open Autoresponders**, opens the page of packages, and the daily summary counts these alerts as "Info package email alerts".
+Its button, **Open Autoresponders**, opens the page of packages, and the daily summary counts these alerts as "Package email alerts".
 
 ## The Sent log
 

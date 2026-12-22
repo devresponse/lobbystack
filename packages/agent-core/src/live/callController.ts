@@ -499,6 +499,8 @@ export class LiveCallController {
   // The recording of the greeting OpenAI was asked to play: its words, for
   // the transcript, how long it plays, and whether OpenAI started it.
   private recording: { text: string; ms: number; playing?: boolean } | undefined;
+  // When it has ended at the latest, in performance.now() time, once it plays.
+  private recordingEndsBy = 0;
   // Plays the recording once the caller's audio reaches the session.
   private onCallerAudio: (() => void) | undefined;
   private readonly pendingAppends = new Map<string, PendingAppend>();
@@ -558,9 +560,10 @@ export class LiveCallController {
     this.maskKeypad = options.phone;
     // GPT-Live is told of a key pressed as an answer, or of text typed, once the
     // receptionist has stopped speaking, and never while the call is ending,
-    // being transferred or waiting to hang up.
-    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
-    this.typedMessages = new TypedMessages(notices);
+    // being transferred or waiting to hang up. Text typed then waits for what
+    // comes of it. OpenAI refuses an instruction while a recording plays.
+    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, held: () => this.pendingAppends.has(GREETING_RECORDING) || performance.now() < this.recordingEndsBy, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
+    this.typedMessages = new TypedMessages({ ...notices, held: () => this.pendingHangup !== undefined || notices.held() });
     // A failed setup ends the call; the worker reports it.
     this.ready.then((setup) => {
       this.callerDone = setup.callerDone;
@@ -998,6 +1001,7 @@ export class LiveCallController {
     const recording = this.recording;
     if (clientEventId !== GREETING_RECORDING || !recording || recording.playing) return;
     recording.playing = true;
+    this.recordingEndsBy = performance.now() + recording.ms + GOODBYE_QUIET_MS;
     this.pendingAppends.delete(GREETING_RECORDING);
     this.reportGreeting("acknowledged", "recording");
     this.greetingDone("recording");
@@ -1014,6 +1018,7 @@ export class LiveCallController {
   // The recording finished, so the silence timer and a goodbye count from here.
   private recordingPlayed(clientEventId: string | undefined): void {
     if (clientEventId !== GREETING_RECORDING || !this.recording?.playing) return;
+    this.recordingEndsBy = 0;
     this.heardSpeech(undefined);
   }
 
@@ -1277,14 +1282,16 @@ export class LiveCallController {
   /**
    * Text the caller typed in the website chat's window during the call. GPT-Live
    * never sees the window, so it is told (typedMessages.ts), and the transcript
-   * keeps the text among the caller's words. False once the call has typed more
-   * than any caller would: the text is then left out of both.
+   * keeps the text among the caller's words. "ending" once nobody will answer
+   * it, though the transcript still keeps it, and "too_many" once the call has
+   * typed more than any caller would: the text is then left out of both.
    */
-  callerTyped(text: string): boolean {
-    if (!this.typedMessages.type(text)) return false;
-    const now = this.timelineNow();
+  callerTyped(text: string): "told" | "ending" | "too_many" {
+    if (!this.typedMessages.type(text)) return "too_many";
+    // Typed after the request being answered, or the one that ends the call, though no voice places it there.
+    const now = Math.max(this.timelineNow(), (this.pendingHangup?.afterMs ?? this.answering?.offsetMs ?? -1) + 1);
     this.appendTranscript("caller", typedTranscriptNote(text), now, now);
-    return true;
+    return this.ending || this.finished ? "ending" : "told";
   }
 
   /**

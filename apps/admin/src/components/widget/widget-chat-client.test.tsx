@@ -982,6 +982,20 @@ describe("typing during a call from the chat", () => {
     client.clear();
   });
 
+  // People type in two goes, such as "my email is" and then the address.
+  it("keeps what the visitor types while the last text is on its way to the call", async () => {
+    let take = (_answer: Response) => {};
+    const late = new Promise<Response>((resolve) => { take = resolve; });
+    const { client } = chatInCall({}, (path) => path === "/api/voice/live/session/text" ? late : undefined);
+    await screen.findByText(asked);
+    const composer = await type("my email is");
+    fireEvent.change(composer, { target: { value: "jane.d" } });
+    await act(async () => { take(Response.json({ ok: true }, { status: 202 })); });
+    expect(await within(captions()).findByText("my email is")).toBeTruthy();
+    expect(composer.value).toBe("jane.d");
+    client.clear();
+  });
+
   it("says the call ended when it ended before the receptionist got the text, and sends the text to the chat next", async () => {
     let refuse = (_answer: Response) => {};
     const late = new Promise<Response>((resolve) => { refuse = resolve; });

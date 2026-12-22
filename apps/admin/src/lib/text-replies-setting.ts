@@ -1,4 +1,4 @@
-import { isChannelRepliesEnabled, isTextRepliesEnabled, isWhatsAppRepliesEnabled, TEXT_CHANNELS, type TextChannel } from "@lobbystack/shared";
+import { isAnyChannelRepliesEnabled, isChannelRepliesEnabled, isTextRepliesEnabled, isWhatsAppRepliesEnabled, TEXT_CHANNELS, type TextChannel } from "@lobbystack/shared";
 
 import { jsonError } from "@/lib/api-helpers";
 
@@ -7,10 +7,15 @@ type Environment = Readonly<Record<string, string | undefined>>;
 /**
  * Whether the deployment answers texts: AI_TEXT_REPLIES_ENABLED is on
  * (docs/roadmap/sms-ai-replies.md). AI settings shows Answer texts and the
- * SMS instructions, and Notifications the failed-reply alert, only then.
+ * SMS instructions only then.
  */
 export function textRepliesEnabled(env: Environment = process.env): boolean {
   return isTextRepliesEnabled(env);
+}
+
+/** Whether the deployment answers texts or WhatsApp messages. Notifications shows the failed-reply alert, which both send, only then. */
+export function anyRepliesEnabled(env: Environment = process.env): boolean {
+  return isAnyChannelRepliesEnabled(env);
 }
 
 /** Whether the deployment answers WhatsApp messages: AI_WHATSAPP_REPLIES_ENABLED is on (docs/features/whatsapp.md). AI settings shows Answer WhatsApp only then. */

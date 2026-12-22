@@ -4,7 +4,7 @@ import {
   type CloudBillingPlanSlug,
 } from "./billing";
 import { envFlag } from "./env";
-import type { TextChannel } from "./textChannels";
+import { TEXT_CHANNELS, type TextChannel } from "./textChannels";
 
 export { FREE_CONTENT_RETENTION_MAX_DAYS, MIN_BILLABLE_VOICE_DURATION_SECONDS, contentRetentionDaysForPlan } from "./billing";
 
@@ -142,4 +142,9 @@ export function isChannelRepliesEnabled(
   source: Record<string, string | undefined> = {},
 ): boolean {
   return channel === "whatsapp" ? isWhatsAppRepliesEnabled(source) : isTextRepliesEnabled(source);
+}
+
+/** Whether this deployment lets businesses turn them on for texts, WhatsApp or both, which share one allowance: the plan screens show it then. */
+export function isAnyChannelRepliesEnabled(source: Record<string, string | undefined> = {}): boolean {
+  return TEXT_CHANNELS.some((channel) => isChannelRepliesEnabled(channel, source));
 }

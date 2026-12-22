@@ -6,6 +6,7 @@ import {
   getCloudPlanFactSheet,
   isProductCapabilityRestricted,
   isTextRepliesEnabled,
+  isAnyChannelRepliesEnabled,
   isChannelRepliesEnabled,
   isWhatsAppRepliesEnabled,
   isWidgetKeyIssuanceEnabled,
@@ -112,5 +113,9 @@ describe("the switch for answering WhatsApp messages", () => {
     expect([isChannelRepliesEnabled("sms", texts), isChannelRepliesEnabled("whatsapp", texts)]).toEqual([true, false]);
     expect([isChannelRepliesEnabled("sms", whatsapp), isChannelRepliesEnabled("whatsapp", whatsapp)]).toEqual([false, true]);
     expect(isChannelRepliesEnabled("whatsapp")).toBe(false);
+  });
+
+  it("brings the replies' allowance to the plan screens, as the one for texts does", () => {
+    expect([{}, { AI_TEXT_REPLIES_ENABLED: "true" }, { AI_WHATSAPP_REPLIES_ENABLED: "true" }].map((source) => isAnyChannelRepliesEnabled(source))).toEqual([false, true, true]);
   });
 });

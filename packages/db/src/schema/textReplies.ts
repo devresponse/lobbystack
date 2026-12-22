@@ -20,6 +20,8 @@ export const textReplySettings = pgTable("text_reply_settings", {
   businessId: uuid("business_id").primaryKey().references(() => businesses.id, { onDelete: "cascade" }),
   /** "off" or "always" (TextReplyMode in @lobbystack/shared). */
   mode: varchar("mode", { length: 16 }).default("off").notNull(),
+  /** Answer WhatsApp, the same two modes (migration 0194). */
+  whatsappMode: varchar("whatsapp_mode", { length: 16 }).default("off").notNull(),
   updatedByUserId: uuid("updated_by_user_id").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),

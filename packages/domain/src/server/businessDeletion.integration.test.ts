@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, messages, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, textReplyReceptionists, textReplyRuns, textReplySettings, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, billingAccounts, billingCheckoutRequests, businessMemberships, businesses, calls, contacts, conversations, createDatabaseClient, feedbackSubmissions, messages, oauthAccessTokens, oauthClients, oauthConsents, oauthRefreshTokens, onboardingNumberClaimEvents, outboxMessages, phoneNumbers, productEvents, providerEvents, receptionistContextSnapshots, receptionistHours, receptionistLocations, receptionistProfiles, rlsContextStatement, services, storageObjects, textReplyReceptionists, textReplyRuns, textReplySettings, users, whatsappSenders, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { deleteBusiness, isBusinessDeleted, recordDeletedBusinessPlanEnded } from "./businessDeletion";
 import { listUserBusinesses } from "./tenancy";
@@ -357,11 +357,13 @@ describe.skipIf(!client)("deleting a business", () => {
       const [photo] = await tx.insert(messages).values({ businessId: studioId, conversationId, direction: "inbound", channel: "sms", body: "", media: [{ sid: first, contentType: "image/jpeg" }, { sid: second, contentType: "image/png" }], providerMessageId: photoSid, status: "received" }).returning({ id: messages.id });
       await tx.insert(outboxMessages).values({ topic: "sms.deleteMedia", businessId: studioId, aggregateType: "message", aggregateId: randomUUID(), dedupeKey: `test:${randomUUID()}`, payload: { messageSid: "SMswept", mediaSids: ["ME9"] } });
       await tx.insert(textReplyRuns).values({ businessId: studioId, conversationId, inboundMessageId: text!.id, receptionistId: store!.id, outcome: "answered", segments: 1 });
+      // Its WhatsApp number (migration 0194).
+      await tx.insert(whatsappSenders).values({ businessId: studioId, e164: `+1604${Math.floor(2_000_000 + Math.random() * 7_999_999)}` });
 
       expect(await remove(ownerId, studioId, "Studio")).toEqual({ releasedNumbers: 2, storedFiles: 2 });
       expect(await exists(studioId)).toBe(false);
 
-      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots, textReplySettings, textReplyReceptionists, textReplyRuns, messages]) {
+      for (const table of [businessMemberships, services, contacts, conversations, calls, phoneNumbers, storageObjects, providerEvents, productEvents, feedbackSubmissions, receptionistProfiles, receptionistLocations, receptionistHours, receptionistContextSnapshots, textReplySettings, textReplyReceptionists, textReplyRuns, whatsappSenders, messages]) {
         expect(await tx.select({ businessId: table.businessId }).from(table).where(eq(table.businessId, studioId))).toEqual([]);
       }
       // Its audit log stays under its ID, ending with who deleted it and what it was called.

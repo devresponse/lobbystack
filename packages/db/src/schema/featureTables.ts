@@ -10,6 +10,7 @@ import { receptionistSnapshotTables } from "./receptionistSnapshots";
 import { schedulerTables } from "./schedulers";
 import { surveyTables } from "./surveys";
 import { textReplyTables } from "./textReplies";
+import { whatsappTables } from "./whatsapp";
 
 export * from "./billingUsage";
 export * from "./businessActivity";
@@ -20,6 +21,7 @@ export * from "./receptionistSnapshots";
 export * from "./schedulers";
 export * from "./surveys";
 export * from "./textReplies";
+export * from "./whatsapp";
 
 /** Every table of those modules, for index.ts's schema object. */
-export const featureTables = { ...billingUsageTables, ...businessActivityTables, ...infoPackageTables, ...receptionistHourTables, ...receptionistLocationTables, ...receptionistSnapshotTables, ...schedulerTables, ...surveyTables, ...textReplyTables };
+export const featureTables = { ...billingUsageTables, ...businessActivityTables, ...infoPackageTables, ...receptionistHourTables, ...receptionistLocationTables, ...receptionistSnapshotTables, ...schedulerTables, ...surveyTables, ...textReplyTables, ...whatsappTables };

@@ -5,7 +5,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { topUpCheckoutColumns, topUpCodeColumns, topUpPackPlanColumns, topUpTables, topUpUsageColumns } from "./billingTopUps";
 export * from "./billingTopUps";
-import { aiSmsPackColumns, aiSmsPackPlanColumns, aiSmsPlanColumns, billingUsageMonths, featureTables } from "./featureTables";
+import { aiSmsPackColumns, aiSmsPackPlanColumns, aiSmsPlanColumns, billingUsageMonths, featureTables, whatsappContactColumns } from "./featureTables";
 export * from "./featureTables";
 import { starterKnowledgeBusinessColumns, starterKnowledgeTables } from "./starterKnowledge";
 export * from "./starterKnowledge";
@@ -453,10 +453,10 @@ export const contacts = pgTable(
     // The status a STOP to the shared sender replaced, which START restores.
     smsConsentStatusBeforeOptOut: varchar("sms_consent_status_before_opt_out", { length: 32 }),
     operatorBlockedAt: timestamp("operator_blocked_at", { withTimezone: true }),
-    ...legacyId,
+    ...whatsappContactColumns, ...legacyId,
     ...timestamps,
   },
-  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email)],
+  (table) => [uniqueIndex("contacts_business_phone_unique").on(table.businessId, table.phone).where(sql`${table.phone} is not null`), uniqueIndex("contacts_business_whatsapp_user_unique").on(table.businessId, table.whatsappUserId).where(sql`${table.whatsappUserId} is not null`), index("contacts_business_email_idx").on(table.businessId, table.email)],
 );
 
 // A contact's keypad PIN for appointment changes, kept apart so the contact row never carries it.

@@ -9,7 +9,7 @@ import type { createDatabaseClient } from "./client";
  * worker's reply job and the v1 API read and write all three; the read-only
  * role reads them. No role deletes any: a row goes only with its business, a
  * switch turned back on is updated, and a run is the record of what the
- * receptionist did.
+ * receptionist did. And each role's on a business's WhatsApp number.
  */
 export const TEXT_REPLY_GRANTS = [
   ["text_reply_settings", "lobbystack_app", ["SELECT", "INSERT", "UPDATE"]],
@@ -21,6 +21,10 @@ export const TEXT_REPLY_GRANTS = [
   ["text_reply_receptionists", "lobbystack_app", ["SELECT", "INSERT", "UPDATE"]],
   ["text_reply_receptionists", "lobbystack_worker", ["SELECT", "INSERT", "UPDATE"]],
   ["text_reply_receptionists", "lobbystack_readonly", ["SELECT"]],
+  // A business's WhatsApp number (migration 0194), which only the operator's script links and unlinks, as the worker.
+  ["whatsapp_senders", "lobbystack_app", ["SELECT"]],
+  ["whatsapp_senders", "lobbystack_worker", ["SELECT", "INSERT", "UPDATE", "DELETE"]],
+  ["whatsapp_senders", "lobbystack_readonly", ["SELECT"]],
 ] as const;
 
 /** The function that counts every business's answers for the deployment's daily cap (migration 0190): only the worker runs it. */

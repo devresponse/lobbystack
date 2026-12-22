@@ -1,4 +1,4 @@
-import { isTextRepliesEnabled } from "@lobbystack/shared";
+import { isChannelRepliesEnabled, isTextRepliesEnabled, isWhatsAppRepliesEnabled, TEXT_CHANNELS, type TextChannel } from "@lobbystack/shared";
 
 import { jsonError } from "@/lib/api-helpers";
 
@@ -13,11 +13,17 @@ export function textRepliesEnabled(env: Environment = process.env): boolean {
   return isTextRepliesEnabled(env);
 }
 
+/** Whether the deployment answers WhatsApp messages: AI_WHATSAPP_REPLIES_ENABLED is on (docs/features/whatsapp.md). AI settings shows Answer WhatsApp only then. */
+export function whatsappRepliesEnabled(env: Environment = process.env): boolean {
+  return isWhatsAppRepliesEnabled(env);
+}
+
 /**
- * Throws a 404 answer for an Answer texts route while AI_TEXT_REPLIES_ENABLED
- * is off, as if the route weren't there (docs/roadmap/sms-ai-replies.md), so a
+ * Throws a 404 answer for an Answer texts route while the deployment answers
+ * none of these channels (AI_TEXT_REPLIES_ENABLED, AI_WHATSAPP_REPLIES_ENABLED),
+ * as if the route weren't there (docs/roadmap/sms-ai-replies.md), so a
  * deployment shows nothing of it until its operator turns it on.
  */
-export function requireTextRepliesEnabled(env: Environment = process.env): void {
-  if (!textRepliesEnabled(env)) throw jsonError("Not found.", 404, "not_found");
+export function requireRepliesEnabled(channels: readonly TextChannel[] = TEXT_CHANNELS, env: Environment = process.env): void {
+  if (!channels.some((channel) => isChannelRepliesEnabled(channel, env))) throw jsonError("Not found.", 404, "not_found");
 }

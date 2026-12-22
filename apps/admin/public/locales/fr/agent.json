@@ -426,9 +426,14 @@
       "keptWithTeam_many": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe.",
       "keptWithTeam_other": "Enregistré. Les {{count}} conversations où votre équipe a écrit au cours des 12 dernières heures restent avec votre équipe."
     },
+    "answerWhatsapp": {
+      "label": "Répondre sur WhatsApp",
+      "hint": "Votre réceptionniste répond aux messages que les clients envoient au {{number}} sur WhatsApp, comme aux SMS, et y suit aussi ses instructions SMS. Un message de votre équipe prend la conversation en charge. Réactiver l'IA dans Messages la lui rend, tout comme un message du client après 12 heures sans message de votre équipe dans cette conversation."
+    },
     "receptionistTexts": {
       "label": "Répondre à ses SMS",
       "hint": "Quand Répondre aux SMS est activé, cet agent IA répond aux SMS qui lui arrivent. Désactivez-le pour les laisser à votre équipe.",
+      "whatsapp": "Ce réglage vaut aussi pour les messages WhatsApp qui lui arrivent.",
       "businessOff": "Répondre aux SMS est désactivé, dans Communs à tous les agents IA : votre équipe répond donc à tous les SMS pour l'instant."
     },
     "greeting": {

@@ -426,9 +426,14 @@
       "keptWithTeam_few": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaju kod vašeg tima.",
       "keptWithTeam_other": "Sačuvano. {{count}} razgovora u kojima je vaš tim pisao u poslednjih 12 sati ostaje kod vašeg tima."
     },
+    "answerWhatsapp": {
+      "label": "Odgovaraj na WhatsApp-u",
+      "hint": "Vaš recepcioner odgovara na poruke koje klijenti šalju na {{number}} preko WhatsApp-a, kao što odgovara na SMS poruke, i tamo se drži i svojih uputstava za SMS. Poruka vašeg tima preuzima razgovor. Nastavi AI u Porukama ga vraća recepcioneru, kao i poruka klijenta posle 12 sati bez poruke vašeg tima u tom razgovoru."
+    },
     "receptionistTexts": {
       "label": "Odgovaraj na njegove SMS poruke",
       "hint": "Dok je Odgovaraj na SMS poruke uključeno, ovaj AI agent odgovara na SMS poruke koje mu stignu. Isključite ga da biste ih prepustili svom timu.",
+      "whatsapp": "Ovo važi i za WhatsApp poruke koje mu stignu.",
       "businessOff": "Odgovaraj na SMS poruke je isključeno, u delu Zajedničko za sve AI agente, pa za sada vaš tim odgovara na sve SMS poruke."
     },
     "greeting": {

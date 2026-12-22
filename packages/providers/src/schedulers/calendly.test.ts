@@ -41,6 +41,20 @@ describe("CalendlySchedulerClient", () => {
     await expect(client().exchangeCode({ code: "code" })).rejects.toMatchObject({ kind: "rejected" });
   });
 
+  it("asks for a new connection only when Calendly refuses the grant itself", async () => {
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: "invalid_client" }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 400 }))
+      .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 429 })));
+    const refused = async () => await client().refreshAccessToken({ refreshToken: "refresh" });
+    await expect(refused()).rejects.toMatchObject({ kind: "reconnect", reconnectRequired: true, message: "Calendly token refresh failed with status 400." });
+    // The deployment's own credentials, and Calendly's own trouble.
+    await expect(refused()).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false });
+    await expect(refused()).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false });
+    await expect(refused()).rejects.toMatchObject({ kind: "limit", reconnectRequired: false });
+  });
+
   it("reads the account with its organization, which webhooks need", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ resource: { uri: user, name: "Ana Studio", email: "owner@example.invalid", timezone: "Europe/Belgrade", current_organization: organization } })));
     await expect(client().getAccount({ accessToken: "access" })).resolves.toEqual({ id: user, name: "Ana Studio", email: "owner@example.invalid", timezone: "Europe/Belgrade", organizationId: organization });
@@ -56,11 +70,15 @@ describe("CalendlySchedulerClient", () => {
       .mockResolvedValueOnce(Response.json({ collection: [
         { uri: `${api}/event_types/E4`, name: "Intake", duration: 45, custom_questions: [{ name: "Company", type: "string", required: true, enabled: true }] },
         { uri: `${api}/event_types/E5`, name: "Visit", duration: 30, locations: [{ kind: "ask_invitee" }] },
+        { uri: `${api}/event_types/E7`, name: "Paid session", duration: 60, is_paid: true },
+        { uri: `${api}/event_types/E8`, name: "Team intro", duration: 30, is_paid: false, pooling_type: "round_robin", locations: [{ kind: "zoom_conference" }] },
         { uri: "https://elsewhere.example/event_types/E6", name: "Elsewhere", duration: 30 },
       ], pagination: { next_page: null } }));
     vi.stubGlobal("fetch", request);
     const types = await client().listEventTypes({ accessToken: "access", account: { id: user, organizationId: organization } });
-    expect(types.map((type) => [type.name, type.unsupported ?? null])).toEqual([["Consultation", null], ["Team poll", "poll"], ["Class", "seats"], ["Intake", "questions"], ["Visit", "location"]]);
+    expect(types.map((type) => [type.name, type.unsupported ?? null])).toEqual([["Consultation", null], ["Team poll", "poll"], ["Class", "seats"], ["Intake", "questions"], ["Visit", "location"], ["Paid session", "paid"], ["Team intro", null]]);
+    // Calendly takes no place for a round robin event type.
+    expect(types.at(-1)!.details).toEqual({});
     expect(types[0]).toMatchObject({ id: eventType, needsEmail: true, bookingUrl: "https://calendly.com/ana/consult", details: { location: { kind: "outbound_call", callerPhone: true }, phoneQuestion: { question: "Phone number", position: 0 } } });
     const first = new URL(sent(request).url);
     expect(Object.fromEntries(first.searchParams)).toEqual({ user, active: "true", count: "100" });

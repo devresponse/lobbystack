@@ -26,14 +26,11 @@ export type SchedulerAccount = { id: string; name?: string; email?: string; time
  *   location: where the meeting happens, as the scheduler takes it. With
  *     `callerPhone`, the caller's own number is the place, as for a call the
  *     host makes to them.
- *   phoneField: Cal.com asks for the attendee's phone number, so the caller's
- *     number goes with the booking.
  *   phoneQuestion: Calendly asks a required phone number question, answered
  *     with the caller's number.
  */
 export type SchedulerBookingDetails = {
   location?: { kind: string; value?: string; integration?: string; callerPhone?: true };
-  phoneField?: true;
   phoneQuestion?: { question: string; position: number };
 };
 

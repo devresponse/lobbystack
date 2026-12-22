@@ -15,7 +15,6 @@ export type SchedulerConnectionStatus = "connected" | "error" | "disconnected";
 /** What a booking of a linked event type sends besides the person (SchedulerBookingDetails in @lobbystack/providers). */
 export type SchedulerLinkDetails = {
   location?: { kind: string; value?: string; integration?: string; callerPhone?: true };
-  phoneField?: true;
   phoneQuestion?: { question: string; position: number };
 };
 

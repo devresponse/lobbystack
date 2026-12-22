@@ -1,6 +1,6 @@
 import { assertCertificationRecipient } from "@lobbystack/shared";
 
-import { hexHmac, jsonOf, sameHex, schedulerFailure, schedulerFetch, text, utcIso } from "./http";
+import { hexHmac, jsonOf, sameHex, schedulerFailure, schedulerFetch, text, tokenFailureKind, utcIso } from "./http";
 import { SchedulerError, type SchedulerAccount, type SchedulerAttendee, type SchedulerBooking, type SchedulerBookingDetails, type SchedulerClient, type SchedulerEventType, type SchedulerTokens, type SchedulerUnsupportedReason, type SchedulerWebhookNotice } from "./types";
 
 export type CalendlyConfig = { clientId: string; clientSecret: string; redirectUri: string };
@@ -59,11 +59,12 @@ function eventTypeOf(value: unknown): SchedulerEventType | null {
   const { location, unsupported: locationUnsupported } = locationOf(item.locations);
   const unsupported: SchedulerUnsupportedReason | undefined =
     item.booking_method === "poll" ? "poll"
-      // Calendly cancels a whole event, so a time several people share can't be cancelled for one of them.
-      : item.kind === "group" ? "seats"
-        : questions.some((question) => question.required === true && question.type !== "phone_number") ? "questions"
-          : locationUnsupported ? "location"
-            : undefined;
+      : item.is_paid === true ? "paid"
+        // Calendly cancels a whole event, so a time several people share can't be cancelled for one of them.
+        : item.kind === "group" ? "seats"
+          : questions.some((question) => question.required === true && question.type !== "phone_number") ? "questions"
+            : locationUnsupported ? "location"
+              : undefined;
   return {
     id,
     name,
@@ -72,7 +73,8 @@ function eventTypeOf(value: unknown): SchedulerEventType | null {
     needsEmail: true,
     ...(unsupported ? { unsupported } : {}),
     details: {
-      ...(location ? { location } : {}),
+      // Calendly takes no place for a round robin event type.
+      ...(location && item.pooling_type !== "round_robin" ? { location } : {}),
       ...(phoneQuestion && text(phoneQuestion.name) ? { phoneQuestion: { question: text(phoneQuestion.name)!, position: typeof phoneQuestion.position === "number" ? phoneQuestion.position : 0 } } : {}),
     },
   };
@@ -113,7 +115,7 @@ export class CalendlySchedulerClient implements SchedulerClient {
       body: new URLSearchParams(body),
     });
     const payload = await jsonOf(response);
-    if (!response.ok) throw schedulerFailure(LABEL, action, response.status, response.status === 400 || response.status === 401 ? "reconnect" : undefined);
+    if (!response.ok) throw schedulerFailure(LABEL, action, response.status, tokenFailureKind(response.status, payload.error));
     const accessToken = text(payload.access_token);
     const expiresIn = payload.expires_in;
     if (!accessToken || typeof expiresIn !== "number" || !Number.isFinite(expiresIn) || expiresIn <= 0) throw new SchedulerError("unavailable", `Calendly returned an invalid ${action} response.`);

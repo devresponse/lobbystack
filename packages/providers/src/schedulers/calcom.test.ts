@@ -48,6 +48,11 @@ describe("CalcomSchedulerClient", () => {
     await expect(client().refreshAccessToken({ refreshToken: "refresh" })).rejects.toMatchObject({ kind: "unavailable", message: "Cal.com didn't answer." });
   });
 
+  it("leaves a connection to its owner's grant when Cal.com refuses the deployment's own credentials", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ error: "invalid_client", error_description: "invalid_client_credentials" }, { status: 401 })));
+    await expect(client().refreshAccessToken({ refreshToken: "refresh" })).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false, message: "Cal.com token refresh failed with status 401." });
+  });
+
   it("reads the account and sends each endpoint's own API version", async () => {
     const request = vi.fn()
       .mockResolvedValueOnce(Response.json({ data: { id: 42, username: "studio", email: "owner@example.invalid", timeZone: "America/Vancouver" } }))
@@ -74,7 +79,7 @@ describe("CalcomSchedulerClient", () => {
     ] })));
     const types = await client().listEventTypes({ accessToken: "access" });
     expect(types.map((type) => [type.id, type.unsupported ?? null])).toEqual([["1", null], ["2", "paid"], ["3", "seats"], ["4", "recurring"], ["5", "confirmation"], ["6", "questions"], ["7", "location"], ["8", null]]);
-    expect(types[0]).toMatchObject({ name: "Consultation", durationMinutes: 30, bookingUrl: "https://cal.com/studio/consult", needsEmail: true, details: { location: { kind: "attendeePhone", callerPhone: true }, phoneField: true } });
+    expect(types[0]).toMatchObject({ name: "Consultation", durationMinutes: 30, bookingUrl: "https://cal.com/studio/consult", needsEmail: true, details: { location: { kind: "attendeePhone", callerPhone: true } } });
     expect(types[7]).toMatchObject({ needsEmail: false, details: { location: { kind: "integration", integration: "cal-video" } } });
   });
 
@@ -116,10 +121,10 @@ describe("CalcomSchedulerClient", () => {
     expect(new URL(sent(request, 1).url).searchParams.get("attendeeName")).toBe("Ana");
   });
 
-  it("books with the person, their number where the event type asks, and the place it names", async () => {
+  it("books with the person, their number and the place the event type names", async () => {
     const request = vi.fn().mockResolvedValue(Response.json({ data: { uid: "booking-1", start: "2026-12-10T17:00:00.000Z", end: "2026-12-10T17:30:00.000Z", status: "accepted", attendees: [{ name: "Ana", email: "ana@example.invalid" }] } }, { status: 201 }));
     vi.stubGlobal("fetch", request);
-    const booking = await client().book({ accessToken: "access", eventTypeId: "1", startsAt: "2026-12-10T17:00:00Z", attendee: { name: "Ana", email: "ana@example.invalid", phone: "+16045550100", timezone: "America/Vancouver" }, details: { location: { kind: "attendeePhone", callerPhone: true }, phoneField: true } });
+    const booking = await client().book({ accessToken: "access", eventTypeId: "1", startsAt: "2026-12-10T17:00:00Z", attendee: { name: "Ana", email: "ana@example.invalid", phone: "+16045550100", timezone: "America/Vancouver" }, details: { location: { kind: "attendeePhone", callerPhone: true } } });
     expect(booking).toEqual({ id: "booking-1", startsAt: "2026-12-10T17:00:00.000Z", endsAt: "2026-12-10T17:30:00.000Z", status: "confirmed", attendee: { name: "Ana", email: "ana@example.invalid" } });
     expect(sent(request).body).toEqual({ start: "2026-12-10T17:00:00.000Z", eventTypeId: 1, attendee: { name: "Ana", timeZone: "America/Vancouver", email: "ana@example.invalid", phoneNumber: "+16045550100" }, location: { type: "attendeePhone", phone: "+16045550100" }, metadata: { source: "lobbystack" } });
     expect(sent(request).headers.get("cal-api-version")).toBe("2026-02-25");

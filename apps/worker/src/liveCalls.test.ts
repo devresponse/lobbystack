@@ -57,7 +57,7 @@ vi.mock("@lobbystack/agent-core", () => ({
     transferAfterAnnouncement = vi.fn((_targetUri: string) => true);
     canTransfer = vi.fn(() => true);
     collectPasscode = vi.fn((_check: unknown) => true);
-    callerTyped = vi.fn((_text: string) => true);
+    callerTyped = vi.fn((_text: string): "told" | "ending" | "too_many" => "told");
     detach = vi.fn();
     constructor(options: Record<string, (...args: never[]) => unknown>) {
       mocks.controllers += 1;
@@ -323,10 +323,20 @@ describe("createLiveCallHandler", () => {
 
     it("answers 429 once the call has typed more than any caller would", async () => {
       const { handler, controller } = await chatCall("live_flood");
-      controller.callerTyped.mockReturnValue(false);
+      controller.callerTyped.mockReturnValue("too_many");
       const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
       expect(status(await typed(handler, { sessionId: "live_flood", text: "hello" }))).toBe(429);
       expect(logLines(info).find((line) => line.message === "live.caller_typed")).toMatchObject({ sessionId: "live_flood", outcome: "too_many" });
+      info.mockRestore();
+    });
+
+    // The admin takes a 404 from every copy as a call that has ended, so the visitor's window keeps the text and says so.
+    it("answers 404 once the call is ending: its receptionist is saying goodbye and hears no more", async () => {
+      const { handler, controller } = await chatCall("live_goodbye");
+      controller.callerTyped.mockReturnValue("ending");
+      const info = vi.spyOn(console, "info").mockImplementation(() => undefined);
+      expect(status(await typed(handler, { sessionId: "live_goodbye", text: "hello" }))).toBe(404);
+      expect(logLines(info).find((line) => line.message === "live.caller_typed")).toMatchObject({ sessionId: "live_goodbye", outcome: "ending" });
       info.mockRestore();
     });
 

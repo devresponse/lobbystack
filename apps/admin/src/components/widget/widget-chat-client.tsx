@@ -535,8 +535,8 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
     if (!content || sending || checking) return;
     if (!visitorIdRef.current) return;
     setSubmitError(null);
-    // During a call from this window, the call's receptionist reads what the
-    // visitor types and answers aloud. The text stays in the box until it has.
+    // During a call from this window, its receptionist reads what the visitor types and answers aloud. The
+    // text stays in the box until it has, and what the visitor types meanwhile stays for their next one.
     const typeIntoCall = voiceCaptions.typeIntoCall;
     if (typeIntoCall) {
       setChecking(true);
@@ -544,7 +544,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
       setChecking(false);
       if (failed) return setSubmitError(failed);
       followThreadRef.current = true;
-      return setDraft("");
+      return setDraft((current) => current.trim() === content ? "" : current);
     }
     // The receptionist answers only a session that passed the check, which
     // has usually finished while the visitor typed. The message stays in the

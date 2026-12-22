@@ -2241,7 +2241,7 @@ describe("LiveCallController typed text", () => {
     await vi.advanceTimersByTimeAsync(0);
     socket.emit("session.output_transcript.delta", { delta: "What's the best email address for it?", start_ms: 500, end_ms: 2_000 });
     await vi.advanceTimersByTimeAsync(3_000);
-    expect(controller.callerTyped("jane@example.com")).toBe(true);
+    expect(controller.callerTyped("jane@example.com")).toBe("told");
     expect(typedAppends(socket)).toEqual([expect.objectContaining({ delegation_id: null, event_id: "typed_1", content: expect.stringContaining("\"jane@example.com\"") })]);
     socket.emit("session.closed", { reason: "remote_hangup" });
     expect(turns).toEqual([
@@ -2277,12 +2277,106 @@ describe("LiveCallController typed text", () => {
     expect(hangup).not.toHaveBeenCalled();
   });
 
-  it("tells GPT-Live nothing once the call is ending, and still keeps the text", async () => {
+  // OpenAI refuses an instruction while a recording plays, and the recording's end would pass for the receptionist's answer.
+  describe("typed while the greeting's recording plays", () => {
+    const seconds = (count: number) => Buffer.alloc(count * 24_000 * 2).toString("base64");
+    // A call whose greeting is a recording of `length` seconds, and what OpenAI says of it.
+    async function greeted(length: number) {
+      fakeTimers();
+      const call = setup({ phone: false, setup: Promise.resolve({ agent: { generate: vi.fn<Generate>(async () => reply("Sure.")) } as never, greeting: "Thanks for calling.", greetingRecording: { audio: seconds(length) } }) });
+      startSession(call.socket);
+      await vi.advanceTimersByTimeAsync(0);
+      call.socket.emit("session.input_audio.append", { audio: pcm(20) });
+      return { ...call, playing: () => call.socket.emit("session.output_audio.fixture.playing", { client_event_id: "greeting_recording" }), played: () => call.socket.emit("session.output_audio.fixture.played", { client_event_id: "greeting_recording" }) };
+    }
+
+    it.each([8, 25])("is told once a recording of %i seconds has ended", async (length) => {
+      const { socket, controller, playing, played } = await greeted(length);
+      playing();
+      await vi.advanceTimersByTimeAsync(2_000);
+      expect(controller.callerTyped("Do you have an opening on Friday?")).toBe("told");
+      await vi.advanceTimersByTimeAsync((length - 2) * 1_000);
+      expect(typedAppends(socket)).toEqual([]);
+      played();
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(typedAppends(socket)).toEqual([expect.objectContaining({ event_id: "typed_1", content: expect.stringContaining("\"Do you have an opening on Friday?\"") })]);
+    });
+
+    it("is told all the same when OpenAI never says that the recording ended", async () => {
+      const { socket, controller, playing } = await greeted(8);
+      playing();
+      await vi.advanceTimersByTimeAsync(2_000);
+      controller.callerTyped("Do you have an opening on Friday?");
+      await vi.advanceTimersByTimeAsync(6_500);
+      expect(typedAppends(socket)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(typedAppends(socket)).toHaveLength(1);
+    });
+
+    // OpenAI checks the audio before it plays it, so the command is out a moment before the recording starts.
+    it("waits for it from the command on", async () => {
+      const { socket, controller, playing, played } = await greeted(8);
+      controller.callerTyped("Do you have an opening on Friday?");
+      expect(typedAppends(socket)).toEqual([]);
+      playing();
+      await vi.advanceTimersByTimeAsync(8_000);
+      played();
+      await vi.advanceTimersByTimeAsync(1_500);
+      expect(typedAppends(socket)).toHaveLength(1);
+    });
+  });
+
+  // GPT-Live isn't told while the call waits to hang up: the caller check decides first.
+  it("is told once the call goes on, when the caller check says they want more", async () => {
+    fakeTimers();
+    const callerDone = vi.fn(async () => false);
+    const { socket, controller, hangup } = setup({ phone: false, setup: Promise.resolve({ agent: { generate: vi.fn<Generate>(async () => reply("Sure.")) } as never, greeting: "Hi.", callerDone }) });
+    await vi.advanceTimersByTimeAsync(0);
+    socket.emit("session.input_transcript.delta", { delta: "That's all.", start_ms: 500, end_ms: 1_000 });
+    controller.endWhenCallerDone();
+    await vi.advanceTimersByTimeAsync(500);
+    controller.callerTyped("Wait, my email is jane@example.com");
+    expect(typedAppends(socket)).toEqual([]);
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(callerDone).toHaveBeenCalledOnce();
+    expect(typedAppends(socket)).toEqual([expect.objectContaining({ event_id: "typed_1", content: expect.stringContaining("\"Wait, my email is jane@example.com\"") })]);
+    expect(hangup).not.toHaveBeenCalled();
+  });
+
+  // The caller's voice places what they say on the session timeline. Without it, text typed after the
+  // request that ends the call, or while its answer is on the way, has to count as said after it.
+  it.each(["after", "while"])("counts as said after the request that ends the call, typed %s it's answered by a caller who never spoke", async (when) => {
+    fakeTimers();
+    const holder: { controller?: LiveCallController } = {};
+    const callerDone = vi.fn(async () => false);
+    const endCallStep = { toolCalls: [{ toolCallId: "end_1", toolName: "endCall" }], toolResults: [{ toolCallId: "end_1", toolName: "endCall", input: { reason: "caller_finished" }, output: { ok: true } }] };
+    const { socket, controller } = setup({ phone: false, callerDone, generate: async ({ onStepEnd }) => {
+      await new Promise((resolve) => setTimeout(resolve, 1_000));
+      holder.controller!.endWhenCallerDone();
+      onStepEnd?.(endCallStep);
+      return { text: "", steps: [endCallStep] };
+    } });
+    holder.controller = controller;
+    socket.emit("session.output_transcript.delta", { delta: "Hi, how can I help?", start_ms: 500, end_ms: 2_000 });
+    await vi.advanceTimersByTimeAsync(4_000);
+    controller.callerTyped("that's all, bye");
+    socket.emit("session.delegation.created", { delegation: { id: "item_1" }, offset_ms: 5_000 });
+    await vi.advanceTimersByTimeAsync(when === "after" ? 1_500 : 800);
+    controller.callerTyped("wait, one more thing");
+    socket.emit("session.output_transcript.delta", { delta: "Goodbye!", start_ms: 5_700, end_ms: 6_400 });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(callerDone).toHaveBeenCalled();
+    expect(socket.sent.filter((event) => event.type === "session.close")).toEqual([]);
+    expect(typedAppends(socket).some((event) => event.content.includes("\"wait, one more thing\""))).toBe(true);
+  });
+
+  // The visitor's window keeps the text and says that the call ended, so they can send it to the chat.
+  it("tells GPT-Live nothing once the call is ending, says so, and still keeps the text", async () => {
     fakeTimers();
     const { socket, controller, turns } = browserCall();
     await vi.advanceTimersByTimeAsync(0);
     void controller.wrapUp("silence_timeout");
-    expect(controller.callerTyped("jane@example.com")).toBe(true);
+    expect(controller.callerTyped("jane@example.com")).toBe("ending");
     await vi.advanceTimersByTimeAsync(4_500);
     expect(typedAppends(socket)).toEqual([]);
     socket.emit("session.closed", { reason: "remote_hangup" });
@@ -2294,7 +2388,7 @@ describe("LiveCallController typed text", () => {
     const { socket, controller, turns } = browserCall();
     await vi.advanceTimersByTimeAsync(0);
     for (let index = 1; index <= 60; index += 1) controller.callerTyped(`message ${index}`);
-    expect(controller.callerTyped("one more")).toBe(false);
+    expect(controller.callerTyped("one more")).toBe("too_many");
     socket.emit("session.closed", { reason: "remote_hangup" });
     expect(turns.map((turn) => turn.text).join("")).not.toContain("one more");
   });

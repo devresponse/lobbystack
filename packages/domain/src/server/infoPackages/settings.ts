@@ -1,6 +1,7 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 
 import { auditLogs, businessPublicProfiles, businesses, infoPackageSettings, type DatabaseTransaction } from "@lobbystack/db";
+import { receptionistsAreListings } from "@lobbystack/shared";
 
 import { publicProfileAddress } from "../senderIdentification";
 import type { InfoPackageSettingsInput } from "./input";
@@ -22,7 +23,7 @@ export type InfoPackageSettingsView = {
   pausedReason: string | null;
   /** Saved at least once. */
   saved: boolean;
-  /** Values to start an empty form from: the business's name and its public page's address. */
+  /** Values to start an empty form from: the business's name and its public page's address, which is a home for sale, not the sender's, where receptionists are listings. */
   suggested: { senderName: string; mailingAddress: string };
 };
 
@@ -31,16 +32,16 @@ export function infoPackageSettingsComplete(settings: Pick<InfoPackageSettingsVi
   return Boolean(settings.senderName.trim() && settings.replyTo.trim() && settings.mailingAddress.trim());
 }
 
-async function suggestions(tx: DatabaseTransaction, businessId: string): Promise<InfoPackageSettingsView["suggested"]> {
+async function suggestions(tx: DatabaseTransaction, businessId: string, listings: boolean): Promise<InfoPackageSettingsView["suggested"]> {
   const [business] = await tx.select({ name: businesses.name }).from(businesses).where(eq(businesses.id, businessId)).limit(1);
   const [profile] = await tx.select({ line1: businessPublicProfiles.addressLine1, line2: businessPublicProfiles.addressLine2, city: businessPublicProfiles.city, region: businessPublicProfiles.region, postalCode: businessPublicProfiles.postalCode })
     .from(businessPublicProfiles).where(eq(businessPublicProfiles.businessId, businessId)).limit(1);
-  return { senderName: (business?.name ?? "").slice(0, 80), mailingAddress: profile ? publicProfileAddress(profile).slice(0, 300) : "" };
+  return { senderName: (business?.name ?? "").slice(0, 80), mailingAddress: profile && !listings ? publicProfileAddress(profile).slice(0, 300) : "" };
 }
 
-export async function loadInfoPackageSettingsInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<InfoPackageSettingsView> {
+export async function loadInfoPackageSettingsInTransaction(tx: DatabaseTransaction, input: { businessId: string; listings?: boolean }): Promise<InfoPackageSettingsView> {
   const [row] = await tx.select().from(infoPackageSettings).where(eq(infoPackageSettings.businessId, input.businessId)).limit(1);
-  const suggested = await suggestions(tx, input.businessId);
+  const suggested = await suggestions(tx, input.businessId, input.listings ?? receptionistsAreListings());
   if (!row) return { senderName: "", replyTo: "", mailingAddress: "", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: false, suggested };
   return { senderName: row.senderName, replyTo: row.replyTo, mailingAddress: row.mailingAddress, contactLine: row.contactLine, privacyUrl: row.privacyUrl, pausedAt: row.pausedAt, pausedReason: row.pausedReason, saved: true, suggested };
 }

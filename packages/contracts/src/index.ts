@@ -333,7 +333,7 @@ export const snapshotSchema = z.object({
   inactiveListing: z.object({ name: z.string(), place: z.string().optional() }).optional(),
   archivedReceptionists: z.array(z.object({ id: z.guid(), name: z.string(), place: z.string().optional() })).max(MAX_ARCHIVED_RECEPTIONISTS_IN_SNAPSHOT).optional(),
   receptionist: z.object({ id: z.guid(), name: z.string(), description: z.string(), isDefault: z.boolean() }).optional(),
-  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional() })).optional(),
+  otherReceptionists: z.array(z.object({ name: z.string(), description: z.string(), pageUrl: z.string().optional(), place: z.string().optional(), standardStatus: snapshotListingDetailsSchema.shape.standardStatus })).optional(),
   moreReceptionists: z.number().int().nonnegative().optional(),
   // Surveys: a stored snapshot carries each running survey once, and a cut view the one its receptionist runs.
   surveys: z.array(snapshotSurveySchema).optional(),

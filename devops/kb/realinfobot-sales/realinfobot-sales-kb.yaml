@@ -166,7 +166,8 @@ knowledge:
         buyers can also call from the listing's page in their browser. Buyers
         can text the number too, but the AI doesn't answer texts: they land in
         the agent's Messages inbox, and the agent replies from the app. With
-        several listings, callers say which home they mean.
+        several listings, the agent chooses which one's assistant answers the
+        number, and buyers reach the others from their signs' QR codes.
     - question: What will the assistant say to buyers, and what won't it?
       priority: 94
       answer: >-

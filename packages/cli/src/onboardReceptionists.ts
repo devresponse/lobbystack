@@ -40,14 +40,13 @@ async function syncReceptionistSettings(run: Run, name: string, receptionistId: 
 /**
  * The receptionists besides the default one, found again by name. A new one
  * is added with its location in the same request, so a location the API
- * refuses adds neither, and where receptionists are listings one without an
- * address isn't added; one the business has gets the fields that differ, then
- * its own settings, then its own opening hours, which POST /receptionists
- * doesn't take. An archived one is left as it is: restoring it is the
- * owner's call. The plan's receptionists all in use waits for the paid plan
- * the manifest buys; any other refusal is reported, and the run goes on. An
- * entry named like the default receptionist is refused: it isn't one of the
- * others.
+ * refuses adds neither, as one that is no address where receptionists are
+ * listings; one the business has gets the fields that differ, then its own
+ * settings, then its own opening hours, which POST /receptionists doesn't
+ * take. An archived one is left as it is: restoring it is the owner's call.
+ * The plan's receptionists all in use waits for the paid plan the manifest
+ * buys; any other refusal is reported, and the run goes on. An entry named
+ * like the default receptionist is refused: it isn't one of the others.
  */
 export async function syncReceptionists(run: Run): Promise<void> {
   const wanted = run.manifest.receptionists;

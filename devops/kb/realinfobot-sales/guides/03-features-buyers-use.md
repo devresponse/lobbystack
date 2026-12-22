@@ -20,7 +20,7 @@ Yes, with a listing pack, which includes one RealInfoBot phone number for the ag
 
 Buyers can also call from the listing's page in their web browser, when the business has a phone number and voice minutes left.
 
-With several listings, the agent's main AI agent answers the one number from every listing's facts, and callers say which home they mean. The free plan has no phone number.
+With several listings, the agent chooses which listing's assistant answers the one number. It answers for that home, and takes a message when a caller asks about another. Every other home's assistant answers from its own sign's QR code and page, by chat or by a call from the browser. The free plan has no phone number.
 
 Say it simply: "Some buyers would rather call than scan. The number on your sign answers out loud, day or night."
 

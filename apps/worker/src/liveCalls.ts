@@ -197,9 +197,11 @@ type InCall = ReturnType<typeof AsyncLocalStorage.snapshot>;
  * Hands text the caller typed in the website chat's window to their call,
  * whose receptionist is told it (agent-core's live/typedMessages.ts). Each
  * copy of the worker holds its own calls, so one that doesn't hold the call
- * answers 404 and the admin asks the next. A call that doesn't take typed
- * text, as one from the Talk button, answers 403, and one that has typed more
- * than any caller would, 429. The line in the log never holds the text.
+ * answers 404 and the admin asks the next. So does a call that is ending,
+ * whose receptionist is saying goodbye: the window keeps the text for the
+ * chat. A call that doesn't take typed text, as one from the Talk button,
+ * answers 403, and one that has typed more than any caller would, 429. The
+ * line in the log never holds the text.
  */
 async function takeTypedText(request: IncomingMessage, response: ServerResponse, active: ReadonlyMap<string, { request: AttachRequest; controller: LiveCallController; inCall: InCall }>): Promise<true> {
   // The call's context once it is known, for a failure's line in the log.
@@ -218,9 +220,11 @@ async function takeTypedText(request: IncomingMessage, response: ServerResponse,
       call.inCall(() => logEvent("warn", "live.caller_typed", { characters: text.length, outcome: "not_taken" }));
       reply(response, 403, { error: "That call doesn't take typed text." });
     } else {
-      const told = call.inCall(() => call.controller.callerTyped(text));
-      call.inCall(() => logEvent("info", "live.caller_typed", { characters: text.length, outcome: told ? "told" : "too_many" }));
-      reply(response, told ? 202 : 429, told ? { ok: true } : { error: "The call has taken all the typed text it takes." });
+      const outcome = call.inCall(() => call.controller.callerTyped(text));
+      call.inCall(() => logEvent("info", "live.caller_typed", { characters: text.length, outcome }));
+      if (outcome === "told") reply(response, 202, { ok: true });
+      else if (outcome === "ending") reply(response, 404, { error: "That call is ending." });
+      else reply(response, 429, { error: "The call has taken all the typed text it takes." });
     }
   } catch (error) {
     const log = logFailure("live.caller_typed_failed");

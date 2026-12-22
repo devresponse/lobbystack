@@ -108,29 +108,30 @@ Shown when the business has several AI agents. Only owners and admins see these 
 ## Good to know about the Public profile screen
 
 - **Publish page** and **Unpublish page** also save any changes you've made in the form.
-- A receptionist with a location of its own, set in **Edit details** on the **AI agents** screen, shows that address, map and **Directions** on its page instead of the one here, with its street in the page's title, and the list under **You're talking to** shows its street and city under its name. Your business page shows the default receptionist's location when it has one, and the address here otherwise; the address card then says so. Receptionists without a location of their own give the address here in chats and calls while the page is published, and pick up a change to it as soon as you save. Where your receptionists are listings, none gives the address here: your business page shows the default listing's address, or none while it has none, and the address card says so.
-- A published page can be found by search engines as well as opened from its link.
-- The page's address is made from your business name when the business is created. Renaming the business on the **Team** screen doesn't change it, so links and QR codes you've shared keep working.
-- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed websites**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.
+- A receptionist with a location of its own, set in **Edit details** on the **AI agents** screen, shows that address, map and **Directions** on its page instead of the one here, with its street in the page's title, and the list under **You're talking to** shows its street and city under its name. Your business page shows the default receptionist's location when it has one, and the address here otherwise; the address card then says so. Receptionists without a location of their own give the address here in chats and calls while the page is published, and pick up a change to it as soon as you save. Where your receptionists are listings, none gives the address here: your business page shows it only until the default listing has an address of its own, then that one, and the address card says so.
+- The texts that confirm, remind of or cancel an appointment give the address here as your business's mailing address, whether the page is published or not, because Canada's anti-spam law asks each text to say who sent it. The address card says so while they do. Where the app has **Autoresponders**, a mailing address saved in its sending settings goes in the texts instead, such as a post office box. Where your receptionists are listings, the texts never give the address here.
 
 ## Good to know about the Public profile screen (continued)
 
+- A published page can be found by search engines as well as opened from its link.
+- The page's address is made from your business name when the business is created. Renaming the business on the **Team** screen doesn't change it, so links and QR codes you've shared keep working.
+- A widget chosen here runs on the page even when the page's address isn't in the widget's **Allowed websites**. The chat or the Talk button only shows once the page is published, and the preview shows a note in its place.
 - When the widget chosen here is paused or revoked, the page shows neither the chat nor the Talk button and this screen says so, with **None** in the list. To show them again, choose another widget and select **Save**, or resume the widget on the **Website widget** screen.
 - Without a website widget, a page that shows a phone number offers a panel to call your receptionist instead.
 - With **Talk button**, calls from the page reach the receptionist answering it, on a receptionist's own page too, and use voice minutes like other calls from the browser. The business doesn't need a phone number for them.
 - With several numbers, the page shows the newest one that rings the page's receptionist, or else the newest one that rings the default receptionist, or else the newest of all. A number whose receptionist is paused rings the default receptionist meanwhile.
-- When a website address was given while setting up the business, the page links to it with your contact details. This screen doesn't change it.
-- When the receptionist books appointments itself and your hours are set, the page can also show **Next opening**: the earliest free time in the next 14 days for the first of your services by name.
 
 ## Good to know about the Public profile screen (continued)
 
+- When a website address was given while setting up the business, the page links to it with your contact details. This screen doesn't change it.
+- When the receptionist books appointments itself and your hours are set, the page can also show **Next opening**: the earliest free time in the next 14 days for the first of your services by name.
 - A receptionist with opening hours of its own, set in **Edit details** on the **AI agents** screen, shows them on its page, with whether it's open now and its next opening, instead of the business's. Your business page always shows the business's hours.
 - A receptionist with **Listing details**, set in **Edit details** on the **AI agents** screen, shows them on its page in a **Listing details** card: its status, asking price, bedrooms, bathrooms, living area, year built and MLS® number, whichever are set. Search engines read them too, as a real estate listing.
 - While the receptionist answering a page answers texts, where the app lets it, the page has a **Send a text** button after the call button. It opens a text to the number your receptionist answers texts at. On a receptionist's own page, the text starts with its listing's MLS® number, or else the code of its newest active QR link, so the text reaches that receptionist. On a computer, the button shows the number to text and the code instead. Turning off **Phone number** hides it too.
-- While the receptionist answering a page answers on WhatsApp, the page has **Message us on WhatsApp** after them. It opens a WhatsApp chat with your business's WhatsApp number, on a phone or a computer, with the same code already typed. It hides with **Phone number** too.
 
 ## Good to know about the Public profile screen (continued)
 
+- While the receptionist answering a page answers on WhatsApp, the page has **Message us on WhatsApp** after them. It opens a WhatsApp chat with your business's WhatsApp number, on a phone or a computer, with the same code already typed. It hides with **Phone number** too.
 - The bottom of the page says your calls and chats are answered by an AI receptionist, and your texts and WhatsApp messages too while the page has a button for them. When the receptionist answering the page has a **Default transfer number** on the **AI settings** screen, the page usually adds that visitors can ask for a person at any time. A tool that uses an API key with `business:write` access can change when that receptionist transfers calls, and the page then says visitors can ask for a person during opening hours, or leaves that out.
 - Visitors can switch the page between English, French, Spanish and Serbian with the language links on the page.
 - Each receptionist's own page opens for visitors once the business page is published. Receptionists that aren't listed can still be reached from their own page address, website widgets, phone numbers and QR links.

@@ -117,6 +117,7 @@
   "makeDefault": {
     "title": "¿Hacer de {{name}} la recepcionista predeterminada?",
     "description": "Responderá en la página del negocio y en todo lo que no nombre a ninguna recepcionista, en el idioma del negocio y con todos los artículos. {{current}} conserva sus números de teléfono, widgets y enlaces QR, y recibe su propia página.",
+    "listingDescription": "Responderá en la página del negocio y en todo lo que no nombre a ninguna recepcionista, en el idioma del negocio y con los artículos que ya usa. {{current}} conserva sus números de teléfono, widgets y enlaces QR, y recibe su propia página.",
     "confirm": "Hacer predeterminada"
   },
   "sort": {

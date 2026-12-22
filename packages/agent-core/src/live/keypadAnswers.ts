@@ -41,6 +41,8 @@ export type KeypadAnswerRules = {
 export type KeypadAnswerCall = {
   /** Appends a notice to GPT-Live's instructions. The call leaves it out while it is ending, being transferred or waiting to hang up. */
   tell: (content: string, eventId: string) => void;
+  /** Whether a notice has to wait, however long it takes, as while OpenAI plays the greeting's recording and refuses it. */
+  held: () => boolean;
   /** Whether the receptionist is speaking, or words it has said are still playing to the caller. */
   speaking: () => boolean;
   /** Whether the receptionist has spoken since `at`, in performance.now() time. */
@@ -114,7 +116,7 @@ export class KeypadAnswers {
   // Tells GPT-Live once the receptionist has stopped speaking, and again if it then says nothing.
   private tell(keys: string, notice: number, dueAt = performance.now()): void {
     const now = performance.now();
-    if (this.call.speaking() && now - dueAt < HOLD_MAX_MS) {
+    if (this.call.held() || (this.call.speaking() && now - dueAt < HOLD_MAX_MS)) {
       this.noticeTimer = setTimeout(() => this.tell(keys, notice, dueAt), HOLD_POLL_MS);
       return;
     }

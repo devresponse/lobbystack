@@ -14,8 +14,11 @@ function taking(rules: KeypadAnswerRules) {
   const told: Array<{ content: string; eventId: string; at: number }> = [];
   // When the receptionist last spoke, whether it is speaking now and whether it waits for a request's answer, as the call controller keeps them.
   const receptionist = { spokeAt: Number.NEGATIVE_INFINITY, speaking: false, working: false };
+  // Whether the call takes no notice for now, as while its greeting's recording plays.
+  const call = { held: false };
   const answers = new KeypadAnswers(rules, {
     tell: (content, eventId) => told.push({ content, eventId, at: performance.now() }),
+    held: () => call.held,
     speaking: () => receptionist.speaking,
     spokeSince: (at) => receptionist.speaking || receptionist.spokeAt >= at,
     working: () => receptionist.working,
@@ -29,7 +32,7 @@ function taking(rules: KeypadAnswerRules) {
   // A request handed over, as a survey's last answer has the receptionist ask for the call to be ended, until its answer is in.
   const handOver = () => { receptionist.working = true; };
   const hearBack = () => { receptionist.working = false; };
-  return { answers, press, speak, startSpeaking, stopSpeaking, handOver, hearBack, told, contents: () => told.map((entry) => entry.content) };
+  return { answers, call, press, speak, startSpeaking, stopSpeaking, handOver, hearBack, told, contents: () => told.map((entry) => entry.content) };
 }
 
 describe("an answer pressed on the keypad", () => {
@@ -264,6 +267,18 @@ describe("a key pressed while the receptionist is speaking", () => {
     stopSpeaking();
     await vi.advanceTimersByTimeAsync(RETELL_MS * 3);
     expect(told).toHaveLength(1);
+  });
+
+  // OpenAI refuses a notice while a recording plays, and a greeting can be longer than any other wait.
+  it("waits for as long as the call takes no notice, then is told", async () => {
+    const { press, call, told } = taking(score);
+    call.held = true;
+    press("7");
+    await vi.advanceTimersByTimeAsync(HOLD_MAX_MS * 2);
+    expect(told).toEqual([]);
+    call.held = false;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(told).toEqual([{ content: "pressed 7", eventId: "keypad_1", at: HOLD_MAX_MS * 2 + 200 }]);
   });
 });
 

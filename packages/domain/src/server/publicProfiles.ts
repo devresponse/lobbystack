@@ -184,8 +184,10 @@ export type PublicProfileRows = {
 /**
  * The page's public shape from its rows. Sections the owner switched off come
  * back null, and only an active widget key with a stored key is shown. Where
- * receptionists are listings (`listings`, the brand's by default), a page
- * shows its listing's own address or none, never the business page's.
+ * receptionists are listings (`listings`, the brand's by default), a
+ * listing's page shows its own address or none, never the business page's,
+ * and the business page its default listing's, or its own until that one has
+ * one: a page published before listings had addresses keeps what it showed.
  */
 export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null; listings?: boolean }): PublicBusinessProfile {
   const { profile } = rows;
@@ -194,8 +196,9 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
   const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault, place: row.location ? locationPlace(locationAddress(row.location)) : null });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
   // The page's receptionist's own location, else the business page's address: the business page is the default receptionist's.
-  // A listing borrows no address: another place's would be wrong for it.
+  // Another listing borrows no address: the business page's would be another place's.
   const own = answering?.location ?? null;
+  const showsPageAddress = !listings || !answering || answering.isDefault;
   // The default receptionist is always a choice; others when they are listed, active and have a page.
   const choices = rows.receptionists.filter((row) => row.isDefault || (row.listed && row.status === "active" && row.handle));
   const lookahead = input.now.getTime() + CLOSURE_LOOKAHEAD_DAYS * 86_400_000;
@@ -207,7 +210,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     description: profile.description,
     timezone: rows.business.timezone,
     defaultLocale: normalizeInterfaceLocale(rows.business.defaultLocale) ?? "en",
-    address: own ? locationAddress(own) : !listings && Object.values(address).some(Boolean) ? address : null,
+    address: own ? locationAddress(own) : showsPageAddress && Object.values(address).some(Boolean) ? address : null,
     addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
     listing: own ? listingDetailsOf(own) ?? null : null,

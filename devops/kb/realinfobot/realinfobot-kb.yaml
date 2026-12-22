@@ -259,9 +259,11 @@ knowledge:
       answer: >-
         No. Every listing pack includes one RealInfoBot phone number for the
         account, and the free plan has none. Each listing has its own AI agent,
-        web page and QR codes. With several listings, set the number to your
-        main AI agent on Settings > Phone Number: it answers from every
-        listing's facts, and callers say which home they mean.
+        web page and QR codes. You choose which agent answers the number on
+        Settings > Phone Number: it answers for its own listing, and takes a
+        message when a caller asks about another of your homes. The other
+        homes' agents answer from their QR codes and pages, by chat or by a
+        call from the browser.
     - question: Does the RealInfoBot assistant answer text messages?
       priority: 93
       answer: >-

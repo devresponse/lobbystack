@@ -139,7 +139,7 @@ const article: HelpArticle = {
     },
   ],
   notes: [
-    "Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count, and neither do test emails or emails that weren't sent. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.",
+    "Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count toward the number of packages, but their files count toward the room, as their links still work. To free that room, restore the package, remove its files, save it and archive it again. Test emails and emails that weren't sent don't count. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.",
     "A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log. Deleting a package that was never sent takes its waiting requests with it.",
     "When a call, a chat or a contact is deleted, its package emails leave the Sent log together with the address they went to, and their links stop working. They still count toward the limits and your plan's package emails, and one that hadn't gone out yet isn't sent.",
     "Send a package by hand only to someone who asked for it: the email tells them it came at their request.",

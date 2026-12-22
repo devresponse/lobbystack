@@ -324,7 +324,7 @@
     "conflict": "Neko drugi je promenio ovaj paket. Ponovo učitajte stranicu da vidite izmene.",
     "nameTaken": "Drugi paket već ima ovo ime.",
     "planLimit": "Vaš plan ne dozvoljava više paketa. Arhivirajte jedan ili pređite na viši plan.",
-    "storageLimit": "Prostor vašeg plana za fajlove paketa je pun. Uklonite fajl ili pređite na viši plan.",
+    "storageLimit": "Prostor vašeg plana za fajlove paketa je pun. Uklonite fajl ili pređite na viši plan. Računaju se i fajlovi arhiviranih paketa: da biste oslobodili njihov prostor, vratite paket, uklonite njegove fajlove, sačuvajte ga i ponovo ga arhivirajte.",
     "incomplete": "Paket još nije kompletan. Pogledajte šta mu nedostaje na vrhu uređivača.",
     "fixToSend": "Ovaj paket još ne može da se pošalje. Ispravite ono što navodi crveni okvir na vrhu.",
     "fixToSave": "Ovaj paket još ne može da se sačuva. Ispravite polja označena crvenom bojom.",

@@ -60,7 +60,7 @@ What each plan allows, kept beside billing and never in it: nothing here is a pr
 | Pro | 25 | 500 MB | 1,000 |
 | Enterprise, and a deployment without billing | No limit | No limit | No limit |
 
-A month is a calendar month in UTC. Test emails and emails that were never sent don't count. **Settings > Usage** shows the month's package emails against the plan's, such as "12 / 200 emails", while the switch is on and the plan has any; once they are used, it says the receptionist offers to take a message instead. When the plan's month, or a quarter of it in 24 hours, stops the receptionist from emailing a package, the team gets an [alert](#know-who-is-told), once a day.
+A month is a calendar month in UTC. Test emails and emails that were never sent don't count. An archived package doesn't count toward the packages, but its files count toward the room, since its links still open them. To free that room, an owner or admin restores the package, removes its files, saves it and archives it again. **Settings > Usage** shows the month's package emails against the plan's, such as "12 / 200 emails", while the switch is on and the plan has any; once they are used, it says the receptionist offers to take a message instead. When the plan's month, or a quarter of it in 24 hours, stops the receptionist from emailing a package, the team gets an [alert](#know-who-is-told), once a day.
 
 ## Offer a package on a call or in a chat
 

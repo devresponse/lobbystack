@@ -324,7 +324,7 @@
     "conflict": "Quelqu'un d'autre a modifié ce lot. Rechargez la page pour voir ses changements.",
     "nameTaken": "Un autre lot porte déjà ce nom.",
     "planLimit": "Votre forfait ne permet pas plus de lots. Archivez-en un, ou passez à un forfait supérieur.",
-    "storageLimit": "L'espace de votre forfait pour les fichiers de lots est plein. Retirez un fichier, ou passez à un forfait supérieur.",
+    "storageLimit": "L'espace de votre forfait pour les fichiers de lots est plein. Retirez un fichier, ou passez à un forfait supérieur. Les fichiers des lots archivés comptent aussi : pour libérer leur espace, restaurez le lot, retirez ses fichiers, enregistrez-le et archivez-le de nouveau.",
     "incomplete": "Le lot n'est pas encore complet. Voyez ce qui manque en haut de l'éditeur.",
     "fixToSend": "Ce lot ne peut pas encore être envoyé. Corrigez ce qu'indique l'encadré rouge en haut.",
     "fixToSave": "Ce lot ne peut pas encore être enregistré. Corrigez les champs marqués en rouge.",

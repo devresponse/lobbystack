@@ -324,7 +324,7 @@
     "conflict": "Alguien más cambió este paquete. Vuelve a cargar la página para ver sus cambios.",
     "nameTaken": "Otro paquete ya tiene este nombre.",
     "planLimit": "Tu plan no permite más paquetes. Archiva uno o mejora tu plan.",
-    "storageLimit": "El espacio de tu plan para archivos de paquetes está lleno. Quita un archivo o mejora tu plan.",
+    "storageLimit": "El espacio de tu plan para archivos de paquetes está lleno. Quita un archivo o mejora tu plan. Los archivos de los paquetes archivados también cuentan: para liberar su espacio, restaura el paquete, quita sus archivos, guárdalo y vuelve a archivarlo.",
     "incomplete": "El paquete aún no está completo. Mira lo que le falta arriba del editor.",
     "fixToSend": "Este paquete aún no se puede enviar. Corrige lo que indica el recuadro rojo de arriba.",
     "fixToSave": "Este paquete aún no se puede guardar. Corrige los campos marcados en rojo.",

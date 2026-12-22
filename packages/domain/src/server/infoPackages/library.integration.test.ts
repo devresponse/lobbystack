@@ -264,6 +264,15 @@ describe.skipIf(!client)("the info package library", () => {
       await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: removed.revision, items: [{ storageObjectId: fileId, displayName: "Prices" }] } }));
       expect(await keptUntil()).toBeNull();
       expect(await used()).toBe(2000);
+
+      // Archived, its files count still, as their links open them. The way out that the pages name: restore it, take them out, archive it again.
+      const act = (action: "archive" | "restore") => owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId: created.id, action }));
+      await act("archive");
+      expect(await used()).toBe(2000);
+      const restored = await act("restore");
+      await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: restored.revision, items: [] } }));
+      await act("archive");
+      expect(await used()).toBe(0);
     });
   });
 

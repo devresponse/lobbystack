@@ -267,7 +267,7 @@ Fork PR #363 is an independent code review of the whole branch against `develop/
 - **Opt-outs:** "opt out" in two words gets one confirmation, since Twilio doesn't take it, and an opt-out word from a team member's phone stops their alerts by text from that number (migration `0193_operator_alert_text_opt_out.sql`; [SMS](../features/sms.md#know-the-opt-out-words)).
 - **Appointment texts** end with the business's mailing address and phone, as the maintainer chose on 2026-12-20 ([SMS](../features/sms.md#put-the-address-and-phone-in-appointment-texts)).
 - **The API:** the traces of replies to texts need `texts:read` ([API](../features/api-cli-integrations.md#read-texts)), and the pictures' route keeps nothing and counts each person's and business's fetches an hour.
-- **The control panel** counts a business as stopped by its replies' allowance only once it has used some, so a plan without replies isn't counted from the month's first day.
+- **The control panel** counts a business as stopped by its replies' allowance only once it has used some, so a plan without replies isn't counted from the month's first day. A pack counts the replies of its earlier months too (fork PR #382).
 
 ## Switch it on, once it's built
 

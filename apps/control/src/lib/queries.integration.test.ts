@@ -191,6 +191,34 @@ describe.skipIf(!testUrl)("the panel's questions, asked as lobbystack_control", 
     });
   });
 
+  it("counts a pack whose replies ran out in an earlier month as stopped until it ends, and not the months on Free before it", async () => {
+    await asControl(async (db, { birch }) => {
+      const months = async () => (await queries.businessUsageMonths(db, birch)).map((row) => [row.plan_at_snapshot, row.ai_sms_segments_used, row.blocked]);
+      const all = [["prepaid", 0, "AI replies"], ["prepaid", 150, "AI replies"], ["free_cloud", 0, null]];
+      expect(await months()).toEqual(all);
+      expect((await queries.usageByBusiness(db, queries.currentMonth(), 10_000)).find((row) => row.id === birch)).toMatchObject({ ai_sms_segments_used: 0, blocked: true });
+      const stopped = async () => (await queries.costByMonth(db, 3)).map((row) => row.blocked_businesses);
+      const before = await stopped();
+      await client.query("reset role");
+      // The pack's end changes nothing about the months it covered.
+      await client.query("update billing_packs set status = 'expired', ended_at = now(), unused_seconds = 0 where business_id = $1", [birch]);
+      await client.query(`set local role ${CONTROL_ROLE}`);
+      expect(await months()).toEqual(all);
+      await client.query("reset role");
+      await client.query("update billing_usage_months set ai_sms_blocked = false where business_id = $1", [birch]);
+      await client.query(`set local role ${CONTROL_ROLE}`);
+      expect((await stopped()).map((count, index) => before[index]! - count)).toEqual([1, 1, 0]);
+    }, async (db, { birch }) => {
+      const pack = `control-test-pack-${randomUUID().slice(0, 8)}`;
+      await db.query(`insert into billing_pack_plans (code, status, names, voice_sec, days, sms_seg, calls_out, chat_units, ai_sms_seg, kb_bytes, numbers, receptionists, terms_hash)
+        values ($1, 'active', $2, 15000, 90, 50, 20, 50, 150, 1000000, 1, 1, $3)`, [pack, JSON.stringify({ en: "Test", fr: "Test", es: "Test", sr: "Test" }), "0".repeat(64)]);
+      await db.query(`insert into billing_packs (business_id, pack, days, provider, provider_ref, amount_cents, currency, seconds_total, sms_seg, calls_out, chat_units, ai_sms_used, kb_bytes, numbers, receptionists, paid_at, ends_at)
+        values ($1, $2, 90, 'stripe', $3, 9900, 'cad', 15000, 50, 20, 50, 150, 1000000, 1, 1, now() - interval '40 days', now() + interval '50 days')`, [birch, pack, randomUUID()]);
+      await db.query(`insert into billing_usage_months (business_id, period_key, plan_at_snapshot, ai_sms_segments_used, ai_sms_blocked) values
+        ($1, to_char(now(), 'YYYY-MM'), 'prepaid', 0, true), ($1, to_char(date_trunc('month', now()) - interval '1 month', 'YYYY-MM'), 'prepaid', 150, true), ($1, to_char(date_trunc('month', now()) - interval '2 months', 'YYYY-MM'), 'free_cloud', 0, true)`, [birch]);
+    });
+  });
+
   it("finds accounts and shows one in full", async () => {
     await asControl(async (db, { alder, owner, tag, plan }) => {
       const [found, ...more] = await queries.accountList(db, { search: `owner-${tag}` });

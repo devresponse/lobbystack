@@ -804,6 +804,17 @@ describe("a receptionist's location", () => {
     expect(guidance).not.toContain("1,299,000");
   });
 
+  it("says that another's property is sold or under contract, so nobody is sent to see it", () => {
+    const others = [
+      { name: "The condo", description: "Two bedrooms", place: "100 Sample Street, Vancouver", standardStatus: "closed" as const },
+      { name: "The house", description: "", standardStatus: "active_under_contract" as const },
+      { name: "The loft", description: "One bedroom" },
+    ];
+    for (const instructions of [buildAgentInstructions({ ...frontDesk, otherReceptionists: others }, "voice"), buildLiveInstructions({ ...frontDesk, otherReceptionists: others }, callStart)]) {
+      expect(instructions).toContain("- The condo, at 100 Sample Street, Vancouver, sold: Two bedrooms\n- The house, under contract (an offer has been accepted)\n- The loft: One bedroom");
+    }
+  });
+
   it("gives no street when the location has none, and says so", () => {
     const cityOnly = { ...listing, location: { address: { line1: null, line2: null, city: "Vancouver", region: "BC", postalCode: "V6C 0A1", countryCode: "CA" } } };
     expect(buildAgentInstructions(cityOnly, "web_chat")).toContain("Location: Vancouver, BC V6C 0A1, Canada. No street address is set, so never give one.");

@@ -33,6 +33,7 @@ Canada's anti-spam law asks every commercial text, appointment confirmations and
 - The phone is your RealInfoBot number. Without one, the text gives the public email on your public page, or else your website.
 - The mailing address is the one in the sending settings on the **Autoresponders** screen, where you have it: your brokerage's address or a post office box, for example. The texts never give a listing's address or the address on the **Public profile** screen, so a buyer who booked a showing at one home isn't sent to another. The law asks for a mailing address too, so save one where you have that screen.
 - With none of these, the text goes out without that part.
+- With this part, most appointment texts take two of your plan's alert text segments, where a short one used to take one.
 
 Also asked as: address in reminder texts, showing address in the text, CASL, anti-spam law, change the address in texts, PO box, brokerage address.
 

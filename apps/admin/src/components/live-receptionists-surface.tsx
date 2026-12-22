@@ -470,7 +470,7 @@ export function LiveReceptionistsSurface({ listings = receptionistsAreListings()
         <ConfirmActionDialog
           cancelLabel={t("actions.cancel")}
           confirmLabel={t("makeDefault.confirm")}
-          description={t("makeDefault.description", { current: defaultReceptionist?.name ?? "" })}
+          description={t(listings ? "makeDefault.listingDescription" : "makeDefault.description", { current: defaultReceptionist?.name ?? "" })}
           onConfirm={async () => { if (defaultCandidate) await act.mutateAsync({ receptionist: defaultCandidate, action: "make_default" }); }}
           onOpenChange={(open) => { if (!open) setDefaultCandidate(null); }}
           open={defaultCandidate !== null}

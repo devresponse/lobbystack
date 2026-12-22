@@ -33,6 +33,7 @@ Canada's anti-spam law asks every commercial text, appointment confirmations and
 - The address is the mailing address in the sending settings on the **Autoresponders** screen, where you have it, or else the address on the **Public profile** screen in **Settings**, even while your page isn't published. To show a post office box instead of your street address, save it in the Autoresponders sending settings.
 - The phone is your AlloPlace number. Without one, the text gives the public email on your public page, or else your website.
 - With none of these, the text goes out without that part. Add your address on the **Public profile** screen so customers know who texted them.
+- With this part, most appointment texts take two segments of your plan's alert texts, where a short one used to take one.
 
 Also asked as: address in reminder texts, CASL, anti-spam law, why is my address in the text, change the address in texts, PO box.
 

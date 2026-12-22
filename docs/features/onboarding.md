@@ -31,7 +31,7 @@ Since fork PR #311, on `develop/locations` since 2026-12-19, the first step asks
 | Field | Saved as | Under it |
 | --- | --- | --- |
 | **Owner's name** | `businesses.owner_name` (migration `0176`), up to 120 characters | "The owner, or the person this business profile is for." |
-| **Business address**: **Street address**, **Postal code** and **Country** | The public page's address: `address_line1`, `postal_code` and `country_code` in `business_public_profiles` | "It stays private until you publish your business's public page." |
+| **Business address**: **Street address**, **Postal code** and **Country** | The public page's address: `address_line1`, `postal_code` and `country_code` in `business_public_profiles` | "Customers see it in appointment texts, and on your public page once you publish it." (since fork PR #381) |
 | **Listing address**, in its place where receptionists are listings (RealInfoBot) | The same, and the first listing's own location too (below) | "The address of your first listing. Buyers will hear it in its chats and calls." |
 
 - **Only the name is required.** A field left empty is saved empty, and an emptied one is cleared, so the step saves at least the country.

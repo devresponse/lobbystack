@@ -47,7 +47,7 @@ export function locationLine(address: PublicProfileAddress): string | null {
 type LocationView = Pick<BusinessContextSnapshot, "location" | "listing" | "receptionist">;
 
 /** A listing's status as a person would say it, by RESO's StandardStatus. */
-const statusWords: Record<ListingStandardStatus, string> = {
+export const statusWords: Record<ListingStandardStatus, string> = {
   coming_soon: "coming soon (not on the market yet)",
   active: "for sale",
   active_under_contract: "under contract (an offer has been accepted)",

@@ -158,6 +158,29 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
     });
   });
 
+  it("alerts the team once a chat about messages the receptionist leaves to them, until someone answers", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ from: "+447911123456", at: minutesAgo(9) });
+      const quiet = async (messageId: string) => {
+        await asWorker(tx);
+        expect(await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason: "texter_number", alert: "today" })).toBe(true);
+      };
+      await quiet(chat.messageId);
+      for (const minutes of [8, 7]) await quiet(await shop.insert(chat.conversationId, { body: "Hello?", direction: "inbound", at: minutesAgo(minutes) }));
+      expect(await shop.alerts()).toEqual(["New message needs a reply"]);
+      // One whose reply failed says so each time, and the chat still alerts once.
+      const failed = await shop.insert(chat.conversationId, { body: "Anyone?", direction: "inbound", at: minutesAgo(6) });
+      await asWorker(tx);
+      await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId: failed, outcome: "failed", reason: "generation_failed" });
+      expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(1);
+
+      await shop.insert(chat.conversationId, { body: "Hi, how can we help?", direction: "outbound", at: minutesAgo(5), sentByUserId: shop.owner });
+      await quiet(await shop.insert(chat.conversationId, { body: "A crown", direction: "inbound", at: minutesAgo(4) }));
+      expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(2);
+    });
+  });
+
   it("tells the team about a reply that failed in WhatsApp's words", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx);

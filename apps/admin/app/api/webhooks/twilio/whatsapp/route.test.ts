@@ -40,7 +40,8 @@ it("hands a message to the business whose number it was sent to, with the custom
   expect(await response.text()).toBe(EMPTY);
   expect(mocks.inbound).toHaveBeenCalledExactlyOnceWith({}, {
     businessId: "business", providerMessageId: SID, from: { phone: "+14165550100" }, userId: "CA.1A2B3C", profileName: "Ana Sol", to: "+14165550123", body: "Are you open Sunday?", media: [], replies: false,
-    payload: { From: "whatsapp:+14165550100", To: "whatsapp:+14165550123", Body: "Are you open Sunday?", MessageSid: SID, NumMedia: 0 },
+    // Nothing deletes the event, so it holds neither the words nor who wrote them.
+    payload: { To: "whatsapp:+14165550123", MessageSid: SID, NumMedia: 0 },
   });
 });
 
@@ -90,12 +91,24 @@ it("checks Twilio's signature against this route beside the texts' public addres
   expect(mocks.execute).toHaveBeenCalledOnce();
 });
 
-it("answers without saving anything when no business has the number", async () => {
+it("refuses a form far larger than any message before reading it, since anyone can post one", async () => {
+  const declared = signed(message);
+  declared.headers.set("content-length", String(300 * 1024));
+  const read = vi.spyOn(declared, "text");
+  expect((await POST(declared)).status).toBe(413);
+  expect(read).not.toHaveBeenCalled();
+  expect((await POST(signed({ ...message, Extra: "x".repeat(257 * 1024) }))).status).toBe(413);
+  expect(mocks.execute).not.toHaveBeenCalled();
+});
+
+it("answers without saving anything when no business has the number, and says so in the log", async () => {
   mocks.execute.mockResolvedValue({ rows: [{ business_id: null }] });
-  const response = await POST(signed(message));
+  const { response, line } = await warned(message, "ops.twilio.whatsapp_unlinked");
   expect(response.status).toBe(200);
   expect(await response.text()).toBe(EMPTY);
   expect(mocks.inbound).not.toHaveBeenCalled();
+  expect(JSON.parse(line)).toMatchObject({ route: "/api/webhooks/twilio/whatsapp", messageSid: SID });
+  for (const secret of ["+14165550100", "Sunday"]) expect(line).not.toContain(secret);
 });
 
 it("answers 503 with an error ID when the message can't be saved, and reports it by message SID", async () => {
@@ -108,16 +121,22 @@ it("answers 503 with an error ID when the message can't be saved, and reports it
   await vi.waitFor(() => expect(mocks.report).toHaveBeenCalledExactlyOnceWith(failure, { operation: "twilio.whatsapp", errorId, route: "/api/webhooks/twilio/whatsapp", messageSid: SID }));
 });
 
-/** The answer to a signed message the route can't read, and the warning it leaves in the log. */
-async function refused(fields: Record<string, string>): Promise<{ status: number; errorId: string; line: string }> {
+/** What the route answers a signed message, and the warning of that name it leaves in the log. */
+async function warned(fields: Record<string, string>, event: string): Promise<{ response: Response; line: string }> {
   const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
   try {
     const response = await POST(signed(fields));
-    const { errorId } = await response.json() as { errorId: string };
-    return { status: response.status, errorId, line: warn.mock.calls.map(([value]) => String(value)).find((value) => value.includes("ops.twilio.webhook_invalid"))! };
+    return { response, line: warn.mock.calls.map(([value]) => String(value)).find((value) => value.includes(event))! };
   } finally {
     warn.mockRestore();
   }
+}
+
+/** The answer to a signed message the route can't read, and its warning. */
+async function refused(fields: Record<string, string>): Promise<{ status: number; errorId: string; line: string }> {
+  const { response, line } = await warned(fields, "ops.twilio.webhook_invalid");
+  const { errorId } = await response.json() as { errorId: string };
+  return { status: response.status, errorId, line };
 }
 
 it("answers 400 to a signed message the schema refuses, naming the fields refused but never their values", async () => {

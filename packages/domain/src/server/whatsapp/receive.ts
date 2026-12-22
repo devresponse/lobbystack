@@ -5,10 +5,10 @@ import type { TextMedia, WhatsAppParty } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { insertMessageInTransaction } from "../conversations";
-import { queueOperatorAlertInTransaction } from "../notifications";
 import { emitWebhookEventInTransaction } from "../publicApi/webhooks";
-import { normalizeSmsKeyword, unansweredTextAlert } from "../sms";
+import { normalizeSmsKeyword } from "../sms";
 import { textCodeInTransaction } from "../textCodes";
+import { queueUnansweredAlertInTransaction } from "../textReplies/job";
 import { prepareTextReplyInTransaction } from "../textReplies/prepare";
 import { findOrCreateWhatsAppContactInTransaction } from "./contacts";
 import { isWhatsAppStart, isWhatsAppStop, WHATSAPP_START_REPLY, whatsappStopLanguage, whatsappStopReply } from "./keywords";
@@ -39,11 +39,11 @@ export type InboundWhatsApp = {
 /**
  * Saves the message in the customer's open WhatsApp conversation, or a new
  * one, and says who answers it: the receptionist, through the reply job the
- * texts have, or the team, through the alert a text gets. STOP and START opt
- * the customer out of WhatsApp and back in, and one who opted out and writes
- * something else gets a person, not the receptionist. A blocked contact's
- * messages are kept and nobody hears of them. A message Twilio delivers again
- * changes nothing.
+ * texts have, or the team, through an alert once a chat
+ * (queueUnansweredAlertInTransaction). STOP and START opt the customer out of
+ * WhatsApp and back in, and one who opted out and writes something else gets
+ * a person, not the receptionist. A blocked contact's messages are kept and
+ * nobody hears of them. A message Twilio delivers again changes nothing.
  */
 export async function receiveInboundWhatsApp(context: DomainContext, input: InboundWhatsApp): Promise<{ messageId?: string; duplicate: boolean }> {
   const { businessId } = input;
@@ -52,7 +52,8 @@ export async function receiveInboundWhatsApp(context: DomainContext, input: Inbo
       .onConflictDoNothing({ target: [providerEvents.provider, providerEvents.providerEventId] }).returning({ id: providerEvents.id });
     if (!event) return { duplicate: true };
     const { contact, created } = await findOrCreateWhatsAppContactInTransaction(tx, input);
-    if (created) await emitWebhookEventInTransaction(tx, { businessId, type: "contact.created", resourceId: contact.id });
+    // A contact who hides their number has nothing to reach them by, so as for a call with its number withheld, no event announces them.
+    if (created && "phone" in input.from) await emitWebhookEventInTransaction(tx, { businessId, type: "contact.created", resourceId: contact.id });
     const conversationId = await openConversationInTransaction(tx, { ...input, contactId: contact.id });
     const messageId = await insertMessageInTransaction(tx, { businessId, conversationId, body: input.body, direction: "inbound", channel: "whatsapp", providerMessageId: input.providerMessageId, media: input.media });
     if (!messageId) return { duplicate: true };
@@ -64,7 +65,7 @@ export async function receiveInboundWhatsApp(context: DomainContext, input: Inbo
     } else if (!contact.blockedAt) {
       const answering = input.replies === true && contact.optedOutAt === null
         && await prepareTextReplyInTransaction(tx, { businessId, conversationId, messageId, to: input.to, hasMedia: Boolean(input.media?.length), channel: "whatsapp" });
-      if (!answering) await queueOperatorAlertInTransaction(tx, unansweredTextAlert(businessId, messageId));
+      if (!answering) await queueUnansweredAlertInTransaction(tx, { businessId, conversationId, messageId, channel: "whatsapp" });
     }
     return { messageId, duplicate: false };
   });

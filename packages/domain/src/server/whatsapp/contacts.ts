@@ -1,6 +1,6 @@
 import { and, eq, inArray, or } from "drizzle-orm";
 
-import { contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
 import type { WhatsAppParty } from "@lobbystack/shared";
 
 // Whose WhatsApp message it is (docs/features/whatsapp.md#contacts). WhatsApp
@@ -22,10 +22,10 @@ export async function lockWhatsAppContactInTransaction(tx: DatabaseTransaction, 
 
 const PROFILE_NAME_MAX_CHARACTERS = 120;
 
-/** A profile name as the dashboard shows it: one line without control or text-direction characters, and not too long. Null when nothing is left. */
+/** A profile name as the dashboard shows it: one line without control or text-direction characters, and not too long. Null when nothing anyone can see is left, as of a name set to blank characters. */
 function cleanProfileName(value: string | undefined): string | null {
-  const line = (value ?? "").replace(/[\p{Cc}\s\u202a-\u202e\u2066-\u2069]+/gu, " ").trim();
-  return [...line].slice(0, PROFILE_NAME_MAX_CHARACTERS).join("").trim() || null;
+  const line = [...(value ?? "").replace(/[\p{Cc}\s\u202a-\u202e\u2066-\u2069]+/gu, " ").trim()].slice(0, PROFILE_NAME_MAX_CHARACTERS).join("").trim();
+  return /[^\p{Default_Ignorable_Code_Point}\s\u2800]/u.test(line) ? line : null;
 }
 
 /**
@@ -34,7 +34,10 @@ function cleanProfileName(value: string | undefined): string | null {
  * come at once take turns. Their number finds it first, then their user ID.
  * When the two are different contacts, as for a caller who first wrote with
  * their number hidden, the number's contact takes over the ID, the WhatsApp
- * chats, the opt-out and the block. The profile name fills an empty name.
+ * chats, the opt-out and the block, with an audit row. The other stays, since
+ * an appointment or a file may still point to it, but keeps an opt-out and a
+ * block only with a number of its own to hold them for. An empty name is
+ * filled from the name a person gave the other, or the profile's.
  */
 export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; from: WhatsAppParty; userId?: string | undefined; profileName?: string | undefined }): Promise<{ contact: WhatsAppContact; created: boolean }> {
   const phone = "phone" in input.from ? input.from.phone : null;
@@ -51,9 +54,11 @@ export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTrans
     const contact = phone ? known.find((row) => row.phone === phone) ?? (holder?.phone === null ? holder : undefined) : holder;
     if (holder && holder !== contact) other = holder;
     // A user ID is one contact's in a business, so the other lets go of it first.
-    if (other) await tx.update(contacts).set({ whatsappUserId: null, updatedAt: new Date() }).where(own(other.id));
+    if (other) await tx.update(contacts).set({ whatsappUserId: null, ...(other.phone === null ? { whatsappOptedOutAt: null, operatorBlockedAt: null } : {}), updatedAt: new Date() }).where(own(other.id));
+    // What a person called the other, not just its profile's name.
+    const given = other && other.name !== other.whatsappProfileName ? other.name?.trim() : undefined;
     const next = {
-      name: contact?.name?.trim() ? contact.name : profileName ?? other?.name ?? null,
+      name: contact?.name?.trim() ? contact.name : given || profileName || other?.name || null,
       phone: contact?.phone ?? phone,
       whatsappUserId: userId ?? contact?.whatsappUserId ?? null,
       whatsappProfileName: profileName ?? contact?.whatsappProfileName ?? other?.whatsappProfileName ?? null,
@@ -64,7 +69,10 @@ export async function findOrCreateWhatsAppContactInTransaction(tx: DatabaseTrans
     if (!contact) id = (await tx.insert(contacts).values({ businessId: input.businessId, ...next }).onConflictDoNothing().returning({ id: contacts.id }))[0]?.id;
     else if ((Object.keys(next) as Array<keyof typeof next>).some((key) => next[key] !== contact[key])) await tx.update(contacts).set({ ...next, updatedAt: new Date() }).where(own(contact.id));
     if (!id) continue;
-    if (other) await tx.update(conversations).set({ contactId: id }).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, other.id), eq(conversations.channel, "whatsapp")));
+    if (other) {
+      await tx.update(conversations).set({ contactId: id }).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, other.id), eq(conversations.channel, "whatsapp")));
+      await tx.insert(auditLogs).values({ businessId: input.businessId, eventType: "contact.whatsapp_joined", entityType: "contact", entityId: id, payload: { fromContactId: other.id, blocked: other.operatorBlockedAt !== null, optedOut: other.whatsappOptedOutAt !== null } });
+    }
     return { contact: { id, blockedAt: next.operatorBlockedAt, optedOutAt: next.whatsappOptedOutAt }, created: !contact };
   }
   throw new Error("The WhatsApp contact could not be created.");

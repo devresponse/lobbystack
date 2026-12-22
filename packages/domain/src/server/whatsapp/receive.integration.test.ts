@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it, vi } from "vitest";
-import { businesses, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, type DatabaseTransaction } from "@lobbystack/db";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { auditLogs, businesses, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, webhookEndpoints, webhookEvents, type DatabaseTransaction } from "@lobbystack/db";
 import { TEXT_REPLY_DELAY_MS } from "@lobbystack/shared";
 
 import { readConversationThreadInTransaction } from "../conversations";
+import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
 import { asOwner, inboundWhatsApp, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
 import { whatsappOptedOutInTransaction } from "./reach";
 import { receiveInboundWhatsApp } from "./receive";
@@ -16,6 +17,7 @@ import { receiveInboundWhatsApp } from "./receive";
 
 const client = whatsappTestClient();
 afterAll(async () => { await client?.pool.end(); });
+afterEach(() => { vi.useRealTimers(); });
 const test = (run: (tx: DatabaseTransaction) => Promise<void>) => async () => await rollbackTest(client!, run);
 
 const NEW_MESSAGE = "New message needs a reply";
@@ -93,6 +95,60 @@ describe.skipIf(!client)("a WhatsApp message comes in", () => {
   }));
 });
 
+describe.skipIf(!client)("the webhook events of a WhatsApp message", () => {
+  it("announces a new contact who comes with a number, and none for one who hides it, as calls do", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    await asOwner(tx);
+    await tx.insert(webhookEndpoints).values({ businessId: shop.businessId, url: `https://hooks.example.com/${randomUUID()}`, events: ["contact.created", "text.received"], status: "enabled", encryptedSecret: encryptWebhookSecret(generateWebhookSecret()) });
+    const announced = async () => {
+      await asOwner(tx);
+      return (await tx.select({ type: webhookEvents.type }).from(webhookEvents).where(eq(webhookEvents.businessId, shop.businessId))).map((row) => row.type).sort();
+    };
+    await shop.receive({ from: whatsappUserId() });
+    expect(await announced()).toEqual(["text.received"]);
+    await shop.receive({ from: vancouverNumber() });
+    expect(await announced()).toEqual(["contact.created", "text.received", "text.received"]);
+  }));
+});
+
+describe.skipIf(!client)("the alert for a message nobody answers", () => {
+  it("goes out once a chat until someone answers, whatever the customer sends meanwhile", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
+    const customer = vancouverNumber();
+    for (const body of ["Hi", "Do you do crowns?", "Hello??"]) await shop.receive({ from: customer, body, replies: true });
+    expect(await shop.alerts()).toEqual([NEW_MESSAGE]);
+
+    // Answered, the customer is waiting again with their next message.
+    const [chat] = await shop.conversations();
+    await shop.write(chat!.id);
+    for (const body of ["Thanks! And Sunday?", "Or Monday?"]) await shop.receive({ from: customer, body, replies: true });
+    expect(await shop.alerts()).toEqual([NEW_MESSAGE, NEW_MESSAGE]);
+
+    // Another customer's chat is another alert.
+    await shop.receive({ from: vancouverNumber(), replies: true });
+    expect(await shop.alerts()).toEqual([NEW_MESSAGE, NEW_MESSAGE, NEW_MESSAGE]);
+  }));
+
+  it("goes out once for a customer who keeps writing after a STOP", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    await shop.receive({ from: customer, body: "STOP", replies: true });
+    for (let index = 0; index < 5; index += 1) await shop.receive({ from: customer, body: `Message ${index}`, replies: true });
+    expect(await shop.alerts()).toEqual([NEW_MESSAGE]);
+  }));
+
+  it("goes out again the next day, as the business's clock has it", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
+    const customer = vancouverNumber();
+    // In Vancouver these are 3 PM, 5 PM and 8 AM the day after; UTC's date turns between the first two.
+    for (const [at, alerts] of [["2027-01-12T23:00:00Z", 1], ["2027-01-13T01:00:00Z", 1], ["2027-01-13T16:00:00Z", 2]] as const) {
+      vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) });
+      await shop.receive({ from: customer });
+      expect(await shop.alerts(), at).toHaveLength(alerts);
+    }
+  }));
+});
+
 describe.skipIf(!client)("whose WhatsApp message it is", () => {
   it("names a new contact from the customer's profile, and keeps the name the team gave", test(async (tx) => {
     const shop = await seedWhatsAppShop(tx);
@@ -103,6 +159,15 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     await tx.update(contacts).set({ name: "Samantha Park" }).where(eq(contacts.businessId, shop.businessId));
     await shop.receive({ from: customer, userId, profileName: "Sammy" });
     expect(await shop.contacts()).toEqual([expect.objectContaining({ name: "Samantha Park", profileName: "Sammy" })]);
+  }));
+
+  it("takes a profile name nobody can see as none, so the contact shows by their number", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    // What people set as a blank name: zero-width, Hangul filler and braille blanks, and a joiner with nothing to join. The last is cut before its letter.
+    for (const profileName of ["\u200b", "\u3164 \u3164", "\u2800\u2800", "\ufe0f\u200d", `${"\u200b".repeat(130)}A`]) await shop.receive({ from: vancouverNumber(), profileName });
+    expect((await shop.contacts()).map((row) => [row.name, row.profileName])).toEqual(Array.from({ length: 5 }, () => [null, null]));
+    await shop.receive({ from: vancouverNumber(), profileName: "👩\u200d🍳 José" });
+    expect((await shop.contacts()).filter((row) => row.name).map((row) => row.name)).toEqual(["👩\u200d🍳 José"]);
   }));
 
   it("knows a customer who hides their number by their user ID, and gives the same contact the number once they share it", test(async (tx) => {
@@ -135,9 +200,32 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     await shop.receive({ from: customer, userId });
     const known = await shop.contacts();
     expect(known.find((row) => row.id === caller!.id)).toMatchObject({ phone: customer, userId, name: "Lee Wong", profileName: "Lee", optedOutAt: expect.any(Date), blockedAt: expect.any(Date) });
-    expect(known.find((row) => row.id !== caller!.id)).toMatchObject({ phone: null, userId: null });
+    // The one they leave behind can't write or be written to, so it's neither blocked nor opted out any more, and the audit says where both went.
+    const left = known.find((row) => row.id !== caller!.id)!;
+    expect(left).toMatchObject({ phone: null, userId: null, optedOutAt: null, blockedAt: null });
+    expect((await shop.audit()).at(-1)).toEqual({ eventType: "contact.whatsapp_joined", entityId: caller!.id, payload: { fromContactId: left.id, blocked: true, optedOut: true } });
     expect(await shop.conversations()).toEqual([expect.objectContaining({ contactId: caller!.id, channel: "whatsapp" })]);
     expect(await shop.alerts()).toEqual([NEW_MESSAGE]);
+  }));
+
+  it("keeps the name the team gave the customer while their number was hidden, over their profile's", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    const userId = whatsappUserId();
+    await shop.receive({ from: userId, userId, profileName: "xX_M_Xx" });
+    await asOwner(tx);
+    await tx.update(contacts).set({ name: "Marie Tremblay" }).where(eq(contacts.whatsappUserId, userId));
+    // They called before without giving a name.
+    const [caller] = await tx.insert(contacts).values({ businessId: shop.businessId, phone: customer }).returning({ id: contacts.id });
+    await shop.receive({ from: customer, userId, profileName: "xX_M_Xx" });
+    expect((await shop.contacts()).find((row) => row.id === caller!.id)).toMatchObject({ name: "Marie Tremblay", profileName: "xX_M_Xx" });
+
+    // A name that was only their profile's gives way to the profile as it is now.
+    const [other, otherId] = [vancouverNumber(), whatsappUserId()];
+    await shop.receive({ from: otherId, userId: otherId, profileName: "Lee" });
+    await tx.insert(contacts).values({ businessId: shop.businessId, phone: other });
+    await shop.receive({ from: other, userId: otherId, profileName: "Lee W." });
+    expect((await shop.contacts()).find((row) => row.phone === other)).toMatchObject({ name: "Lee W." });
   }));
 
   it("moves a user ID to a number nobody had, from a contact that has another", test(async (tx) => {
@@ -150,6 +238,20 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     expect(known).toHaveLength(2);
     expect(known.find((row) => row.phone === old)).toMatchObject({ userId: null });
     expect(known.find((row) => row.phone === current)).toMatchObject({ userId });
+    expect(await shop.audit()).toEqual([{ eventType: "contact.whatsapp_joined", entityId: known.find((row) => row.phone === current)!.id, payload: { fromContactId: known.find((row) => row.phone === old)!.id, blocked: false, optedOut: false } }]);
+  }));
+
+  it("leaves a block and an opt-out on a contact whose number still can write, and copies them to the new number", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const [old, current] = [vancouverNumber(), vancouverNumber()];
+    const userId = whatsappUserId();
+    await shop.receive({ from: old, userId });
+    await shop.receive({ from: old, userId, body: "STOP" });
+    await asOwner(tx);
+    await tx.update(contacts).set({ operatorBlockedAt: new Date() }).where(eq(contacts.phone, old));
+    await shop.receive({ from: current, userId });
+    for (const row of await shop.contacts()) expect(row).toMatchObject({ optedOutAt: expect.any(Date), blockedAt: expect.any(Date) });
+    expect((await shop.audit()).map((row) => row.eventType)).toEqual(["contact.whatsapp_opted_out", "contact.whatsapp_joined"]);
   }));
 
   it("keeps a block and an opt-out when the customer's new number becomes a contact at that moment", async () => {
@@ -247,6 +349,27 @@ describe.skipIf(!client)("opting out of WhatsApp", () => {
     expect((await shop.thread()).filter((row) => row.providerStatus === "compliance_reply")).toHaveLength(1);
     expect((await shop.audit()).map((row) => row.eventType)).toEqual(["contact.whatsapp_opted_out"]);
     expect(await shop.alerts()).toEqual([]);
+  }));
+
+  it("counts every STOP and START, and confirms only the first few of a day", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const customer = vancouverNumber();
+    for (let round = 0; round < 5; round += 1) {
+      await shop.receive({ from: customer, body: "STOP" });
+      expect(await shop.contacts()).toEqual([expect.objectContaining({ optedOutAt: expect.any(Date) })]);
+      await shop.receive({ from: customer, body: "START" });
+      expect(await shop.contacts()).toEqual([expect.objectContaining({ optedOutAt: null })]);
+    }
+    // Each confirmation is a message the deployment pays for.
+    const confirmations = async () => (await shop.thread()).filter((row) => row.providerStatus === "compliance_reply").length;
+    expect(await confirmations()).toBe(4);
+    expect(await shop.audit()).toHaveLength(10);
+    // Another customer's first STOP is confirmed, and this one's the day after.
+    await shop.receive({ from: vancouverNumber(), body: "STOP" });
+    expect(await confirmations()).toBe(5);
+    await tx.update(auditLogs).set({ createdAt: minutesAgo(25 * 60) }).where(eq(auditLogs.businessId, shop.businessId));
+    await shop.receive({ from: customer, body: "STOP" });
+    expect(await confirmations()).toBe(6);
   }));
 
   it("confirms arrêt in French", test(async (tx) => {

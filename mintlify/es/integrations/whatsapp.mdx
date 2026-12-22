@@ -58,9 +58,6 @@ Esta parte es para quien administra su implementación. Para probar WhatsApp ant
   <Step title="Registre el número en Twilio">
     En la consola de Twilio, cree un [remitente de WhatsApp](https://www.twilio.com/docs/whatsapp/self-sign-up) para un número de su cuenta de Twilio que todavía no esté en WhatsApp. Usted inicia sesión en Meta y elige el nombre que verán los clientes.
   </Step>
-  <Step title="Envíe sus mensajes a LobbyStack">
-    Configure el webhook de mensajes entrantes del remitente como `https://su-direccion/api/webhooks/twilio/whatsapp`, con `POST`. Use el mismo dominio que en `TWILIO_SMS_WEBHOOK_URL`.
-  </Step>
   <Step title="Conéctelo al negocio">
     En una copia del código, con la dirección de su base de datos en `LOBBYSTACK_WORKER_DATABASE_URL`, ejecute:
 
@@ -68,7 +65,10 @@ Esta parte es para quien administra su implementación. Para probar WhatsApp ant
     pnpm whatsapp-sender link --business <business_id> --number +16045550100
     ```
 
-    El ID del negocio está en **Configuración** > **Claves de API**. `pnpm whatsapp-sender show` indica qué número tiene un negocio, y `pnpm whatsapp-sender unlink` se lo quita.
+    El ID del negocio está en **Configuración** > **Claves de API**. `pnpm whatsapp-sender show --business <business_id>` indica qué número tiene un negocio, y `pnpm whatsapp-sender unlink --business <business_id>` se lo quita.
+  </Step>
+  <Step title="Envíe sus mensajes a LobbyStack">
+    Configure el webhook de mensajes entrantes del remitente como `https://su-direccion/api/webhooks/twilio/whatsapp`, con `POST`. Use el mismo dominio que en `TWILIO_SMS_WEBHOOK_URL`.
   </Step>
   <Step title="Active las respuestas">
     Defina `AI_WHATSAPP_REPLIES_ENABLED=true` en el servicio de administración y en el worker. Después, un propietario o administrador del negocio activa **Responder en WhatsApp**.

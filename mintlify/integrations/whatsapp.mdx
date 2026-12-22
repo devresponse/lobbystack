@@ -58,9 +58,6 @@ This part is for whoever runs your deployment. To try WhatsApp before you regist
   <Step title="Register the number with Twilio">
     In Twilio's console, create a [WhatsApp sender](https://www.twilio.com/docs/whatsapp/self-sign-up) for a number of your Twilio account that isn't on WhatsApp yet. You sign in to Meta and choose the display name customers see.
   </Step>
-  <Step title="Send its messages to LobbyStack">
-    Set the sender's webhook for incoming messages to `https://your-address/api/webhooks/twilio/whatsapp`, with `POST`. Use the same domain as in `TWILIO_SMS_WEBHOOK_URL`.
-  </Step>
   <Step title="Connect it to the business">
     In a copy of the code, with your database's address in `LOBBYSTACK_WORKER_DATABASE_URL`, run:
 
@@ -68,7 +65,10 @@ This part is for whoever runs your deployment. To try WhatsApp before you regist
     pnpm whatsapp-sender link --business <business_id> --number +16045550100
     ```
 
-    The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show` says which number a business has, and `pnpm whatsapp-sender unlink` takes it away.
+    The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <business_id>` says which number a business has, and `pnpm whatsapp-sender unlink --business <business_id>` takes it away.
+  </Step>
+  <Step title="Send its messages to LobbyStack">
+    Set the sender's webhook for incoming messages to `https://your-address/api/webhooks/twilio/whatsapp`, with `POST`. Use the same domain as in `TWILIO_SMS_WEBHOOK_URL`.
   </Step>
   <Step title="Turn it on">
     Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin of the business turns on **Answer WhatsApp**.

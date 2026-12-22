@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { billingUsageEvents, businesses, contacts, conversations, enqueueOutbox, messages, smsConsentEvents, textReplyRuns, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
@@ -341,6 +341,23 @@ async function alertDay(tx: DatabaseTransaction, businessId: string, now: Date):
   return local?.isValid ? local.toISODate() ?? now.toISOString().slice(0, 10) : now.toISOString().slice(0, 10);
 }
 
+/**
+ * Alerts the team about a message the receptionist doesn't answer: each text,
+ * as before replies. Anyone in the world writes on WhatsApp for free, so a
+ * chat there alerts once until the receptionist or the team answers it, and
+ * once more each day.
+ */
+export async function queueUnansweredAlertInTransaction(tx: DatabaseTransaction, input: Pick<RunKeys, "businessId" | "conversationId" | "messageId" | "channel"> & { now?: Date | undefined }): Promise<void> {
+  let key = input.messageId;
+  if (input.channel === "whatsapp") {
+    const [answer] = await tx.select({ id: messages.id }).from(messages)
+      .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"), or(eq(messages.aiGenerated, true), isNotNull(messages.sentByUserId))))
+      .orderBy(desc(messages.createdAt)).limit(1);
+    key = `${answer?.id ?? input.conversationId}:${await alertDay(tx, input.businessId, input.now ?? new Date())}`;
+  }
+  await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, key));
+}
+
 const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
   cap_conversation_hour: "The receptionist wrote as many replies in one conversation as it may in an hour, so the customer's next texts wait for the team for up to an hour. Open the inbox to reply.",
   cap_conversation_day: "The receptionist wrote as many replies in one conversation as it may in a day, so the customer's next texts wait for the team for up to a day. Open the inbox to reply.",
@@ -361,7 +378,7 @@ function allowanceAlertBody(plan: string | undefined): string {
  */
 async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunKeys & { alert: TextReplyAlert; reason: TextReplyQuietReason; now: Date; plan?: string | undefined }): Promise<void> {
   const say = (words: string) => alertWords(input.channel, words);
-  if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+  if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueUnansweredAlertInTransaction(tx, input);
   if (input.alert === "allowance") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused for the business"), body: say(allowanceAlertBody(input.plan)) });
   }
@@ -395,7 +412,7 @@ export async function recordQuietTextReply(context: DomainContext, input: RunKey
       const interrupted = input.reason === "interrupted";
       const handed = (input.acted === true || interrupted) && await handToTeamInTransaction(tx, { businessId: input.businessId, conversationId: input.conversationId, now, requested: false, whileReceptionistHasIt: true });
       const body = interrupted ? INTERRUPTED_BODY : handed ? failedAfterActingBody(describeTextReplyActions(input.tools)) : "Something went wrong while the receptionist wrote a reply to a customer's text, so none was sent. Open the inbox to reply.";
-      await queueOperatorAlertInTransaction(tx, unansweredTextAlert(input.businessId, input.messageId));
+      await queueUnansweredAlertInTransaction(tx, { ...input, now });
       await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "aiReplyFailed", eventKey: `aiReplyFailed:${input.messageId}`, subject: alertWords(input.channel, "The receptionist couldn't answer a text"), body: alertWords(input.channel, body) });
       return true;
     }

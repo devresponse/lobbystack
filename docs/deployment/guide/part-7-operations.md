@@ -439,7 +439,7 @@ Retention is on by default (`CONTENT_RETENTION_ENABLED`, `.env.example:147-152`)
 | Each QR link's scan count per day (fork PR #129), with nothing about the visitor | 13 months, even with retention off |
 | Since fork PR #273, on `develop/r3`, each response to a survey, with its answers, the respondent's own words beside them and its places in cohorts ([how long a response is kept](../../features/surveys.md#know-how-long-a-response-is-kept)) | 13 months from the response's start, on every plan, the free one included. With retention off, until someone deletes them |
 | Contacts (name, phone, email), each call's time and outcome, appointments, the summaries of chats, each STOP or START, and the audit log | Until someone deletes them. Since migration `0152` a business's audit log outlives the business: see below |
-| The record of each incoming text, with its sender and its words (`provider_events`) | **Forever**: nothing deletes it |
+| The record of each incoming text, with its sender and its words (`provider_events`). A WhatsApp message's, on `develop/WhatsApp`, has only the business's number and Twilio's SID | **Forever**: nothing deletes it |
 
 The free plan, on an instance that sells plans, keeps everything for 30 days.
 
@@ -653,6 +653,7 @@ Every line about a call carries its IDs: `callId`, `sessionId` (the GPT-Live ses
 | `ops.billing.webhook_customer_mismatch` | admin | An event from Polar about a subscription on another business's Polar customer, which Polar picked by the payer's email because the worker's token lacked `customers:write` ([3.7](part-3-outside-services.md#37-optional-services), "[Selling plans](part-3-outside-services.md#selling-plans-polar)", step 3). The subscription still goes to the business that bought it |
 | `ops.live.webhook_refused` | admin | Since fork PR #181, a call's delivery from OpenAI was refused, with the `reason`. `signature` usually means `OPENAI_WEBHOOK_SECRET` isn't the webhook's secret ([7.18](#718-rotate-secrets-and-keys)), and `detail` gives the SDK's reason. `headers` is a request that isn't OpenAI's |
 | `ops.twilio.webhook_invalid` | admin | Since fork PR #181, a text or delivery report Twilio signed whose fields the admin couldn't read, with their names and the message SID ([7.17](#717-emails-or-texts-not-going-out)) |
+| `ops.twilio.whatsapp_unlinked` | admin | On `develop/WhatsApp`, a WhatsApp message to a number no active business has, with its message SID: nobody sees it. Link the number ([7.21](#connect-a-whatsapp-number)) |
 | `ops.resend.webhook_invalid` | admin | Since fork PR #181, an email event Resend signed that the admin couldn't read, with the fields' names and the `svix-id` |
 | `[admin] exception:` with `twilio.sms`, `twilio.status`, `resend.webhook` or `live.webhook` | admin | Since fork PR #181, a webhook delivery failed. Its `errorId` is the one in the admin's answer, which the provider's log keeps |
 

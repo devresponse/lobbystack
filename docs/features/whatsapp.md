@@ -22,8 +22,8 @@ The operator does this once for each number. Twilio's labels are from its docume
 The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 8886, to people who join it.
 
 1. Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker of a test deployment, and let both redeploy.
-2. In Twilio's legacy console, open **Try WhatsApp**, accept the terms, and under **Sandbox settings** set **When a Message Comes in** to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST`.
-3. Link the sandbox's number to your test business, as in step 5 below: `--number +14155238886`.
+2. Link the sandbox's number to your test business, as in step 4 below: `--number +14155238886`.
+3. In Twilio's legacy console, open **Try WhatsApp**, accept the terms, and under **Sandbox settings** set **When a Message Comes in** to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST`.
 4. In the dashboard, open **AI settings**, turn on **Answer WhatsApp**. It saves at once.
 5. From your phone, send `join <your sandbox code>` to the sandbox's number on WhatsApp, then a question. The sandbox forgets a phone after three days, takes one message every three seconds, and refuses to write to a phone that hasn't joined (error 63015).
 
@@ -32,14 +32,14 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
 1. **A number that isn't on WhatsApp.** Use a number of the deployment's Twilio account, a business's own number or a spare one. One that is already on the WhatsApp or WhatsApp Business app has to leave it first. Use a spare number the first time, and check that calls and texts to it still work afterwards.
 2. **A Meta business portfolio** you administer. Meta's business verification isn't needed to start, but without it the account holds two senders at most.
 3. In Twilio's console, open the **WhatsApp** tab under **Phone numbers & senders** (in the legacy console, **Messaging** > **Senders** > **WhatsApp Senders**) and click **Create new sender**. Choose the number, click **Continue with Facebook**, sign in, pick the portfolio, and make a WhatsApp Business account with the display name customers will see. A Twilio number that takes texts gets its code by text, and the console shows it. Meta reviews the display name afterwards.
-4. **Point its messages at the admin.** With **Edit Sender**, set the webhook for incoming messages to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST` *(the field's name not confirmed)*. The address must have the same origin as `TWILIO_SMS_WEBHOOK_URL`, which the admin checks Twilio's signature against. Delivery statuses need nothing: each message names `TWILIO_STATUS_CALLBACK_URL` itself.
-5. **Link the number to its business,** from a copy of the code with the database within reach ([how to reach it](../deployment/guide/part-7-operations.md#connect-a-whatsapp-number)):
+4. **Link the number to its business,** from a copy of the code with the database within reach ([how to reach it](../deployment/guide/part-7-operations.md#connect-a-whatsapp-number)):
 
    ```sh
    pnpm whatsapp-sender link --business <business ID> --number +16045550100 --display-name "Maple Dental"
    ```
 
    The business's ID is in its **Settings** > **API keys**. `pnpm whatsapp-sender show --business <ID>` says what a business has, and `unlink` takes its number away. A business has one WhatsApp number, and a number belongs to one business. Only the operator can link one: a number tied to the wrong business would hand it someone else's customers.
+5. **Point its messages at the admin.** With **Edit Sender**, set the webhook for incoming messages to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST` *(the field's name not confirmed)*. The address must have the same origin as `TWILIO_SMS_WEBHOOK_URL`, which the admin checks Twilio's signature against. Delivery statuses need nothing: each message names `TWILIO_STATUS_CALLBACK_URL` itself.
 6. **Switch it on.** Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin turns on **Answer WhatsApp** in **AI settings**.
 
 **When a number goes back to Twilio,** its link has to go with it, since whoever gets it next could be another business. A number LobbyStack gives back itself, after a change, a release or a plan's end, is unlinked as it goes, and the worker's log warns you to delete its sender in Twilio's console. A deleted business takes its link with it, without that warning. Before you release one in Twilio's console by hand, unlink it ([release a number](../deployment/guide/part-7-operations.md#721-buy-change-and-release-numbers)).
@@ -48,7 +48,7 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
 
 The reply job asks the same questions as for a text, in the same order (`decideTextReply`), with one rule of its own: the receptionist answers customers with a Canadian or US number, from any number the business has on WhatsApp. The texts' rule, Canadian local numbers only, comes from the carriers, which WhatsApp doesn't have.
 
-The team gets **New message needs a reply** instead, as for a text, when:
+The team gets **New message needs a reply** instead when:
 
 - the deployment's switch, **Answer WhatsApp** or the receptionist's own **Answer its texts** is off
 - the customer's number is outside Canada and the US, or they [hide it](#contacts)
@@ -56,6 +56,8 @@ The team gets **New message needs a reply** instead, as for a text, when:
 - the message came blank, as those of someone who has disappearing messages on do ([Twilio's list of what comes blank](https://help.twilio.com/articles/19191283763355-Why-Am-I-Receiving-Blank-Inbound-WhatsApp-Messages-)); **Messages** says so in place of the words
 - the team has the chat, or the customer opted out and wrote again
 - the message is more than 10 minutes old when its turn comes, a cap is reached, the month's replies are used up, or the reply failed
+
+**One alert a chat.** Texts alert the team for each one the receptionist leaves. On WhatsApp the alert goes out once a chat, then again after the team or the receptionist has answered and the customer writes once more, or the next day by the business's clock. Anyone in the world can write there for free, so an alert for each message would let one person fill the team's inbox and use up the number that sends everyone's alerts.
 
 With the deployment's switch off, messages still arrive in **Messages** and the team answers them there. With no number linked, a message to a business's phone number still finds the business, but nothing can go out until the number is linked.
 
@@ -81,8 +83,8 @@ WhatsApp lets a business write freely for 24 hours after a customer's last messa
 
 WhatsApp gives each customer an ID for the business and, unless they hide it behind a username, their phone number. A contact is found by either (`packages/domain/src/server/whatsapp/contacts.ts`):
 
-- **With a number,** the customer is the same contact as when they call or text. The profile name fills a contact's empty name and never replaces one.
-- **Without one,** they are a contact known by their WhatsApp ID. The team answers them, and so can't call or text them. When a later message brings their number, the two contacts' WhatsApp chats come together under the number's contact, with a block or an opt-out either one had.
+- **With a number,** the customer is the same contact as when they call or text. The profile name fills a contact's empty name and never replaces one. A name set to blank characters counts as none.
+- **Without one,** they are a contact known by their WhatsApp ID. The team answers them, and so can't call or text them. When a later message brings their number, it goes on that contact, or, when another contact has the number already, that one takes over the WhatsApp chats, a block and an opt-out, and the name the team gave if it had none. The audit row `contact.whatsapp_joined` says which contact they came from and whether it brought a block or an opt-out. The one left behind stays in **Contacts** without a number, since an appointment or a file may still point to it.
 - **Blocking a contact** covers WhatsApp too: what they write is saved, nobody is alerted, and nothing goes out to them.
 
 ## Opt out
@@ -94,7 +96,7 @@ WhatsApp has no carrier that stops messages, so LobbyStack does. An opt-out here
 - **`START`** from someone who opted out brings them back, with a confirmation.
 - **Someone who opted out and writes again** gets a person, not the receptionist, so **Messages** doesn't call the AI active in their chat, and the team may answer. Nothing else goes to them. Another `STOP` closes the chat to the team too, without a second confirmation, until they write something else.
 
-Each change leaves an audit row, `contact.whatsapp_opted_out` or `contact.whatsapp_opted_in`, with what asked for it.
+Each change leaves an audit row, `contact.whatsapp_opted_out` or `contact.whatsapp_opted_in`, with what asked for it. Someone who goes back and forth gets four confirmations a day at most, since each is a message the deployment pays for; every `STOP` and `START` still counts.
 
 ## Count and pay for it
 
@@ -134,7 +136,7 @@ The rule for more: a copy answers its slots times 60, divided by the seconds a r
 
 ## Check it on a deployment
 
-- **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 400 means the admin couldn't read a field, such as the addresses of texts sent to WhatsApp's address by mistake, and its log's `ops.twilio.webhook_invalid` names the field. 200 with nothing in **Messages** means no business has that number: `pnpm whatsapp-sender show`.
+- **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 400 means the admin couldn't read a field, such as the addresses of texts sent to WhatsApp's address by mistake, and its log's `ops.twilio.webhook_invalid` names the field. 200 with nothing in **Messages** means no active business has that number, which the admin's log says with `ops.twilio.whatsapp_unlinked` and the message's SID: link it, or see what a business has with `pnpm whatsapp-sender show`.
 - **It arrived and nobody answered:** look for `text_reply.quiet` in the worker's log with the message's ID, whose `reason` is one of those under [who gets an answer](#who-gets-an-answer). `allowance_used` on a first message means the business is on Free.
 - **A reply failed:** **Messages** says why. Twilio's error 63007 means the number isn't an online sender, 63015 that the phone hasn't joined the sandbox, 63016 that the window closed, and 63003 or 63024 that the customer isn't on WhatsApp.
 - `pnpm text:eval --channel whatsapp` plays the scripted customers over WhatsApp against the real text model ([testing](sms-replies-testing.md)).

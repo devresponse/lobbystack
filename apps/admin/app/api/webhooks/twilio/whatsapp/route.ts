@@ -6,6 +6,7 @@ import { twilioInboundMedia, twilioWhatsAppInboundSchema } from "@lobbystack/con
 import { receiveInboundWhatsApp } from "@lobbystack/domain";
 import { isWhatsAppRepliesEnabled, parseWhatsAppAddress } from "@lobbystack/shared";
 import { resolveTwilioWebhookUrl, validateTwilioSignature } from "@lobbystack/providers/twilio/webhookSecurity";
+import { logEvent } from "@lobbystack/telemetry/node";
 import { getAppDatabase } from "@/lib/api-helpers";
 import { createWorkerDomainContext } from "@/lib/domain-context";
 import { failedTwilioWebhook, invalidTwilioWebhook, twilioMessageSid } from "@/lib/twilio-webhook-failure";
@@ -14,6 +15,8 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const ROUTE = "/api/webhooks/twilio/whatsapp";
+// A message's form is a few kilobytes, and anyone can post one until its signature is checked.
+const MAX_BODY_BYTES = 256 * 1024;
 
 /** This route's public address, which Twilio signs: beside the texts' own, TWILIO_SMS_WEBHOOK_URL. */
 function publicAddress(): string | undefined {
@@ -40,7 +43,10 @@ function answered(): NextResponse {
 export async function POST(request: Request) {
   let messageSid: string | undefined;
   try {
-    const params = Object.fromEntries(new URLSearchParams(await request.text()));
+    if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) return new NextResponse("Payload too large", { status: 413 });
+    const rawBody = await request.text();
+    if (Buffer.byteLength(rawBody) > MAX_BODY_BYTES) return new NextResponse("Payload too large", { status: 413 });
+    const params = Object.fromEntries(new URLSearchParams(rawBody));
     if (!validateTwilioSignature({ authToken: process.env.TWILIO_AUTH_TOKEN, signatureHeader: request.headers.get("x-twilio-signature"), url: resolveTwilioWebhookUrl(request.url, publicAddress()), params })) return new NextResponse("Unauthorized", { status: 401 });
     messageSid = twilioMessageSid(params);
     const parsed = twilioWhatsAppInboundSchema.safeParse(params);
@@ -54,7 +60,11 @@ export async function POST(request: Request) {
     if (!providerMessageId) return answered();
     const resolved = await getAppDatabase().db.execute<{ business_id: string | null }>(sql`select app.resolve_business_by_whatsapp_number(${number}) as business_id`);
     const businessId = resolved.rows[0]?.business_id;
-    if (!businessId) return answered();
+    if (!businessId) {
+      // The operator links a WhatsApp number by hand, so one nobody linked, or a closed business's, is said here: nothing else shows the message.
+      logEvent("warn", "ops.twilio.whatsapp_unlinked", { route: ROUTE, ...(messageSid ? { messageSid } : {}) });
+      return answered();
+    }
     await receiveInboundWhatsApp(createWorkerDomainContext(), {
       businessId,
       providerMessageId,
@@ -64,7 +74,8 @@ export async function POST(request: Request) {
       to: number,
       body: messageBody(message),
       media: twilioInboundMedia(params),
-      payload: { From: message.From, To: message.To, Body: message.Body, MessageSid: providerMessageId, ...(message.NumMedia !== undefined ? { NumMedia: message.NumMedia } : {}) },
+      // Kept until the business is deleted, so without the words or who wrote them, which expire with the message.
+      payload: { To: message.To, MessageSid: providerMessageId, ...(message.NumMedia !== undefined ? { NumMedia: message.NumMedia } : {}) },
       // Off, the message still reaches Messages and alerts the team.
       replies: isWhatsAppRepliesEnabled(process.env),
     });

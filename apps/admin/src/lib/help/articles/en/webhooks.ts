@@ -42,7 +42,7 @@ const article: HelpArticle = {
         { name: "An appointment moved to a new time", description: "Sent as `appointment.rescheduled`." },
         { name: "An appointment was cancelled", description: "Sent as `appointment.cancelled`." },
         { name: "The receptionist took a message for your team", description: "Sent as `message.taken`." },
-        { name: "A new contact was added", description: "Sent as `contact.created`." },
+        { name: "A new contact was added", description: "Sent as `contact.created`. A caller or a WhatsApp customer who hides their number sends none." },
         { name: "A survey response ended and is ready to read", description: "Sent as `survey_response.completed` when a survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. The details say which, and whether it was a test conversation or a repeat." },
         { name: "A survey response joined a cohort", description: "Sent as `survey_response.cohort_assigned` for each cohort a response joins when it ends. The details name the cohort and carry the whole response. Responses a survey already has when a cohort's rule is added or changed aren't sent." },
         { name: "An info package was emailed to someone", description: "Sent as `info_package.sent` when an info package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent." },

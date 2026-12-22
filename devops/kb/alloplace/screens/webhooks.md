@@ -45,7 +45,7 @@ Each event shows its name, as it appears in requests and in the delivery log, wi
 - **An appointment moved to a new time**: Sent as `appointment.rescheduled`.
 - **An appointment was cancelled**: Sent as `appointment.cancelled`.
 - **The receptionist took a message for your team**: Sent as `message.taken`.
-- **A new contact was added**: Sent as `contact.created`.
+- **A new contact was added**: Sent as `contact.created`. A caller or a WhatsApp customer who hides their number sends none.
 - **A survey response ended and is ready to read**: Sent as `survey_response.completed` when a survey's conversation ends, whether the respondent answered every question, stopped part-way or declined. The details say which, and whether it was a test conversation or a repeat.
 - **A survey response joined a cohort**: Sent as `survey_response.cohort_assigned` for each cohort a response joins when it ends. The details name the cohort and carry the whole response. Responses a survey already has when a cohort's rule is added or changed aren't sent.
 

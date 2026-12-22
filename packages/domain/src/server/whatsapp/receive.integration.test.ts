@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { auditLogs, businesses, businessHours, calls, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, services, staff, transcripts, webhookEndpoints, webhookEvents, type DatabaseTransaction } from "@lobbystack/db";
 import { TEXT_REPLY_DELAY_MS } from "@lobbystack/shared";
 
@@ -113,6 +113,9 @@ describe.skipIf(!client)("the webhook events of a WhatsApp message", () => {
 });
 
 describe.skipIf(!client)("the alert for a message nobody answers", () => {
+  // Half past this hour: a chat may alert again once the hour turns, which it mustn't in the middle of a test.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"], now: new Date().setUTCMinutes(30) }); });
+
   it("goes out once a chat until someone answers, whatever the customer sends meanwhile", test(async (tx) => {
     const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
     const customer = vancouverNumber();
@@ -138,11 +141,10 @@ describe.skipIf(!client)("the alert for a message nobody answers", () => {
     expect(await shop.alerts()).toEqual([NEW_MESSAGE]);
   }));
 
-  it("goes out again the next day, as the business's clock has it", test(async (tx) => {
+  it("goes out again each hour while nobody answers there, as when the team phoned the customer instead", test(async (tx) => {
     const shop = await seedWhatsAppShop(tx, { whatsappMode: "off" });
     const customer = vancouverNumber();
-    // In Vancouver these are 3 PM, 5 PM and 8 AM the day after; UTC's date turns between the first two.
-    for (const [at, alerts] of [["2027-01-12T23:00:00Z", 1], ["2027-01-13T01:00:00Z", 1], ["2027-01-13T16:00:00Z", 2]] as const) {
+    for (const [at, alerts] of [["2027-01-12T17:05:00Z", 1], ["2027-01-12T17:55:00Z", 1], ["2027-01-12T18:01:00Z", 2], ["2027-01-13T18:01:00Z", 3]] as const) {
       vi.useFakeTimers({ toFake: ["Date"], now: new Date(at) });
       await shop.receive({ from: customer });
       expect(await shop.alerts(), at).toHaveLength(alerts);

@@ -60,7 +60,7 @@ The team gets **New message needs a reply** instead when:
 - the team has the chat, or the customer opted out and wrote again
 - the message is more than 10 minutes old when its turn comes, a cap is reached, the month's replies are used up, or the reply failed
 
-**One alert a chat.** Texts alert the team for each one the receptionist leaves. On WhatsApp the alert goes out once a chat, then again after the team or the receptionist has answered and the customer writes once more, or the next day by the business's clock. Anyone in the world can write there for free, so an alert for each message would let one person fill the team's inbox and use up the number that sends everyone's alerts.
+**One alert a chat, not one a message.** Texts alert the team for each one the receptionist leaves. On WhatsApp a chat alerts once, then again after the team or the receptionist has answered in it and the customer writes once more. While nobody answers there, as when the team phoned the customer instead, it alerts at most once an hour. Anyone in the world can write there for free, so an alert for each message would let one person fill the team's inbox and use up the number that sends everyone's alerts.
 
 With the deployment's switch off, messages still arrive in **Messages** and the team answers them there. With no number linked, a message to a business's phone number still finds the business, but nothing can go out until the number is linked.
 

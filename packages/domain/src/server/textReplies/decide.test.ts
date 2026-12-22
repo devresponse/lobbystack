@@ -36,6 +36,7 @@ describe("decideTextReply", () => {
     ["someone switched off the texts of the receptionist that answers the conversation", (input) => ({ ...input, receptionistAnswers: false }), "receptionist_off", "today"],
     ["a newer text came in, whose job answers both", (input) => ({ ...input, newerText: true }), "newer_text", "none"],
     ["the text came in more than 10 minutes ago", (input) => ({ ...input, text: { ...input.text, createdAt: secondsAgo(10 * 60 + 1) } }), "stale", "today"],
+    ["the text came in more than 10 minutes ago, and the team has answered since", (input) => ({ ...input, teamRepliedSince: true, text: { ...input.text, createdAt: secondsAgo(10 * 60 + 1) } }), "replied_since", "none"],
     ["the team took the conversation over", (input) => ({ ...input, automationState: "human_handoff" }), "team_has_it", "today"],
     ["the business texts from a US number", (input) => ({ ...input, businessNumber: "+12125550123" }), "business_number", "today"],
     ["the business has no number of its own", (input) => ({ ...input, businessNumber: null }), "business_number", "today"],

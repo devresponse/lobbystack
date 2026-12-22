@@ -18,7 +18,7 @@ export type TextReplyAlert =
   | "allowance"
   /** Today's, and one alert a day for the business that replies are paused for now: the deployment sent as many as it may in a day. */
   | "deployment"
-  /** None: a newer text's job answers both. */
+  /** None: a newer text's job answers both, or the team has answered. */
   | "none";
 
 export type TextReplyDecision = { answer: true } | { answer: false; reason: TextReplyQuietReason; alert: TextReplyAlert };
@@ -41,6 +41,8 @@ export type TextReplyDecisionInput = {
   text: { body: string; createdAt: Date; hasMedia: boolean; pictures: number; wordsSinceReply: boolean };
   /** Whether the texter sent another text since, other than a keyword. */
   newerText: boolean;
+  /** Whether the team has written in the conversation since. */
+  teamRepliedSince?: boolean | undefined;
   /** The conversation's automation state: ai_active while the receptionist has it. */
   automationState: string;
   /** The number the customer texts from. */
@@ -78,8 +80,8 @@ export function decideTextReply(input: TextReplyDecisionInput, now: Date): TextR
   if (!input.receptionistAnswers) return quiet("receptionist_off", "today");
   // The newer text's job answers both.
   if (input.newerText) return quiet("newer_text", "none");
-  // A late answer to an old question confuses more than it helps: the worker was behind.
-  if (now.getTime() - input.text.createdAt.getTime() > TEXT_REPLY_MAX_AGE_MS) return quiet("stale", "today");
+  // A late answer to an old question confuses more than it helps: the worker was behind. So does an alert, once the team has answered.
+  if (now.getTime() - input.text.createdAt.getTime() > TEXT_REPLY_MAX_AGE_MS) return input.teamRepliedSince ? quiet("replied_since", "none") : quiet("stale", "today");
   if (input.automationState !== "ai_active") return quiet("team_has_it", "today");
   // Phase 1 answers from a Canadian local number of the business's own, to a Canadian phone.
   // On WhatsApp, where no carrier's rules apply, from any number it has there, to a Canadian or US one.

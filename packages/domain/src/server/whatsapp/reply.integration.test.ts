@@ -222,9 +222,11 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx);
       const chat = await shop.chat({ from: "+447911123456", at: minutesAgo(9) });
+      // A chat may alert again once the hour turns, which it mustn't in the middle of this.
+      const now = new Date("2027-01-12T17:05:00Z");
       const quiet = async (messageId: string) => {
         await asWorker(tx);
-        expect(await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason: "texter_number", alert: "today" })).toBe(true);
+        expect(await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason: "texter_number", alert: "today", now })).toBe(true);
       };
       await quiet(chat.messageId);
       for (const minutes of [8, 7]) await quiet(await shop.insert(chat.conversationId, { body: "Hello?", direction: "inbound", at: minutesAgo(minutes) }));
@@ -234,12 +236,42 @@ describe.skipIf(!client)("saving a reply on WhatsApp", () => {
       // One whose reply failed says so each time, and the chat still alerts once.
       const failed = await shop.insert(chat.conversationId, { body: "Anyone?", direction: "inbound", at: minutesAgo(6) });
       await asWorker(tx);
-      await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId: failed, outcome: "failed", reason: "generation_failed" });
+      await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId: failed, outcome: "failed", reason: "generation_failed", now });
       expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(1);
 
       await shop.insert(chat.conversationId, { body: "Hi, how can we help?", direction: "outbound", at: minutesAgo(5), sentByUserId: shop.owner });
       await quiet(await shop.insert(chat.conversationId, { body: "A crown", direction: "inbound", at: minutesAgo(4) }));
       expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(2);
+      // The receptionist's answer counts as the team's does.
+      await shop.insert(chat.conversationId, { body: "A crown takes two visits.", direction: "outbound", at: minutesAgo(3), aiGenerated: true });
+      for (const minutes of [2, 1]) await quiet(await shop.insert(chat.conversationId, { body: "", direction: "inbound", at: minutesAgo(minutes) }));
+      expect((await shop.alerts()).filter((subject) => subject === "New message needs a reply")).toHaveLength(3);
+    });
+  });
+
+  it("tells the team of a customer's next message though the alert about the one before came after their answer", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ body: "Can I come at 2 today?", at: minutesAgo(3) });
+      const teamHasIt = async (messageId: string) => {
+        await asWorker(tx);
+        await recordQuietTextReply({ db: shop.db }, { ...chat.keys, messageId, outcome: "quiet", reason: "team_has_it", alert: "today" });
+      };
+      await shop.insert(chat.conversationId, { body: "Yes, 2 pm works.", direction: "outbound", at: minutesAgo(2), sentByUserId: shop.owner });
+      await teamHasIt(chat.messageId);
+      expect(await shop.alerts()).toHaveLength(1);
+      await teamHasIt(await shop.insert(chat.conversationId, { body: "Sorry, I can't make it. Could you do 5?", direction: "inbound", at: minutesAgo(1) }));
+      expect(await shop.alerts()).toHaveLength(2);
+    });
+  });
+
+  it("leaves the team alone about a message it comes to late, once they have answered the customer", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const chat = await shop.chat({ at: minutesAgo(30) });
+      expect(decide(await loadWork(tx, shop, chat.messageId))).toEqual({ answer: false, reason: "stale", alert: "today" });
+      await shop.insert(chat.conversationId, { body: "Yes, from 9 to 1.", direction: "outbound", at: minutesAgo(20), sentByUserId: shop.owner });
+      expect(decide(await loadWork(tx, shop, chat.messageId))).toEqual({ answer: false, reason: "replied_since", alert: "none" });
     });
   });
 

@@ -146,6 +146,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         text: { body: textWords(text), createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length, wordsSinceReply: unansweredTexts(reading).some((body) => body.trim() !== "") },
         newerText: customerWroteAgain(later),
+        teamRepliedSince: later.some((row) => row.sentByUserId !== null),
         automationState: conversation.automationState,
         texterPhone,
         texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
@@ -361,19 +362,23 @@ async function alertDay(tx: DatabaseTransaction, businessId: string, now: Date):
   return local?.isValid ? local.toISODate() ?? now.toISOString().slice(0, 10) : now.toISOString().slice(0, 10);
 }
 
+/** How often a WhatsApp chat may alert the team while nobody answers it. */
+const UNANSWERED_ALERT_EVERY_MS = 60 * 60_000;
+
 /**
  * Alerts the team about a message the receptionist doesn't answer: each text,
  * as before replies. Anyone in the world writes on WhatsApp for free, so a
- * chat there alerts once until the receptionist or the team answers it, and
- * once more each day.
+ * chat there alerts once an hour at most until the receptionist or the team
+ * answers in it. A team that phoned instead still hears what came after.
  */
 export async function queueUnansweredAlertInTransaction(tx: DatabaseTransaction, input: Pick<RunKeys, "businessId" | "conversationId" | "messageId" | "channel"> & { now?: Date | undefined }): Promise<void> {
   let key = input.messageId;
   if (input.channel === "whatsapp") {
+    // The answer this message came after: an alert that comes after a later one leaves the customer's next message its own.
     const [answer] = await tx.select({ id: messages.id }).from(messages)
-      .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"), or(eq(messages.aiGenerated, true), isNotNull(messages.sentByUserId))))
+      .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "outbound"), or(eq(messages.aiGenerated, true), isNotNull(messages.sentByUserId)), sql`${messages.createdAt} <= (select waiting.created_at from ${messages} waiting where waiting.id = ${input.messageId}::uuid)`))
       .orderBy(desc(messages.createdAt)).limit(1);
-    key = `${answer?.id ?? input.conversationId}:${await alertDay(tx, input.businessId, input.now ?? new Date())}`;
+    key = `${answer?.id ?? input.conversationId}:${Math.floor((input.now ?? new Date()).getTime() / UNANSWERED_ALERT_EVERY_MS)}`;
   }
   const alert = unansweredTextAlert(input.businessId, key);
   await queueOperatorAlertInTransaction(tx, { ...alert, body: `${alert.body}${replyInTime(input.channel)}` });

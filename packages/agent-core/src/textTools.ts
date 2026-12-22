@@ -74,13 +74,13 @@ export function createTextTools(context: Pick<AgentToolContext, "snapshot" | "ch
       inputSchema: z.object({ reason: z.string().max(200).optional().describe("What the customer needs, in a few words, for the team's alert.") }),
       execute: async ({ reason }) => {
         hooks.passToTeam(reason?.trim() || undefined);
-        // Outside the business's opening hours the team answers once it's open. WhatsApp's 24 hours may be over by then, until the customer writes again.
+        // Outside the business's opening hours the team answers once it's open. WhatsApp's 24 hours may be over before it does, until the customer writes again.
         const closed = snapshot.hours.length > 0 && !isBusinessOpen(snapshot);
         return {
           ok: true,
           status: closed
             ? `The team was told. It's outside opening hours, so tell the customer someone from the team will ${whatsapp ? "get back to them once the business is open, and that they can write here again then" : `${answers} once the business is open`}.`
-            : `The team was told. Tell the customer someone from the team will ${answers} soon.`,
+            : `The team was told. Tell the customer someone from the team will ${answers} soon${whatsapp ? ", and that they can write here again if they don't hear back" : ""}.`,
         };
       },
     }),

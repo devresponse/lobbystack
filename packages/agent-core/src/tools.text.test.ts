@@ -117,7 +117,8 @@ describe("the receptionist's tools on WhatsApp", () => {
     const textReply = hooks();
     expect(await run(whatsapp(textReply), "optOutOfTexts", { language: "fr" })).toEqual({ ok: true, status: "The customer won't get WhatsApp messages from the business any more. A confirmation goes out by itself, so don't write a reply." });
     expect(textReply.optOut).toHaveBeenCalledWith("fr");
-    expect(await run(whatsapp(textReply), "passToTeam", { reason: "A bill" })).toEqual({ ok: true, status: "The team was told. Tell the customer someone from the team will write to them here soon." });
+    // Nobody may get to it within WhatsApp's 24 hours, so the customer hears that writing again helps.
+    expect(await run(whatsapp(textReply), "passToTeam", { reason: "A bill" })).toEqual({ ok: true, status: "The team was told. Tell the customer someone from the team will write to them here soon, and that they can write here again if they don't hear back." });
     // Outside opening hours WhatsApp's 24 hours may end before the team is back, so no answer is promised in the chat.
     vi.setSystemTime(new Date("2026-10-04T14:00:00Z"));
     expect(await run(whatsapp(), "passToTeam")).toEqual({ ok: true, status: "The team was told. It's outside opening hours, so tell the customer someone from the team will get back to them once the business is open, and that they can write here again then." });

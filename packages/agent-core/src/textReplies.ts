@@ -227,7 +227,9 @@ function keepKnownAddresses(text: string, known: Pick<KnownWebAddresses, "find">
   for (const address of writtenAddresses(text, (domain) => BARE_SITE_DOMAINS.has(domain))) {
     const given = known.find(address.written);
     if (!given) removed += 1;
-    kept += text.slice(from, address.start) + (given ?? "");
+    // A phone reads an asterisk, or a letter or mark such as a Chinese one, right after an address as part of the link, so a space ends it.
+    const space = given && /[^\s!-)+-~]/.test(text.charAt(address.end)) ? " " : "";
+    kept += text.slice(from, address.start) + (given ?? "") + space;
     from = address.end;
   }
   return { text: kept + text.slice(from), removed };

@@ -19,20 +19,24 @@ export const WHATSAPP_OPT_OUT = "When the customer asks not to get messages from
 export const WHATSAPP_VOICE_NOTE = "On WhatsApp, what a message marks as [file] is often a voice note, which you can't listen to. When it matters to your answer, say so and ask them to write it instead.";
 
 /** Words in one of WhatsApp's marks, or bare when they hold an address: a mark against one would be read as part of it. */
-const marked = (mark: string, words: string): string => (writtenAddresses(words).length ? words : `${mark}${words}${mark}`);
+const marked = (mark: string, words: string): string => {
+  const inner = ownMarks(words);
+  return writtenAddresses(inner).length ? inner : `${mark}${inner}${mark}`;
+};
+
+/** WhatsApp's own marks, which the model was asked for, kept unless they hold an address. */
+const ownMarks = (text: string): string => text.replace(/(^|[\s(])([*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s).,!?:;])/gm, (_, before: string, mark: string, words: string) => `${before}${marked(mark, words)}`);
 
 /** What Markdown marks, in WhatsApp's own marks: *bold*, a heading too, _italics_, ~struck~ and lists with a hyphen. */
 function whatsappMarks(reply: string): string {
-  return markdownLines(reply, (line) => {
+  const marks = markdownLines(reply, (line) => {
     const heading = line.replace(/^\s{0,3}#{1,6}\s+/, "");
     return heading === line ? line.replace(/^(\s*)[*+\u2022]\s+/, "$1- ") : `**${heading.replace(/\*\*/g, "").trim()}**`;
   })
     .replace(/(\*\*\*|___)(?=\S)([^\n]*?\S)\1/g, (_, __, words: string) => marked("*", marked("_", words)))
     .replace(/(\*\*|__)(?=\S)([^\n]*?\S)\1/g, (_, __, words: string) => marked("*", words))
-    .replace(/~~(?=\S)([^\n]*?\S)~~/g, (_, words: string) => marked("~", words))
-    // WhatsApp's own marks, which the model was asked for, stay unless they hold an address.
-    .replace(/(^|[\s(])([*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s).,!?:;])/gm, (_, before: string, mark: string, words: string) => `${before}${marked(mark, words)}`)
-    .replace(/\bmailto:/gi, "");
+    .replace(/~~(?=\S)([^\n]*?\S)~~/g, (_, words: string) => marked("~", words));
+  return ownMarks(marks).replace(/\bmailto:/gi, "");
 }
 
 /** What starts a conversation's first reply when the model left half of it out: who answers, and that a person is a message away. */
@@ -53,17 +57,24 @@ const AI_NAME_ELSEWHERE = new RegExp([
   String.raw`(?<!\p{Script=Latin})AI[ -]?(?!\p{Script=Latin})\p{L}`, // before a word in other letters than Latin
   "एआई|ਏਆਈ|人工智能|人工知能|인공지능|الذكاء الاصطناعي",
 ].join("|"), "u");
-/** A person's name, but not "in person", which is about a visit, or "personal". */
+/** How whoever writes speaks of itself, such as "I'm" or "you're chatting with", which an answer about an AI the business sells doesn't. */
+const SPEAKS_FOR_ITSELF = new RegExp([
+  String.raw`(?<!\p{L})(?:I['\u2019]?m|I am|this is|you['\u2019]ve reached|(?:chatting|speaking|talking) (?:with|to))(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:je suis|vous (?:discutez|parlez) avec|soy|est\u00E1 (?:chateando|hablando) con|ja sam|\u0458\u0430 \u0441\u0430\u043C|ich bin|sou|sono|\u044F)(?!\p{L})`,
+  "मैं|ਮੈਂ|です|입니다|我是|أنا",
+].join("|"), "iu");
+/** A person's name, but not "in person", which is about a visit, "personal", or a person who only counts, as in "$20 a person" or "each person". */
 const PERSON_NAME = new RegExp([
-  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|en|di) )person(?:a|ne)?(?!\p{L})`, // English, French, Spanish, German, Italian
-  String.raw`(?<!\p{L})(?:human|humain|uman|osob|čov[ej]|mensch|mitarbeiter|pessoa|людин|особ|человек|людьми|сотрудник)`,
+  String.raw`(?<!\p{L})(?<!(?<!\p{L})(?:in|en|di|per|par|por|pro|each|one|another|no|not a|y a|\d an?) )person(?:a|ne)?(?!\p{L})`, // English, French, Spanish, German, Italian
+  String.raw`(?<!\p{L})(?:someone (?:from|on) (?:the|our) team|a (?:team|staff) member|quelqu['\u2019]un|un membre de (?:l['\u2019]|notre )\u00E9quipe|alguien)(?!\p{L})`,
+  String.raw`(?<!\p{L})(?:human(?!e| resources)|humain|uman|osob|čov[ej]|mensch|mitarbeiter|pessoa|людин|особ|человек|людьми|сотрудник)`,
   "व्यक्ति|इंसान|ਵਿਅਕਤੀ|ਇਨਸਾਨ|担当者|スタッフ|사람|상담원|직원|真人|人工客服|شخص|إنسان|موظف",
 ].join("|"), "iu");
 
 /** Whether a first reply's start says both by itself: that an AI answers, and that a person can. An AI's name alone isn't enough: the business may sell or use one. */
 function introduces(reply: string): boolean {
   const start = reply.slice(0, 300).replace(/[*_~]/g, "");
-  return (namesAi(reply) || AI_NAME_ELSEWHERE.test(start)) && PERSON_NAME.test(start);
+  return (namesAi(reply) || AI_NAME_ELSEWHERE.test(start)) && SPEAKS_FOR_ITSELF.test(start) && PERSON_NAME.test(start);
 }
 
 const WHATSAPP_FORM: ReplyForm = {

@@ -107,6 +107,11 @@ describe("the addresses a call may show", () => {
     expect(foundWebAddresses(result)[1]!.what).toBe(`Written in "Booking": ${text.slice(0, 15 + "www.maple.example.com/book".length + 80)}…`);
   });
 
+  it("end where Chinese, Japanese, Korean, Hindi or Arabic goes on without a space", () => {
+    const text = "\u8868\u683C\uFF1Ahttps://docs.maple.example.com/form\u3002\u9884\u7EA6\uFF1Awww.maple.example.com/book\u3002";
+    expect(foundWebAddresses({ outcome: "found", matches: [{ title: "Forms", text }] }).map((found) => found.url)).toEqual(["https://docs.maple.example.com/form", "https://www.maple.example.com/book"]);
+  });
+
   it("take no longer for a long run of text than a short one", () => {
     const long = `https://${"a".repeat(50_000)}`;
     const started = performance.now();

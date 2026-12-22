@@ -53,8 +53,29 @@ describe("toWhatsAppText", () => {
       expect(toWhatsAppText(`Here is the form: ${mark}${form}${mark}`, { known: addresses }), mark).toMatchObject({ text: `Here is the form: ${form}`, removedAddresses: 0 });
       expect(toWhatsAppText(`${mark}[The form](${form})${mark}, or ask us.`, { known: addresses }), mark).toMatchObject({ text: `The form ${form}, or ask us.`, removedAddresses: 0 });
     }
+    // Marks inside marks.
+    expect(toWhatsAppText(`*_${form}_* or *the _${form}_ form*`, { known: addresses })).toMatchObject({ text: `${form} or the ${form} form`, removedAddresses: 0 });
+    expect(toWhatsAppText("See *_made-up.com_*, or *_ours_*.", { known: addresses })).toMatchObject({ text: "See, or *_ours_*.", removedAddresses: 1 });
+    // Bold that WhatsApp doesn't read as bold, or that runs over two lines.
+    expect(toWhatsAppText(`Form:*${form}* or **the form:\n${form}**`, { known: addresses })).toMatchObject({ text: `Form:*${form} * or **the form:\n${form} **`, removedAddresses: 0 });
     // Two marks on one line stay two.
     expect(toWhatsAppText("It's *Saturday* or *Sunday*, _not_ Monday.").text).toBe("It's *Saturday* or *Sunday*, _not_ Monday.");
+  });
+
+  it("keeps an address that a mark or a letter of any language follows without a space, and puts one there so a phone ends the link", () => {
+    const form = "https://maple.example.com/new-patient-form";
+    const addresses = new KnownWebAddresses(demoSnapshot);
+    // Read the same way in the business's own words.
+    addresses.addToolResult(`\u8868\u683C\uFF1A${form}\u3002`);
+    for (const [before, after] of [
+      ["\u8BF7\u5728\u8FD9\u91CC\u586B\u5199\uFF1A", "\u3002"], ["\u8BF7\u586B\u5199\u8868\u683C\uFF08", "\uFF09\u3002"], ["\u8BF7\u8BBF\u95EE", "\u586B\u5199\u8868\u683C\u3002"], // Chinese
+      ["\u300C", "\u300D\u3092\u3054\u89A7\u304F\u3060\u3055\u3044\u3002"], ["", "\uC5D0\uC11C \uC791\uC131\uD574 \uC8FC\uC138\uC694."], // Japanese, Korean
+      ["\u092B\u093C\u0949\u0930\u094D\u092E: ", "\u0964"], ["\u0627\u0644\u0646\u0645\u0648\u0630\u062C: ", "\u060C \u0634\u0643\u0631\u0627."], // Hindi, Arabic
+      ["Fill in \u201C", "\u201D before you come."], ["Voir \u00AB", "\u00BB."], ["See ", "\u2026"], ["Fill in ", "\u2014it takes a minute."], ["The form: ", "\u{1F600}"],
+    ]) {
+      expect(toWhatsAppText(`${before}${form}${after}`, { known: addresses })).toMatchObject({ text: `${before}${form} ${after}`, removedAddresses: 0 });
+      expect(toWhatsAppText(`${before}https://made-up.com/x${after}`, { known: addresses })).toMatchObject({ text: `${before}${after}`, removedAddresses: 1 });
+    }
   });
 
   it("starts a first reply that didn't say it's an AI with who answers, and that a person is a message away", () => {
@@ -70,6 +91,15 @@ describe("toWhatsAppText", () => {
       "You can ask for a person at any time. We're open until 5.",
       "Yes, the AI receptionist can book into Google Calendar. Would you like to try it?",
       "Oui, la r\u00E9ceptionniste IA r\u00E9pond en fran\u00E7ais. Voulez-vous l'essayer?",
+      "Yes! Maple is an AI receptionist for your business. It books appointments and hands over to a human when needed.",
+      "S\u00ED, la recepcionista con IA contesta sus llamadas y pasa a una persona cuando hace falta.",
+      "Hi, I'm Maple Clinic's AI assistant. The tasting menu is $85 per person, or $20 a person at lunch.",
+      "Hi, I'm Maple Clinic's AI assistant. Is it for you or another person? Each person needs a form.",
+      "Bonjour, je suis l'assistant IA de Maple Clinic. C'est 85 $ par personne, et il n'y a personne le dimanche.",
+      "\u00A1Hola! Soy el asistente de IA de Maple Clinic. El men\u00FA cuesta 85 $ por persona.",
+      "Hallo! Ich bin der KI-Assistent von Maple Clinic. Das Men\u00FC kostet 85 $ pro Person.",
+      "Hi, I'm the Maple Humane Society's AI assistant. We're open until 5.",
+      "Hi, I'm Maple Human Resources' AI assistant. We're open until 5.",
     ]) expect(label("en", reply), reply).toMatchObject({ text: `You're chatting with Maple Clinic's AI assistant. You can ask for a person at any time.\n\n${reply}`, labeled: true });
   });
 
@@ -92,7 +122,15 @@ describe("toWhatsAppText", () => {
       pa: "\u0A38\u0A24 \u0A38\u0A4D\u0A30\u0A40 \u0A05\u0A15\u0A3E\u0A32! \u0A2E\u0A48\u0A02 Maple Clinic \u0A26\u0A3E AI \u0A38\u0A39\u0A3E\u0A07\u0A15 \u0A39\u0A3E\u0A02\u0964 \u0A24\u0A41\u0A38\u0A40\u0A02 \u0A15\u0A26\u0A47 \u0A35\u0A40 \u0A15\u0A3F\u0A38\u0A47 \u0A35\u0A3F\u0A05\u0A15\u0A24\u0A40 \u0A28\u0A3E\u0A32 \u0A17\u0A71\u0A32 \u0A15\u0A30 \u0A38\u0A15\u0A26\u0A47 \u0A39\u0A4B\u0964",
     };
     expect(Object.keys(said)).toEqual(expect.arrayContaining([...runtimeLocales]));
-    for (const [language, reply] of Object.entries(said)) {
+    // The first message asked for a person, so the reply says one was told.
+    const told = {
+      told_en: "Hi, I'm Maple Clinic's AI assistant. I've let the team know, and someone from the team will write to you here soon.",
+      member_en: "Hi, I'm Maple Clinic's AI assistant. You can ask for a team member at any time.",
+      member_fr: "Bonjour, je suis l'assistant IA de Maple Clinic. Vous pouvez demander \u00E0 parler \u00E0 un membre de l'\u00E9quipe en tout temps.",
+      told_fr: "Bonjour, je suis l'assistant IA de Maple Clinic. J'ai pr\u00E9venu l'\u00E9quipe, et quelqu'un vous \u00E9crira ici bient\u00F4t.",
+      told_es: "\u00A1Hola! Soy el asistente de IA de Maple Clinic. Ya avis\u00E9 al equipo y alguien le escribir\u00E1 aqu\u00ED pronto.",
+    };
+    for (const [language, reply] of Object.entries({ ...said, ...told })) {
       expect(toWhatsAppText(reply, { aiLabel: { businessName: "Maple Clinic", locale: "en" } }), language).toMatchObject({ text: reply, labeled: false });
     }
   });

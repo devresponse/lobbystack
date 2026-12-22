@@ -89,7 +89,7 @@
       "noPhone": "Ovaj razgovor nema kontakt kome se može pisati na WhatsApp-u.",
       "blocked": "Ovaj kontakt je blokiran, pa ne prima WhatsApp poruke.",
       "optedOut": "Ovaj kontakt je tražio da više ne prima WhatsApp poruke. Moći ćete ponovo da mu pišete kada Vam se javi.",
-      "noSender": "WhatsApp broj Vašeg preduzeća nije povezan, pa ne može da šalje poruke.",
+      "noSender": "WhatsApp broj na koji je ovaj kontakt pisao nije povezan, pa ne možete da mu odgovorite.",
       "rejected": "Ovaj broj ne može da prima WhatsApp poruke.",
       "unsent": "WhatsApp poruka nije mogla da se pošalje."
     },

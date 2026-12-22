@@ -122,6 +122,15 @@ describe("unansweredTexts", () => {
     expect(unansweredTexts([text("K7M3QX", minutesAgo(5)), text("HELP", minutesAgo(4)), row({ direction: "outbound", body: "Reply STOP to opt out.", createdAt: minutesAgo(4) }), text("Price?", minutesAgo(1))])).toEqual(["Price?", "K7M3QX"]);
     expect(unansweredTexts([])).toEqual([]);
   });
+
+  it("finds no words in a file sent alone on WhatsApp, whose name Twilio gives as the message's", () => {
+    const sent = (body: string, channel = "whatsapp") => unansweredTexts([{ ...textWith(body, minutesAgo(1), [{ sid: mediaSid("a1"), contentType: "application/pdf" }]), channel }]);
+    for (const name of ["Estimate 12 May.pdf", "IMG_2041.JPG", "devis.final.docx"]) expect(sent(name), name).toEqual([""]);
+    for (const words of ["Is this covered?", "It came to $10.50", "Here's Estimate.pdf, is it right?", "Read this\nEstimate.pdf"]) expect(sent(words), words).toEqual([words]);
+    // A text's words are the customer's own, and so are a WhatsApp message's that came with no file.
+    expect(sent("Estimate.pdf", "sms")).toEqual(["Estimate.pdf"]);
+    expect(unansweredTexts([{ ...text("Did you get Estimate.pdf", minutesAgo(1)), channel: "whatsapp" }])).toEqual(["Did you get Estimate.pdf"]);
+  });
 });
 
 describe("unansweredPictures", () => {

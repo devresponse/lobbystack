@@ -75,13 +75,16 @@ export function deliveryProviderStatus(status: string, errorCode: string | numbe
   return (normalized === "undelivered" || normalized === "failed") && /^\d+$/.test(code) ? `${normalized}:${code}` : normalized;
 }
 
-/** Why a text failed before it went out, or that a carrier filtered it, read from its provider status. Null for any other text. */
+/** Twilio's word, once it took a WhatsApp message, that the number can't get any: it isn't on WhatsApp, or hasn't joined the sandbox. */
+const WHATSAPP_REJECTED = /^(?:failed|undelivered):(?:63003|63015|63024)$/;
+
+/** Why a text failed before it went out, or that a carrier filtered it or WhatsApp refused it, read from its provider status. Null for any other text. */
 export function smsFailureReason(providerStatus: string | null | undefined): SmsFailureReason | null {
   if (providerStatus === `undelivered:${CARRIER_FILTERED_ERROR_CODE}` || providerStatus === `failed:${CARRIER_FILTERED_ERROR_CODE}`) return "filtered";
   if (providerStatus?.endsWith(`:${WHATSAPP_WINDOW_ERROR_CODE}`)) return "window_closed";
   // 21408: the business's Twilio account isn't allowed to text that country.
   if (providerStatus === "rejected:21408") return "region_blocked";
-  if (providerStatus?.startsWith("rejected:")) return "rejected";
+  if (providerStatus?.startsWith("rejected:") || WHATSAPP_REJECTED.test(providerStatus ?? "")) return "rejected";
   if (providerStatus === "unsent" || providerStatus?.startsWith("unsent:")) return "unsent";
   const held = providerStatus?.startsWith("held:") ? providerStatus.slice("held:".length) : "";
   return SMS_HOLD_REASONS.has(held) ? held as SmsHoldReason : null;

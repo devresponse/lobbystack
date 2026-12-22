@@ -68,6 +68,20 @@ describe.skipIf(!client)("reading a WhatsApp message to answer", () => {
     });
   });
 
+  it("leaves a file sent alone to the team, and answers once the customer asks something about it", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const from = vancouverNumber();
+      const { messageId } = await shop.receive({ from, body: "Estimate.pdf", media: [{ sid: `ME${"1".repeat(32)}`, contentType: "application/pdf" }], replies: true });
+      expect(decide(await loadWork(tx, shop, messageId!))).toEqual({ answer: false, reason: "media_only", alert: "today" });
+      await tx.update(messages).set({ createdAt: minutesAgo(1) }).where(eq(messages.id, messageId!));
+      const question = await shop.receive({ from, body: "Is this price right?", replies: true });
+      const work = await loadWork(tx, shop, question.messageId!);
+      expect(decide(work)).toEqual({ answer: true });
+      expect(work.history).toEqual([{ role: "user", content: "Estimate.pdf [file]" }, { role: "user", content: "Is this price right?" }]);
+    });
+  });
+
   it("answers nobody without a WhatsApp number that's online, though the business can text", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx, { sender: "offline" });

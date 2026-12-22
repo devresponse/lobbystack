@@ -2,6 +2,7 @@ import { and, eq, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 
 import { contacts, conversationSessions, conversations, enqueueOutbox, messages, providerEvents, smsConsentEvents, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { brandLinks, contactEmailFor, deliveryProviderStatus, failedSmsProviderStatus, isTerminalTwilioMessageStatus, mapTwilioStatusToMessageStatus, normalizeTwilioMessageStatus, shouldApplyMessageStatusTransition, smsFailureReason, TEXT_CHANNELS, type SmsFailure, type SmsHoldReason, type TextChannel, type TextMedia } from "@lobbystack/shared";
+import { logEvent } from "@lobbystack/telemetry/node";
 
 import { deploymentAppName } from "./branding";
 import { findOrCreateContactByPhone, setContactBlockInTransaction } from "./contacts";
@@ -378,7 +379,7 @@ const whatsappHoldMessages: Partial<Record<SmsHoldReason, string>> = {
   no_phone: "This chat has no contact to write to on WhatsApp.",
   blocked: "This contact is blocked, so they don't get messages.",
   opted_out: "This contact asked for no more WhatsApp messages, so you can't write to them there until they write again.",
-  no_sender: "This business's WhatsApp number isn't connected, so it can't send messages there.",
+  no_sender: "The WhatsApp number this contact wrote to isn't connected, so you can't reply there.",
 };
 
 /** The refusal of a team member's text, or WhatsApp message, that can't reach the contact, with the reason in its code: "sms_opted_out". */
@@ -525,7 +526,11 @@ export async function updateSmsDeliveryStatus(
     }
     // Twilio's callback can come before the sending job records that it took the text.
     if (current.direction === "outbound" && textWentOut(current.status, nextStatus)) await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "text.sent", resourceId: current.id });
-    if (nextStatus === "failed" || nextStatus === "undelivered") await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id, channel: current.channel });
+    if (nextStatus === "failed" || nextStatus === "undelivered") {
+      await queueSmsFailedAlertInTransaction(tx, { businessId: input.businessId, messageId: current.id, channel: current.channel });
+      // A WhatsApp number is the operator's, who hears of one that Meta locked (Twilio's 63051) nowhere else.
+      if (current.channel === "whatsapp") logEvent("warn", "ops.twilio.whatsapp_undelivered", { businessId: input.businessId, messageId: current.id, providerStatus });
+    }
     if (current.aiGenerated && smsFailureReason(providerStatus) === "filtered") await textReplyFilteredInTransaction(tx, { businessId: input.businessId, conversationId: current.conversationId, replyMessageId: current.id });
     // Twilio sends no failed text, so a reply of the receptionist's it failed gives back its segments.
     if (nextStatus === "failed" && current.aiGenerated) await settleTextReplyMessageInTransaction(tx, { businessId: input.businessId, replyMessageId: current.id, segments: 0 });

@@ -82,6 +82,30 @@ describe.skipIf(!client)("a team member's reply in a WhatsApp chat", () => {
     });
   });
 
+  it("is refused when another number has replaced the one the customer wrote to, until they write to the new one", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const from = vancouverNumber();
+      const { messageId } = await shop.receive({ from });
+      const [chat] = await shop.conversations();
+      await tx.update(messages).set({ createdAt: minutesAgo(HOUR) }).where(eq(messages.id, messageId!));
+      const replacement = vancouverNumber();
+      await tx.update(whatsappSenders).set({ e164: replacement }).where(eq(whatsappSenders.businessId, shop.businessId));
+      // WhatsApp counts its 24 hours for the number they wrote to, and would refuse the new one's message.
+      await expect(shop.write(chat!.id)).rejects.toMatchObject({ status: 409, code: "sms_no_sender" });
+      await shop.receive({ from, to: replacement, body: "Is this the new number?" });
+      expect(await shop.send(await shop.write(chat!.id))).toMatchObject({ ok: true, to: `whatsapp:${from}`, from: `whatsapp:${replacement}` });
+    });
+  });
+
+  it("says the number isn't connected, not that the 24 hours are over, when both are so", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx, { sender: "offline" });
+      const chat = await shop.chat({ at: minutesAgo(25 * HOUR) });
+      await expect(shop.write(chat.conversationId)).rejects.toMatchObject({ status: 409, code: "sms_no_sender" });
+    });
+  });
+
   it("leaves texts as they were: a customer who left WhatsApp can still be texted, from the business's phone number", async () => {
     await run(async (tx) => {
       const shop = await seedWhatsAppShop(tx, { sender: "none" });
@@ -149,6 +173,21 @@ describe.skipIf(!client)("what becomes of a WhatsApp message", () => {
       expect(await shop.alerts()).toEqual(["WhatsApp delivery failed"]);
       const [alert] = await tx.select({ kind: operatorNotificationDeliveries.eventKind }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, shop.businessId));
       expect(alert).toEqual({ kind: "smsFailed" });
+    });
+  });
+
+  it("tells the operator Twilio's reason for one that didn't get there, which only they can act on, as when Meta locked the number", async () => {
+    await run(async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const lines: string[] = [];
+      const warn = vi.spyOn(console, "warn").mockImplementation((line) => { lines.push(String(line)); });
+      const [locked, read] = [await sent(tx, shop, "SMlocked"), await sent(tx, shop, "SMfine")];
+      expect(await read.report("read")).toBe(true);
+      expect(await locked.report("failed", "63051")).toBe(true);
+      // The same report again changes nothing, so it says nothing.
+      expect(await locked.report("failed", "63051")).toBe(false);
+      warn.mockRestore();
+      expect(lines.map((line) => JSON.parse(line) as unknown)).toEqual([{ level: "warn", message: "ops.twilio.whatsapp_undelivered", businessId: shop.businessId, messageId: locked.messageId, providerStatus: "failed:63051" }]);
     });
   });
 

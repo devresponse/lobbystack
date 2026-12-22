@@ -64,6 +64,16 @@ describe("smsFailureReason", () => {
     expect(smsFailureReason(deliveryProviderStatus("undelivered", "63016"))).toBe("window_closed");
   });
 
+  it("knows a number that can't get WhatsApp messages, which Twilio may say only once it took the message", () => {
+    for (const code of ["63003", "63015", "63024"]) {
+      expect(smsFailureReason(failedSmsProviderStatus({ rejected: Number(code) })), code).toBe("rejected");
+      expect(smsFailureReason(deliveryProviderStatus("failed", code)), code).toBe("rejected");
+      expect(smsFailureReason(deliveryProviderStatus("undelivered", code)), code).toBe("rejected");
+    }
+    // The number is fine: Twilio sent too fast, or the business's own number is locked.
+    for (const code of ["63018", "63051"]) expect(smsFailureReason(deliveryProviderStatus("failed", code)), code).toBeNull();
+  });
+
   it("has no reason for a text the carrier failed, or one Twilio still has", () => {
     expect(smsFailureReason("failed")).toBeNull();
     expect(smsFailureReason("undelivered")).toBeNull();

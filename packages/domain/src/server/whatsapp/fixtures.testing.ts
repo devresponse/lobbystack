@@ -143,15 +143,16 @@ export type WhatsAppShop = Awaited<ReturnType<typeof seedWhatsAppShop>>;
 export function inboundWhatsApp(businessId: string, number: string, message: TestWhatsAppMessage): Parameters<typeof receiveInboundWhatsApp>[1] {
   const from = parseWhatsAppAddress(whatsappAddress(message.from));
   if (!from) throw new Error(`Not a WhatsApp customer: ${message.from}`);
+  const providerMessageId = message.sid ?? `SM${randomUUID().replaceAll("-", "")}`;
   return {
     businessId,
-    providerMessageId: message.sid ?? `SM${randomUUID().replaceAll("-", "")}`,
+    providerMessageId,
     from,
     ...(message.userId ? { userId: message.userId } : {}),
     ...(message.profileName ? { profileName: message.profileName } : {}),
     to: message.to ?? number,
     body: message.body ?? "Do you take new patients?",
-    payload: {},
+    payload: { To: whatsappAddress(message.to ?? number), MessageSid: providerMessageId },
     ...(message.media ? { media: message.media } : {}),
     replies: message.replies ?? false,
   };

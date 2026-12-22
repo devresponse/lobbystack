@@ -1,6 +1,6 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 
-import { contacts, conversations, messages, type DatabaseTransaction } from "@lobbystack/db";
+import { contacts, conversations, messages, providerEvents, type DatabaseTransaction } from "@lobbystack/db";
 import { whatsappAddress, whatsappWindowOpen, type SmsHoldReason } from "@lobbystack/shared";
 
 import { onlineWhatsAppNumberInTransaction } from "./senders";
@@ -23,13 +23,16 @@ export async function whatsappReachInTransaction(tx: DatabaseTransaction, input:
   const party = contact?.phone ?? contact?.userId;
   if (!contact || !party) return held("no_phone");
   if (contact.blockedAt) return held("blocked");
-  const [last] = await tx.select({ at: messages.createdAt }).from(messages)
+  const [last] = await tx.select({ at: messages.createdAt, to: sql<string | null>`${providerEvents.payload}->>'To'` }).from(messages)
+    .leftJoin(providerEvents, and(eq(providerEvents.provider, "twilio"), eq(providerEvents.providerEventId, messages.providerMessageId)))
     .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "inbound"), eq(messages.channel, "whatsapp")))
     .orderBy(desc(messages.createdAt)).limit(1);
   if (contact.optedOutAt && !input.complianceReply && !(last && last.at > contact.optedOutAt)) return held("opted_out");
-  if (!whatsappWindowOpen(last?.at)) return held("window_closed");
+  // The 24 hours are the number's they wrote to: one linked in its place since would be refused, until they write to it.
   const from = await onlineWhatsAppNumberInTransaction(tx, input);
-  return from ? { ok: true, to: whatsappAddress(party), from: whatsappAddress(from) } : held("no_sender");
+  if (!from || (last?.to && last.to !== whatsappAddress(from))) return held("no_sender");
+  if (!whatsappWindowOpen(last?.at)) return held("window_closed");
+  return { ok: true, to: whatsappAddress(party), from: whatsappAddress(from) };
 }
 
 /**

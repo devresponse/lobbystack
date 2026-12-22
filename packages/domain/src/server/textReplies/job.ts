@@ -13,7 +13,7 @@ import { businessSmsNumber } from "../smsSender";
 import { loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
-import { isFirstTextReply, textReplyHistory, unansweredFileCount, unansweredPictures, unansweredTexts, withEarlierReplies, type TextConversationRow, type TextHistoryMessage } from "./history";
+import { isFirstTextReply, textReplyHistory, textWords, unansweredFileCount, unansweredPictures, unansweredTexts, withEarlierReplies, type TextConversationRow, type TextHistoryMessage } from "./history";
 import type { TextMediaFile } from "../textMedia";
 import { handToTeamInTransaction } from "./handOff";
 import { teamTextToContactSince } from "./teamTexts";
@@ -144,7 +144,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         channel,
         mode: await loadTextReplyModeInTransaction(tx, { businessId: input.businessId, channel }),
         receptionistAnswers: await answeringReceptionistAnswersInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId }),
-        text: { body: text.body, createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length, wordsSinceReply: unansweredTexts(reading).some((body) => body.trim() !== "") },
+        text: { body: textWords(text), createdAt: text.createdAt, hasMedia: input.hasMedia || files.length > 0, pictures: files.filter((file) => isReadableTextPicture(file.contentType)).length, wordsSinceReply: unansweredTexts(reading).some((body) => body.trim() !== "") },
         newerText: customerWroteAgain(later),
         automationState: conversation.automationState,
         texterPhone,

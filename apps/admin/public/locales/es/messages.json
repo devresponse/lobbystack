@@ -89,7 +89,7 @@
       "noPhone": "Esta conversación no tiene ningún contacto a quien escribir por WhatsApp.",
       "blocked": "Este contacto está bloqueado, así que no recibe mensajes de WhatsApp.",
       "optedOut": "Este contacto pidió no recibir más mensajes de WhatsApp. Podrá escribirle de nuevo cuando vuelva a escribirle a usted.",
-      "noSender": "El número de WhatsApp de su negocio no está conectado, así que no puede enviar mensajes por ahí.",
+      "noSender": "El número de WhatsApp al que escribió este contacto no está conectado, así que no puede responderle por ahí.",
       "rejected": "Este número no puede recibir mensajes de WhatsApp.",
       "unsent": "No se pudo enviar el mensaje de WhatsApp."
     },

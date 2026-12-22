@@ -42,6 +42,8 @@ The sandbox needs no approval from Meta: it lends a shared number, +1 415 523 88
 5. **Point its messages at the admin.** With **Edit Sender**, set the webhook for incoming messages to `https://<your address>/api/webhooks/twilio/whatsapp` with `POST` *(the field's name not confirmed)*. The address must have the same origin as `TWILIO_SMS_WEBHOOK_URL`, which the admin checks Twilio's signature against. Delivery statuses need nothing: each message names `TWILIO_STATUS_CALLBACK_URL` itself.
 6. **Switch it on.** Set `AI_WHATSAPP_REPLIES_ENABLED=true` on the admin and the worker. Then an owner or admin turns on **Answer WhatsApp** in **AI settings**.
 
+**Keep the number in use.** Meta locks a number with no traffic for about 30 days, and then nothing goes in or out of it ([Twilio's error 63051](https://www.twilio.com/docs/api/errors/63051)). LobbyStack only ever answers on WhatsApp, so a number nobody writes to stays silent. Register one shortly before you switch answers on, and write to it from your own phone at least once a month, so that it answers. A locked number has to be registered again, from step 3.
+
 **When a number goes back to Twilio,** its link has to go with it, since whoever gets it next could be another business. A number LobbyStack gives back itself, after a change, a release or a plan's end, is unlinked as it goes, and the worker's log warns you to delete its sender in Twilio's console. A deleted business takes its link with it, without that warning. Before you release one in Twilio's console by hand, unlink it ([release a number](../deployment/guide/part-7-operations.md#721-buy-change-and-release-numbers)).
 
 ## Who gets an answer
@@ -52,7 +54,7 @@ The team gets **New message needs a reply** instead when:
 
 - the deployment's switch, **Answer WhatsApp** or the receptionist's own **Answer its texts** is off
 - the customer's number is outside Canada and the US, or they [hide it](#contacts)
-- the message is only a voice note or a file, or only a picture where the receptionist doesn't [look at pictures](sms.md#let-the-receptionist-read-pictures)
+- the message is only a voice note or a file, or only a picture where the receptionist doesn't [look at pictures](sms.md#let-the-receptionist-read-pictures). Twilio gives a document's file name as the message's words, which don't count as any
 - the message came blank, as those of someone who has disappearing messages on do ([Twilio's list of what comes blank](https://help.twilio.com/articles/19191283763355-Why-Am-I-Receiving-Blank-Inbound-WhatsApp-Messages-)); **Messages** says so in place of the words
 - the team has the chat, or the customer opted out and wrote again
 - the message is more than 10 minutes old when its turn comes, a cap is reached, the month's replies are used up, or the reply failed
@@ -77,6 +79,7 @@ WhatsApp lets a business write freely for 24 hours after a customer's last messa
 
 - The receptionist always answers inside the window, since its job drops a message older than 10 minutes.
 - In **Messages**, a chat whose window closed says so in place of the reply box, and the customer's next message opens it again.
+- The window belongs to the number the customer wrote to. After another number takes its place, a chat can't be answered until the customer writes to the new one, and **Messages** says the number isn't connected.
 - A reply that was still waiting when the window closed fails with the reason instead of waiting (`whatsappReachInTransaction`), as does one Twilio refuses with error 63016.
 
 ## Contacts
@@ -84,7 +87,7 @@ WhatsApp lets a business write freely for 24 hours after a customer's last messa
 WhatsApp gives each customer an ID for the business and, unless they hide it behind a username, their phone number. A contact is found by either (`packages/domain/src/server/whatsapp/contacts.ts`):
 
 - **With a number,** the customer is the same contact as when they call or text. The profile name fills a contact's empty name and never replaces one. A name set to blank characters counts as none.
-- **Without one,** they are a contact known by their WhatsApp ID. The team answers them, and so can't call or text them. When a later message brings their number, it goes on that contact, or, when another contact has the number already, that one takes over the WhatsApp chats, a block and an opt-out, and the name the team gave if it had none. The audit row `contact.whatsapp_joined` says which contact they came from and whether it brought a block or an opt-out. The one left behind stays in **Contacts** without a number, since an appointment or a file may still point to it.
+- **Without one,** they are a contact known by their WhatsApp ID. The team answers them, and so can't call or text them. The v1 API refuses to put a phone number on such a contact (409): it would get the customer's replies, and pass for proof of who they are. A number they mention goes on a contact of its own. When a later message brings their number, it goes on that contact, or, when another contact has the number already, that one takes over the WhatsApp chats, a block and an opt-out, and the name the team gave if it had none. The audit row `contact.whatsapp_joined` says which contact they came from and whether it brought a block or an opt-out. The one left behind stays in **Contacts** without a number, since an appointment or a file may still point to it.
 - **Blocking a contact** covers WhatsApp too: what they write is saved, nobody is alerted, and nothing goes out to them.
 
 ## Opt out
@@ -121,7 +124,7 @@ Each change leaves an audit row, `contact.whatsapp_opted_out` or `contact.whatsa
 | The job decides, shows typing, writes and saves | `apps/worker/src/textReplies.ts`, `packages/domain/src/server/textReplies/`, `packages/agent-core/src/whatsappReplies.ts` |
 | The reply goes out, and its statuses come back | `sms.send`, then `/api/webhooks/twilio/status` |
 
-The numbers are in `whatsapp_senders`; `contacts` keeps the WhatsApp ID, profile name and opt-out; `text_reply_settings.whatsapp_mode` keeps **Answer WhatsApp**. Log lines about a WhatsApp message are the texts', `text_reply.*`, with `channel: "whatsapp"`.
+The numbers are in `whatsapp_senders`; `contacts` keeps the WhatsApp ID, profile name and opt-out; `text_reply_settings.whatsapp_mode` keeps **Answer WhatsApp**. Log lines about answering a WhatsApp message are the texts', `text_reply.*`, with `channel: "whatsapp"`. The admin adds two of WhatsApp's own, `ops.twilio.whatsapp_unlinked` and `ops.twilio.whatsapp_undelivered` ([when something goes wrong](#check-it-on-a-deployment)).
 
 ## Know how much it takes
 
@@ -138,5 +141,5 @@ The rule for more: a copy answers its slots times 60, divided by the seconds a r
 
 - **A message never reached Messages:** Twilio's **Debugger** shows what the admin answered. 401 means the signature didn't match: check that the sender's webhook and `TWILIO_SMS_WEBHOOK_URL` have the same origin, and `TWILIO_AUTH_TOKEN`. 400 means the admin couldn't read a field, such as the addresses of texts sent to WhatsApp's address by mistake, and its log's `ops.twilio.webhook_invalid` names the field. 200 with nothing in **Messages** means no active business has that number, which the admin's log says with `ops.twilio.whatsapp_unlinked` and the message's SID: link it, or see what a business has with `pnpm whatsapp-sender show`.
 - **It arrived and nobody answered:** look for `text_reply.quiet` in the worker's log with the message's ID, whose `reason` is one of those under [who gets an answer](#who-gets-an-answer). `allowance_used` on a first message means the business is on Free.
-- **A reply failed:** **Messages** says why. Twilio's error 63007 means the number isn't an online sender, 63015 that the phone hasn't joined the sandbox, 63016 that the window closed, and 63003 or 63024 that the customer isn't on WhatsApp.
+- **A reply failed:** **Messages** says why when the customer can't get WhatsApp messages, the window closed, or the number they wrote to isn't connected. For the rest, find Twilio's code in the admin's log line `ops.twilio.whatsapp_undelivered`, in the worker's `job.failed` when Twilio refused the message at once, or on the message's page in Twilio's **Monitor** > **Logs** > **Messaging**. 63007 means the number isn't an online sender, 63051 that Meta [locked it](#register-the-number), 63015 that the phone hasn't joined the sandbox, 63016 that the window closed, and 63003 or 63024 that the customer isn't on WhatsApp.
 - `pnpm text:eval --channel whatsapp` plays the scripted customers over WhatsApp against the real text model ([testing](sms-replies-testing.md)).

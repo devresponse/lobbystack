@@ -79,13 +79,24 @@ export function isFirstTextReply(rows: ReadonlyArray<TextConversationRow>, now: 
   return replies.some((row) => row.sentByUserId !== null && row.createdAt.getTime() > lastAi.createdAt.getTime());
 }
 
+const FILE_NAME = /^[^\n]+\.(?:pdf|docx?|xlsx?|pptx?|rtf|txt|csv|odt|ods|odp|pages|numbers|key|zip|jpe?g|png|gif|webp|heic|tiff?|mp[34]|m4a|mov)$/i;
+
 /**
- * The texts the next reply answers, newest first: the customer's since the
- * receptionist or the team last texted them, without keywords. A keyword's
- * automatic reply answers nothing they asked, so it ends nothing.
+ * The words of a customer's message. A file sent alone on WhatsApp has none:
+ * Twilio gives its name as the message's
+ * (https://help.twilio.com/articles/360017961894).
+ */
+export function textWords(row: Pick<TextConversationRow, "channel" | "body" | "media">): string {
+  return row.channel === "whatsapp" && textMediaList(row.media).length > 0 && FILE_NAME.test(row.body.trim()) ? "" : row.body;
+}
+
+/**
+ * The words of the texts the next reply answers, newest first: the customer's
+ * since the receptionist or the team last texted them, without keywords. A
+ * keyword's automatic reply answers nothing they asked, so it ends nothing.
  */
 export function unansweredTexts(rows: ReadonlyArray<TextConversationRow>): string[] {
-  return unansweredRows(rows).map((row) => row.body);
+  return unansweredRows(rows).map(textWords);
 }
 
 /** The customer's texts since the receptionist or the team last texted them, newest first, without keywords. */

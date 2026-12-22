@@ -5,6 +5,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { webhookEndpoints, webhookEvents } from "@lobbystack/db";
 import { apiTextSchema, apiWebhookEventSchemas } from "@lobbystack/shared";
 
+import { updateContactForApi } from "../publicApi/operations";
 import { getTextForApi } from "../publicApi/texts";
 import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
 import { markSmsSent, updateSmsDeliveryStatus } from "../sms";
@@ -64,6 +65,23 @@ describe.skipIf(!client)("WhatsApp messages in the v1 API", () => {
       const chat = await shop.chat({ from: whatsappUserId(), at: minutesAgo(3) });
       await asWorker(tx);
       expect(await getTextForApi({ db: shop.db }, { businessId: shop.businessId, apiKeyId: randomUUID() }, chat.messageId)).toMatchObject({ channel: "whatsapp", contact_id: chat.contactId, contact_phone: null });
+    });
+  });
+
+  it("refuses a number typed in for a customer who hides theirs, which would get their replies and pass for proof of who they are", async () => {
+    await rollbackTest(client!, async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      const update = async (contactId: string, input: Parameters<typeof updateContactForApi>[3]) => {
+        await asWorker(tx);
+        return await updateContactForApi({ db: shop.db }, { businessId: shop.businessId, apiKeyId: randomUUID() }, contactId, input);
+      };
+      const hidden = await shop.chat({ from: whatsappUserId() });
+      await expect(update(hidden.contactId, { name: "Lee", phone: vancouverNumber() })).rejects.toMatchObject({ status: 409, code: "conflict", message: "This contact hides their number on WhatsApp. Create another contact for the phone number." });
+      expect(await update(hidden.contactId, { name: "Lee" })).toMatchObject({ name: "Lee", phone: null });
+      expect(await shop.send(await shop.write(hidden.conversationId))).toMatchObject({ ok: true, to: `whatsapp:${hidden.from}` });
+      // Anyone else's can still change.
+      const [shown, phone] = [await shop.chat(), vancouverNumber()];
+      expect(await update(shown.contactId, { phone })).toMatchObject({ phone });
     });
   });
 });

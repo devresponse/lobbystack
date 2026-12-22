@@ -1833,6 +1833,11 @@ export async function updateContactForApi(context: DomainContext, caller: ApiCal
   if (!Object.keys(patch).length) throw invalidRequest("Send at least one field to update.");
   try {
     return await inBusiness(context, caller, async (tx) => {
+      // On WhatsApp the phone says who writes and where the reply goes, so for a contact known by an ID there only WhatsApp gives one.
+      if (patch.phone !== undefined) {
+        const [hidden] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId), isNull(contacts.phone), isNotNull(contacts.whatsappUserId))).limit(1).for("update");
+        if (hidden) throw conflict("This contact hides their number on WhatsApp. Create another contact for the phone number.");
+      }
       const [row] = await tx.update(contacts).set({ ...patch, updatedAt: new Date() }).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId))).returning({ id: contacts.id });
       if (!row) throw notFound("Contact");
       await audit(tx, caller, { eventType: "api.contact.updated", entityType: "contact", entityId: row.id, payload: { fields: Object.keys(patch) } });

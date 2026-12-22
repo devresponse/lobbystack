@@ -654,6 +654,7 @@ Every line about a call carries its IDs: `callId`, `sessionId` (the GPT-Live ses
 | `ops.live.webhook_refused` | admin | Since fork PR #181, a call's delivery from OpenAI was refused, with the `reason`. `signature` usually means `OPENAI_WEBHOOK_SECRET` isn't the webhook's secret ([7.18](#718-rotate-secrets-and-keys)), and `detail` gives the SDK's reason. `headers` is a request that isn't OpenAI's |
 | `ops.twilio.webhook_invalid` | admin | Since fork PR #181, a text or delivery report Twilio signed whose fields the admin couldn't read, with their names and the message SID ([7.17](#717-emails-or-texts-not-going-out)) |
 | `ops.twilio.whatsapp_unlinked` | admin | On `develop/WhatsApp`, a WhatsApp message to a number no active business has, with its message SID: nobody sees it. Link the number ([7.21](#connect-a-whatsapp-number)) |
+| `ops.twilio.whatsapp_undelivered` | admin | On `develop/WhatsApp`, a WhatsApp message Twilio took and couldn't deliver, with the `businessId`, the `messageId` and, in `providerStatus`, Twilio's code, such as `failed:63051` for a number that Meta locked ([what the codes mean](../../features/whatsapp.md#check-it-on-a-deployment)) |
 | `ops.resend.webhook_invalid` | admin | Since fork PR #181, an email event Resend signed that the admin couldn't read, with the fields' names and the `svix-id` |
 | `[admin] exception:` with `twilio.sms`, `twilio.status`, `resend.webhook` or `live.webhook` | admin | Since fork PR #181, a webhook delivery failed. Its `errorId` is the one in the admin's answer, which the provider's log keeps |
 
@@ -1344,7 +1345,7 @@ On `develop/WhatsApp`, a business answers on WhatsApp from a number that the ope
    pnpm whatsapp-sender link --business <business ID> --number +15815550123 --display-name "<the name Meta approved>"
    ```
 
-   It prints the business and its number. A number another business has is refused. A business has one, so linking another takes the first one's place.
+   It prints the business and its number. A number another business has is refused. A business has one, so linking another takes the first one's place. WhatsApp's 24 hours count for each number, so a customer who wrote to the old one can be answered only once they write to the new one, and **Messages** says so in their chat.
 4. In that business's **AI settings**, **Answer WhatsApp** should now show, once `AI_WHATSAPP_REPLIES_ENABLED` is `true` on the admin.
 
 - Twilio stops a sender, or the number leaves: `pnpm whatsapp-sender link … --status offline` keeps the link while nothing goes out: messages still arrive, and a chat in **Messages** says the number isn't connected. `unlink` ends the link. The chats stay in **Messages** either way.

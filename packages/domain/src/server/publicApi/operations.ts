@@ -1838,7 +1838,8 @@ export async function updateContactForApi(context: DomainContext, caller: ApiCal
         const [hidden] = await tx.select({ id: contacts.id }).from(contacts).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId), isNull(contacts.phone), isNotNull(contacts.whatsappUserId))).limit(1).for("update");
         if (hidden) throw conflict("This contact hides their number on WhatsApp. Create another contact for the phone number.");
       }
-      const [row] = await tx.update(contacts).set({ ...patch, updatedAt: new Date() }).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId))).returning({ id: contacts.id });
+      // A name cleared for good takes the WhatsApp profile's with it, which would name them again.
+      const [row] = await tx.update(contacts).set({ ...patch, ...(patch.name === null ? { whatsappProfileName: null } : {}), updatedAt: new Date() }).where(and(eq(contacts.businessId, caller.businessId), eq(contacts.id, contactId))).returning({ id: contacts.id });
       if (!row) throw notFound("Contact");
       await audit(tx, caller, { eventType: "api.contact.updated", entityType: "contact", entityId: row.id, payload: { fields: Object.keys(patch) } });
       const contact = await loadContactResource(tx, caller.businessId, row.id);

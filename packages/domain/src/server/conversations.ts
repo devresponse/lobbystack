@@ -8,7 +8,7 @@ import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBillingPlan } from "./contentRetentionPolicy";
 import { resolveCallOutcome } from "./callOutcome";
 import { queueCallTranscriptEmailsInTransaction } from "./callTranscriptEmails";
-import { findOrCreateContactByPhone } from "./contacts";
+import { findOrCreateContactByPhone, nameContactInTransaction } from "./contacts";
 import { buildConversationSessionSummary, extractCallerContext, normalizeCallSummaryLocale, sanitizeGeneratedCallerName, type CallSummaryLocale, type ConversationTranscriptTurn, type GeneratedCallSummary } from "./conversationSummary";
 import { queueMessageTranslationInTransaction, queueTranslationInTransaction, saveCallTranslationsInTransaction, type TranslationOutcome } from "./conversationTranslations";
 import type { DomainContext } from "./context";
@@ -130,9 +130,7 @@ export async function finalizeConversationSession(
     const session = existing ?? (await tx.insert(conversationSessions).values({ businessId: input.businessId, conversationId: call.conversationId, callId: input.callId, channel: "voice", status: "open", startedAt: call.startedAt }).onConflictDoNothing({ target: conversationSessions.callId, where: sql`${conversationSessions.callId} is not null` }).returning({ id: conversationSessions.id }))[0];
     if (!session) return { finalized: false };
     await tx.update(conversationSessions).set({ status: "closed", closedAt: now, lastMessageAt: now, summaryGeneratedAt: new Date(), summaryKind: summary.kind, summary, updatedAt: new Date() }).where(and(eq(conversationSessions.id, session.id), eq(conversationSessions.businessId, input.businessId)));
-    if (call.contactId && callerName) {
-      await tx.update(contacts).set({ name: callerName, updatedAt: new Date() }).where(and(eq(contacts.id, call.contactId), eq(contacts.businessId, input.businessId), sql`${contacts.name} is null`));
-    }
+    if (call.contactId && callerName) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: call.contactId, name: callerName });
     const summaryText = summary.kind === "summary" ? summary.summary : summary.kind === "message_taking" ? summary.summary : undefined;
     await tx.update(conversations).set({ ...closedConversation(new Date()), ...(summaryText ? { summary: summaryText } : {}), revision: sql`${conversations.revision} + 1` }).where(and(eq(conversations.id, call.conversationId), eq(conversations.businessId, input.businessId)));
     await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "conversation", aggregateId: call.conversationId, dedupeKey: `conversation:${call.conversationId}:finalized:${session.id}`, payload: { type: "conversation.updated", entityId: call.conversationId } });

@@ -81,7 +81,7 @@ const article: HelpArticle = {
     "A contact with a phone number or email can only be deleted when it has no calls, conversations or appointments, so your history stays complete. Contacts that came from a call, a text or a booking always have one.",
     "A **Web caller** or **Phone caller** contact holds nothing but its calls, so deleting it deletes them too, for good, with their transcripts, recordings and summaries. Your usage and bill stay the same. It stays while it has an appointment.",
     "One phone number belongs to one contact, so calls and texts from the same number are grouped together. A call from a browser, or from a hidden number, has no number to group by, so each one adds its own contact.",
-    "Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves a caller's name after the call when the contact had none.",
+    "Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves the name a caller gives when the contact had none, or only the name of a WhatsApp profile.",
     "The list updates by itself when a call ends or a message comes in.",
     "With several AI agents, the list shows the contacts of every receptionist together. It has no receptionist filter, and a contact doesn't say which receptionist it talked to.",
   ],

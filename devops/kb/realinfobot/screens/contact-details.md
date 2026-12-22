@@ -43,7 +43,7 @@ Each card shows the service, the staff member and a status: **Confirmed**, or **
 
 On the **Details** tab. A dash means nothing is saved.
 
-- **Name**: The contact's name. The receptionist saves a caller's name after a call when the contact has none, and a contact that starts with a booking or a website visitor's details gets the name given there.
+- **Name**: The contact's name. The receptionist saves the name a caller gives on a call or for a booking when the contact has none. A contact that starts on WhatsApp shows the customer's profile name there until they give one, and a contact that starts with a website visitor's details gets the name given there.
 - **Phone**: The phone number the contact called or texted from, or gave when booking.
 - **Email**: The contact's email, such as one a website visitor filled in.
 - **Timezone**: The contact's own time zone, when an app connected to your business saved one.

@@ -74,7 +74,7 @@ The columns of the list. They show what is on record and can't be edited.
 
 ## Good to know about the Contacts screen (continued)
 
-- Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves a caller's name after the call when the contact had none.
+- Contact details can't be changed on this screen. They come from calls, texts, chats and bookings: for example, the receptionist saves the name a caller gives when the contact had none, or only the name of a WhatsApp profile.
 - The list updates by itself when a call ends or a message comes in.
 - With several AI agents, the list shows the contacts of every receptionist together. It has no receptionist filter, and a contact doesn't say which receptionist it talked to.
 

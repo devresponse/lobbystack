@@ -2,12 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { auditLogs, businesses, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, webhookEndpoints, webhookEvents, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, businesses, businessHours, calls, contacts, conversations, conversationSessions, entryLinks, messages, phoneNumbers, providerEvents, receptionistProfiles, services, staff, transcripts, webhookEndpoints, webhookEvents, type DatabaseTransaction } from "@lobbystack/db";
 import { TEXT_REPLY_DELAY_MS } from "@lobbystack/shared";
 
-import { readConversationThreadInTransaction } from "../conversations";
+import { bookAppointment } from "../booking";
+import { finalizeConversationSession, readConversationThreadInTransaction } from "../conversations";
 import { encryptWebhookSecret, generateWebhookSecret } from "../publicApi/webhookTransport";
-import { asOwner, inboundWhatsApp, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
+import { asOwner, asWorker, inboundWhatsApp, minutesAgo, rollbackTest, seedWhatsAppShop, vancouverNumber, whatsappTestClient, whatsappUserId } from "./fixtures.testing";
 import { whatsappOptedOutInTransaction } from "./reach";
 import { receiveInboundWhatsApp } from "./receive";
 
@@ -159,6 +160,51 @@ describe.skipIf(!client)("whose WhatsApp message it is", () => {
     await tx.update(contacts).set({ name: "Samantha Park" }).where(eq(contacts.businessId, shop.businessId));
     await shop.receive({ from: customer, userId, profileName: "Sammy" });
     expect(await shop.contacts()).toEqual([expect.objectContaining({ name: "Samantha Park", profileName: "Sammy" })]);
+  }));
+
+  it("takes the name a customer books under over their profile's, and never over one the team gave", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const [service] = await tx.insert(services).values({ businessId: shop.businessId, name: "Cleaning", slug: "cleaning", durationMinutes: 30 }).returning({ id: services.id });
+    await tx.insert(staff).values({ businessId: shop.businessId, name: "Dr. Lee", timezone: "America/Vancouver" });
+    await tx.insert(businessHours).values(Array.from({ length: 7 }, (_, dayOfWeek) => ({ businessId: shop.businessId, dayOfWeek, openMinutes: 0, closeMinutes: 1439 })));
+    const day = new Date(Date.now() + 3 * 86_400_000).toISOString().slice(0, 10);
+    /** The name on the appointment a customer books as Ana Lopez. */
+    const book = async (contactPhone: string, hour: number) => {
+      await asWorker(tx);
+      const { contactId } = await bookAppointment({ db: shop.db }, { businessId: shop.businessId, serviceId: service!.id, startsAt: `${day}T${hour}:00:00Z`, timezone: "America/Vancouver", contactPhone, contactName: "Ana Lopez", sourceChannel: "whatsapp" });
+      return (await shop.contacts()).find((row) => row.id === contactId)?.name;
+    };
+    const [boss, blank, regular] = [vancouverNumber(), vancouverNumber(), vancouverNumber()];
+    await shop.receive({ from: boss, profileName: "Big Boss \u{1F60E}" });
+    await shop.receive({ from: blank });
+    await shop.receive({ from: regular, profileName: "Annie" });
+    await tx.update(contacts).set({ name: "Annie Lopez, VIP" }).where(eq(contacts.phone, regular));
+    expect(await book(boss, 17)).toBe("Ana Lopez");
+    expect(await book(blank, 18)).toBe("Ana Lopez");
+    expect(await book(regular, 19)).toBe("Annie Lopez, VIP");
+    // Their next message leaves the name they gave.
+    await shop.receive({ from: boss, profileName: "Big Boss \u{1F60E}" });
+    expect((await shop.contacts()).find((row) => row.phone === boss)).toMatchObject({ name: "Ana Lopez", profileName: "Big Boss \u{1F60E}" });
+  }));
+
+  it("takes the name a caller gives on a call over their profile's", test(async (tx) => {
+    const shop = await seedWhatsAppShop(tx);
+    const name = async (contactId: string) => (await shop.contacts()).find((row) => row.id === contactId)?.name;
+    const call = async (contactId: string) => {
+      const [conversation] = await tx.insert(conversations).values({ businessId: shop.businessId, contactId, channel: "voice" }).returning({ id: conversations.id });
+      const [row] = await tx.insert(calls).values({ businessId: shop.businessId, conversationId: conversation!.id, contactId, providerCallId: `rtc_${randomUUID()}`, transport: "phone", status: "completed", startedAt: minutesAgo(3), endedAt: minutesAgo(1) }).returning({ id: calls.id });
+      await tx.insert(transcripts).values({ businessId: shop.businessId, callId: row!.id, sequence: 1, speaker: "caller", text: "Hi, my name is Ana Lopez.", final: true });
+      await asWorker(tx);
+      await finalizeConversationSession({ db: shop.db }, { businessId: shop.businessId, callId: row!.id, generated: { summary: "Asked about hours.", callerName: "Ana Lopez" } });
+      await asOwner(tx);
+    };
+    await shop.receive({ from: vancouverNumber(), profileName: "Big Boss" });
+    const [boss] = await shop.contacts();
+    await call(boss!.id);
+    expect(await name(boss!.id)).toBe("Ana Lopez");
+    await tx.update(contacts).set({ name: "Annie" }).where(eq(contacts.id, boss!.id));
+    await call(boss!.id);
+    expect(await name(boss!.id)).toBe("Annie");
   }));
 
   it("takes a profile name nobody can see as none, so the contact shows by their number", test(async (tx) => {

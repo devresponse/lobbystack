@@ -68,6 +68,23 @@ describe.skipIf(!client)("WhatsApp messages in the v1 API", () => {
     });
   });
 
+  it("forgets a customer's profile name when their name is cleared, as someone who asks for their data to go wants", async () => {
+    await rollbackTest(client!, async (tx) => {
+      const shop = await seedWhatsAppShop(tx);
+      await shop.receive({ from: vancouverNumber(), profileName: "Ana \u{1F338}" });
+      const [ana] = await shop.contacts();
+      expect(ana).toMatchObject({ name: "Ana \u{1F338}", profileName: "Ana \u{1F338}" });
+      const update = async (input: Parameters<typeof updateContactForApi>[3]) => {
+        await asWorker(tx);
+        await updateContactForApi({ db: shop.db }, { businessId: shop.businessId, apiKeyId: randomUUID() }, ana!.id, input);
+        return (await shop.contacts())[0];
+      };
+      // Another name leaves the profile's on file, which tells one a person gave.
+      expect(await update({ name: "Ana Lopez" })).toMatchObject({ name: "Ana Lopez", profileName: "Ana \u{1F338}" });
+      expect(await update({ name: null })).toMatchObject({ name: null, profileName: null });
+    });
+  });
+
   it("refuses a number typed in for a customer who hides theirs, which would get their replies and pass for proof of who they are", async () => {
     await rollbackTest(client!, async (tx) => {
       const shop = await seedWhatsAppShop(tx);

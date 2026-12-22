@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, ilike, isNotNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { appointments, auditLogs, calls, contacts, conversations, enqueueOutbox, messages, searchPattern, services, smsConsentEvents, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 
@@ -7,8 +7,14 @@ import { contactHistoryInTransaction, deleteCallInTransaction, isCallerOnlyConta
 import { contactPasscodeStatusInTransaction } from "./contactPasscodes";
 import type { DomainContext } from "./context";
 
+/** Names a contact as they said on a call or for a booking, unless they have a name. Their WhatsApp profile's isn't one, since people set it to anything. */
+export async function nameContactInTransaction(tx: DatabaseTransaction, input: { businessId: string; contactId: string; name: string }): Promise<void> {
+  await tx.update(contacts).set({ name: input.name, updatedAt: new Date() }).where(and(eq(contacts.id, input.contactId), eq(contacts.businessId, input.businessId), or(isNull(contacts.name), eq(contacts.name, contacts.whatsappProfileName))));
+}
+
 /**
- * The business's contact for this phone, created when missing. A text and a
+ * The business's contact for this phone, created when missing, and named when
+ * a name is given and they have none (nameContactInTransaction). A text and a
  * call (or two texts) from a new number can race here: the second insert waits
  * on the unique (business_id, phone) index, does nothing, and reads the row the
  * first one committed instead of failing the whole request.
@@ -17,12 +23,14 @@ export async function findOrCreateContactByPhone(tx: DatabaseTransaction, input:
   const columns = { id: contacts.id, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt };
   const find = async () => (await tx.select(columns).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.phone, input.phone))).limit(1))[0];
   const found = await find();
-  if (found) return { contact: found, created: false };
-  const [inserted] = await tx.insert(contacts).values({ businessId: input.businessId, phone: input.phone, name: input.name }).onConflictDoNothing().returning(columns);
-  if (inserted) return { contact: inserted, created: true };
-  const raced = await find();
-  if (!raced) throw new Error("Contact could not be created.");
-  return { contact: raced, created: false };
+  if (!found) {
+    const [inserted] = await tx.insert(contacts).values({ businessId: input.businessId, phone: input.phone, name: input.name }).onConflictDoNothing().returning(columns);
+    if (inserted) return { contact: inserted, created: true };
+  }
+  const contact = found ?? await find();
+  if (!contact) throw new Error("Contact could not be created.");
+  if (input.name) await nameContactInTransaction(tx, { businessId: input.businessId, contactId: contact.id, name: input.name });
+  return { contact, created: false };
 }
 
 /** Where a block or unblock came from, kept in its audit row. */

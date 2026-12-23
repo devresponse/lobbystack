@@ -37,7 +37,7 @@ The **Webhooks** card leads to the screen that sends events to your own systems.
 
 - **Google Calendar dialog**: Shows a warning when the connection needs attention, titled **Needs attention** or **Reconnect required**, with **Refresh** to try the sync again while the account is still connected. Below it you choose the **Google calendar**. At the bottom, **Disconnect** removes the connection and **Reconnect Google** signs in to Google again. If no account is connected yet, the dialog shows **Connect Google** instead. When the card says **Unavailable**, the dialog only says why the connection can't sync and offers **Disconnect**.
 - **Outlook Calendar dialog**: The same as the Google Calendar dialog, for the connected Microsoft account: a warning when the connection needs attention, the **Outlook calendar** to receive bookings, **Disconnect** and **Reconnect Microsoft**, or **Connect Microsoft** when no account is connected.
-- **Cal.com and Calendly dialogs**: Show the account that is connected and, under **Services**, each of your services with a list to choose where it books: in the app, or in one of the account's event types, with its length. Event types the app can't book are listed, greyed out, with the reason. **Save** keeps the choices you changed. At the bottom, **Disconnect** removes the connection and **Reconnect Cal.com** or **Reconnect Calendly** signs in again. When the card says **Unavailable**, the dialog only says why and offers **Disconnect**.
+- **Cal.com and Calendly dialogs**: Show the account that is connected and, under **Services**, each of your services with a list to choose where it books: in the app, or in one of the account's event types, with its length. Event types the app can't book are listed, greyed out, with the reason. **Save** keeps the choices you changed. At the bottom, **Disconnect** removes the connection once you confirm it, and **Reconnect Cal.com** or **Reconnect Calendly** signs in again. When the card says **Unavailable**, the dialog only says why and offers **Disconnect**.
 
 ## What you see on the Integrations screen (continued)
 
@@ -111,7 +111,7 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 ## How to disconnect Cal.com or Calendly, on the Integrations screen
 
 1. Select the button on the card to open the dialog.
-2. Select **Disconnect**. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.
+2. Select **Disconnect**, then **Disconnect** again in the question that opens. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.
 3. If you later cancel one of those bookings in the app, cancel it in Cal.com or Calendly too: the app can't reach it there any more, so its **Calendar** column on the **Appointments** screen shows **Failed**.
 4. If one of them is cancelled in Cal.com or Calendly later, cancel it on the **Appointments** screen too, so its time opens again.
 

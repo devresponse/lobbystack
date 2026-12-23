@@ -123,6 +123,25 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     expect(JSON.parse(String(calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")[0]![1]!.body))).toEqual({ links: [{ serviceId: CLEANING, eventTypeId: null }] });
   });
 
+  it("asks before it disconnects a scheduler, since every service's link goes with it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = setup({ calcom: true }, [calcom]);
+    await screen.findByText("integrations.scheduler.linkedNone");
+    await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toContain("integrations.scheduler.disconnectConfirmDescription");
+    await user.click(within(question).getByRole("button", { name: "integrations.scheduler.disconnectCancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toEqual([]);
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   it("marks a scheduler that refused LobbyStack's access, and offers Reconnect", async () => {
     setup({ calcom: true }, [{ ...calcom, status: "error", lastError: "Cal.com needs to be connected again." }]);
     expect((await screen.findByRole("alert")).textContent).toContain("integrations.scheduler.needsAttention");
@@ -139,6 +158,7 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     expect(within(dialog).queryByRole("button", { name: "integrations.scheduler.reconnect" })).toBeNull();
     expect(calls(fetchMock, `/api/schedulers/${CONNECTION}/links`)).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
     await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toHaveLength(1));
     await waitFor(() => telemetryRef.current!.expectEvent("web.integration.calendar_disconnect_completed", { businessId: "business", provider: "calcom", scope: "business" }));
     expect(notify.success).toHaveBeenCalledWith("integrations.scheduler.disconnectedSuccess");

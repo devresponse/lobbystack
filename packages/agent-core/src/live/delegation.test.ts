@@ -240,6 +240,8 @@ describe("live delegation", () => {
       await vi.advanceTimersByTimeAsync(5_000);
 
       expect(timings).toMatchObject([{ failed: true, answer: expect.stringContaining(line) }, { failed: false }]);
+      // A package emailed beside the booking isn't in the list, so nothing else is told as not done.
+      expect(timings[0]!.answer).toContain("It may not have done anything else the caller asked for.");
       expect(lastPrompt()).toContain(known);
     });
 

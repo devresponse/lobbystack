@@ -14,7 +14,7 @@ export function succeeded(output: unknown): boolean {
 /** What a request that failed had done by then, for the caller to hear, or undefined when it had changed nothing. */
 export function doneBeforeFailing(steps: Results): string | undefined {
   const done = steps.flatMap((step) => step.toolResults).filter((result) => ACTION_TOOLS.has(result.toolName) && succeeded(result.output));
-  return done.length ? fitToAppend(`The backend did what follows, then stopped before it could say so. Anything else the caller asked for isn't done.\n${done.map((result) => `- ${result.toolName}: ${JSON.stringify(result.output)}`).join("\n")}`) : undefined;
+  return done.length ? fitToAppend(`The backend did what follows, then stopped before it could say so. It may not have done anything else the caller asked for.\n${done.map((result) => `- ${result.toolName}: ${JSON.stringify(result.output)}`).join("\n")}`) : undefined;
 }
 
 // What a quiet progress note tells GPT-Live a tool did while the caller's

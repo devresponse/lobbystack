@@ -148,20 +148,28 @@ describe("verifying a cancellation", () => {
 describe("cancelAppointment", () => {
   const cancel = { appointmentId: "apt_1", verificationId: "ver_1", finalConfirmation: true };
   const cancelled = { ok: true, appointmentId: "apt_1", startsAt: "2026-10-06T14:00:00.000Z", status: "canceled" };
+  // What the agent gets: the time in the business's timezone, as GPT-Live words it itself when the text AI fails.
+  const told = { ...cancelled, startsAt: "2026-10-06T10:00:00.000-04:00" };
 
   it("says a text is coming when the caller gets texts", async () => {
     vi.mocked(cancelForCaller).mockResolvedValueOnce({ ...cancelled, smsConsentOnFile: "subscribed" } as never);
-    await expect(tools().run("cancelAppointment", cancel)).resolves.toEqual({ ...cancelled, smsConsentOnFile: "subscribed", textConfirmation: "The caller will get a text confirming the cancellation." });
+    await expect(tools().run("cancelAppointment", cancel)).resolves.toEqual({ ...told, smsConsentOnFile: "subscribed", textConfirmation: "The caller will get a text confirming the cancellation." });
     expect(cancelForCaller).toHaveBeenCalledWith(expect.anything(), { businessId: demoSnapshot.businessId, callerPhone, ...cancel, callId: "call_1" });
   });
 
   it.each(["declined", "opted_out", "not_asked"] as const)("promises no text when the answer on file is %s", async (smsConsentOnFile) => {
     vi.mocked(cancelForCaller).mockResolvedValueOnce({ ...cancelled, smsConsentOnFile } as never);
-    await expect(tools().run("cancelAppointment", cancel)).resolves.toEqual({ ...cancelled, smsConsentOnFile });
+    await expect(tools().run("cancelAppointment", cancel)).resolves.toEqual({ ...told, smsConsentOnFile });
   });
 
   it("promises nothing when the business can't text the caller", async () => {
     vi.mocked(cancelForCaller).mockResolvedValueOnce({ ...cancelled, smsConsentOnFile: "subscribed" } as never);
-    await expect(tools({ snapshot: { contactChannels: {} } }).run("cancelAppointment", cancel)).resolves.toEqual(cancelled);
+    await expect(tools({ snapshot: { contactChannels: {} } }).run("cancelAppointment", cancel)).resolves.toEqual(told);
+  });
+
+  it("says why nothing was cancelled", async () => {
+    const refused = { ok: false, reason: "The appointment could not be verified." };
+    vi.mocked(cancelForCaller).mockResolvedValueOnce(refused as never);
+    await expect(tools().run("cancelAppointment", cancel)).resolves.toEqual(refused);
   });
 });

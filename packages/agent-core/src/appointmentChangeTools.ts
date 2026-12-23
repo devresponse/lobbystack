@@ -11,6 +11,7 @@ import {
 } from "@lobbystack/domain";
 import { isTextChannel, normalizeAppointmentChangePolicy, type AppointmentChangePolicy, type BookingMode } from "@lobbystack/shared";
 import { tool, type ToolSet } from "ai";
+import { DateTime } from "luxon";
 import { z } from "zod";
 
 import type { AgentToolContext } from "./tools";
@@ -129,7 +130,9 @@ export function createAppointmentChangeTools(context: AgentToolContext, shared: 
           finalConfirmation: z.boolean(),
         }),
         execute: async (input) => {
-          const result = withConsentOnFile(await cancelForCaller(domain, { businessId, callerPhone, ...input, ...(context.callId ? { callId: context.callId } : {}) }));
+          const cancelled = await cancelForCaller(domain, { businessId, callerPhone, ...input, ...(context.callId ? { callId: context.callId } : {}) });
+          // In the business's timezone, as the other results give their times: GPT-Live words this one itself when the request fails afterwards (live/progress.ts).
+          const result = withConsentOnFile(cancelled.ok ? { ...cancelled, startsAt: DateTime.fromISO(cancelled.startsAt, { zone: timezone }).toISO()! } : cancelled);
           return "smsConsentOnFile" in result && result.smsConsentOnFile === "subscribed" ? { ...result, textConfirmation: "The caller will get a text confirming the cancellation." } : result;
         },
       });

@@ -83,7 +83,7 @@ const includedLineKeys = ["voiceSeconds", "receptionists", "outboundCallAttempts
  * textRepliesEnabled), and only for a plan that includes some.
  */
 export function includedLines(included: BillingPlanOffer["included"] | undefined, t: (key: string, options?: Record<string, unknown>) => string, locale = "en", textReplies = false): Array<{ key: typeof includedLineKeys[number]; text: string }> {
-  const count = (value: number | null | undefined, key: string) => value === null || value === undefined ? t(`billing.currentPlan.${key}Custom`) : t(`billing.currentPlan.${key}`, { count: value });
+  const count = (value: number | null | undefined, key: string) => value === null || value === undefined ? t(`billing.currentPlan.${key}Custom`) : t(`billing.currentPlan.${key}`, { count: value, amount: value.toLocaleString(intlLocale(locale)) });
   const voice = included?.voiceSeconds;
   const storage = included?.knowledgeStorageBytes;
   const text: Record<typeof includedLineKeys[number], () => string> = {

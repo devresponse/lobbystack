@@ -1,6 +1,6 @@
 # The Webhooks screen in the AlloPlace app
 
-Send finished calls, bookings, messages taken, new contacts, survey responses and info package emails to your own systems as they happen, and check each delivery in a log.
+Send finished calls, bookings, messages taken, new contacts, survey responses and package emails to your own systems as they happen, and check each delivery in a log.
 
 - Where to find it: Sidebar > Manage > Integrations > Manage on the Webhooks card
 - Who can use it: Only owners and admins can see and manage webhooks. Everyone else sees a message saying so, and for them the **Manage** button on the **Webhooks** card is greyed out.
@@ -10,7 +10,7 @@ Also known as: webhook endpoint, callbacks, event notifications, HTTP POST, sign
 
 ## What the Webhooks screen is for
 
-A webhook tells another system about something that just happened in your business. When a call ends, an appointment is booked, moved or cancelled, your AI receptionist takes a message, a new contact is added, a survey response ends or joins a cohort, or an info package is emailed to someone, the app sends the details to an address you choose, such as your CRM, an automation tool or your own server.
+A webhook tells another system about something that just happened in your business. When a call ends, an appointment is booked, moved or cancelled, your AI receptionist takes a message, a new contact is added, a survey response ends or joins a cohort, or a package is emailed to someone, the app sends the details to an address you choose, such as your CRM, an automation tool or your own server.
 
 Each address that receives events is an endpoint. You choose which events each endpoint gets, and every request is signed with the endpoint's own secret, so the receiving system can check that it really came from the app.
 
@@ -51,7 +51,7 @@ Each event shows its name, as it appears in requests and in the delivery log, wi
 
 ## Events to send, on the Webhooks screen (continued)
 
-- **An info package was emailed to someone**: Sent as `info_package.sent` when an info package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent. The event shows only where the app offers packages.
+- **A package was emailed to someone**: Sent as `info_package.sent` when a package's email goes out, whether the receptionist sent it during a call or chat or your team sent it by hand. The details name the package and carry the address, the first name, and the call, chat and contact it came from. A test email from the package's editor isn't sent. The event shows only where the app offers packages.
 - **A customer texted you or wrote to you on WhatsApp**: Sent as `text.received` for each text a customer sends, STOP and HELP included, and for each message sent to your business's WhatsApp number, when it has one: `channel` says which it was. The details carry the text with the conversation, contact and receptionist it belongs to.
 - **A text or WhatsApp message went out to a customer**: Sent as `text.sent` once for each text or WhatsApp message to a customer, when it leaves for their phone: the receptionist's replies, your team's, and the fixed answers to words such as STOP. The details say who wrote it. Whether it then reached the phone isn't sent. Appointment confirmations and reminders aren't sent either.
 
@@ -125,7 +125,7 @@ The columns of the table that opens with **Delivery log**.
 
 - A survey response from a call ends once. One from a website chat can end more than once, because a visitor who stopped can go on. Each time it ends, and each time it then joins a cohort, the event is sent again with the same response ID, so the receiving system can keep one record for each response.
 - When a visitor corrects an answer after a chat's survey has ended and no new question comes up, no new event is sent unless the response joins another cohort.
-- An info package's email is sent as an event once, when it goes out. Whether it then arrived, bounced or was marked as spam shows in its status on the **Sent** tab of **Autoresponders**, which the API reads too.
+- A package's email is sent as an event once, when it goes out. Whether it then arrived, bounced or was marked as spam shows in its status on the **Sent** tab of **Autoresponders**, which the API reads too.
 - Endpoints added through the app's API, or by a Zap or a Make scenario, appear here too. A Zap's or scenario's endpoint has a description that starts with `Zapier:` or `Make:`, and deleting it stops that Zap or scenario from receiving events.
 - When a business is handed over to a new owner, the endpoints set up by the person who handed it over, or by a partner, are turned **Off**, without the red warning. Check where each one sends events before you turn it back on.
 - Don't rotate the secret of an endpoint whose description starts with `Zapier:`. The Zap checks each event with the secret it got when it was turned on and ignores events signed with a new one. Turn the Zap off and on again instead, which gives it a new endpoint.

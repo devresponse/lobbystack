@@ -2,7 +2,7 @@
   "page": {
     "intro": "Packages of files and links your receptionist gives to a caller or website visitor who asks for them. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat, and on a call from its call button, it shows the package's download link right in the chat window; on a phone call, or when someone asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
     "introWithTexts": "Packages of files and links your receptionist gives to someone who asks for them on a call, in the website chat or by text. The receptionist offers a package when a conversation matches its \"When to offer\" line. In the website chat, and on a call from its call button, it shows the package's download link right in the chat window, and in a text it adds the link at the end of its reply; on a phone call, or when someone asks for an email, it confirms the person's email address, and the package arrives within minutes with a link to download the files.",
-    "unavailable": "Info packages couldn't be loaded. Reload the page to try again.",
+    "unavailable": "Packages couldn't be loaded. Reload the page to try again.",
     "view": "Show",
     "views": {
       "current": "Packages in use",
@@ -343,7 +343,7 @@
     "recipientLimit": "This address already got as many package emails as it can in a day. Try again tomorrow.",
     "dailyLimit": "Your business already sent as many package emails as it can in a day. Try again tomorrow.",
     "notReady": "The package can't be sent yet: switch it on, and fill in the sending settings.",
-    "emailOff": "This deployment can't send email yet.",
+    "emailOff": "Sending email isn't set up here yet. Contact support.",
     "name": "Give the package a name of up to 80 characters.",
     "items": "A file or link couldn't be saved. Reload the page and try again.",
     "url": "Links must start with https://.",
@@ -366,7 +366,7 @@
     "choosePackage": "Choose a package to send."
   },
   "callEmails": {
-    "title": "Info packages from this call",
+    "title": "Packages from this call",
     "openSent": "Open the Sent tab"
   },
   "send": {

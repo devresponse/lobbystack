@@ -2,7 +2,7 @@ import type { HelpArticle } from "../../types";
 
 const article: HelpArticle = {
   slug: "info-package-editor",
-  title: "Info package editor",
+  title: "Package editor",
   section: "agent",
   summary: "Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a chat or text gives its link, switch it on or pause it, and send a test.",
   screenPaths: ["/agent/packages/{packageId}"],

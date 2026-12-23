@@ -2,7 +2,7 @@
   "page": {
     "intro": "Des lots de fichiers et de liens que votre réceptionniste remet à l'appelant ou au visiteur du site qui les demande. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer ». Dans le chat du site, et pendant un appel lancé depuis son bouton d'appel, elle affiche le lien de téléchargement du lot directement dans la fenêtre du chat; au téléphone, ou quand la personne demande un courriel, elle confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
     "introWithTexts": "Des lots de fichiers et de liens que votre réceptionniste remet à la personne qui les demande au téléphone, dans le chat du site ou par texto. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer ». Dans le chat du site, et pendant un appel lancé depuis son bouton d'appel, elle affiche le lien de téléchargement du lot directement dans la fenêtre du chat, et par texto elle ajoute le lien à la fin de sa réponse; au téléphone, ou quand la personne demande un courriel, elle confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
-    "unavailable": "Impossible de charger les lots d'information. Rechargez la page pour réessayer.",
+    "unavailable": "Impossible de charger les lots. Rechargez la page pour réessayer.",
     "view": "Afficher",
     "views": {
       "current": "Lots en usage",
@@ -354,7 +354,7 @@
     "recipientLimit": "Cette adresse a déjà reçu tous les courriels de lot permis en une journée. Réessayez demain.",
     "dailyLimit": "Votre entreprise a déjà envoyé tous les courriels de lot permis en une journée. Réessayez demain.",
     "notReady": "Le lot ne peut pas encore être envoyé : activez-le et remplissez les paramètres d'envoi.",
-    "emailOff": "Ce déploiement ne peut pas encore envoyer de courriels.",
+    "emailOff": "L'envoi de courriels n'est pas encore configuré ici. Contactez l'assistance.",
     "name": "Donnez au lot un nom de 80 caractères au plus.",
     "items": "Impossible d'enregistrer un fichier ou un lien. Rechargez la page et réessayez.",
     "url": "Les liens doivent commencer par https://.",
@@ -377,7 +377,7 @@
     "choosePackage": "Choisissez un lot à envoyer."
   },
   "callEmails": {
-    "title": "Lots d'information de cet appel",
+    "title": "Lots de cet appel",
     "openSent": "Ouvrir l'onglet Envoyés"
   },
   "send": {

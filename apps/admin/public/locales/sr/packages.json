@@ -2,7 +2,7 @@
   "page": {
     "intro": "Paketi fajlova i linkova koje recepcioner daje pozivaocu ili posetiocu sajta koji ih zatraži. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
     "introWithTexts": "Paketi fajlova i linkova koje recepcioner daje osobi koja ih zatraži u pozivu, u četu na sajtu ili SMS porukom. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa, a u SMS poruci doda link na kraj svog odgovora; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
-    "unavailable": "Informativni paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
+    "unavailable": "Paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
     "view": "Prikaži",
     "views": {
       "current": "Paketi u upotrebi",
@@ -350,7 +350,7 @@
     "recipientLimit": "Ova adresa je već dobila najveći broj imejlova sa paketima za jedan dan. Pokušajte sutra.",
     "dailyLimit": "Vaša firma je već poslala najveći broj imejlova sa paketima za jedan dan. Pokušajte sutra.",
     "notReady": "Paket još ne može da se pošalje: uključite ga i popunite podešavanja slanja.",
-    "emailOff": "Ova instalacija još ne može da šalje imejlove.",
+    "emailOff": "Slanje imejlova ovde još nije podešeno. Obratite se podršci.",
     "name": "Dajte paketu ime od najviše 80 znakova.",
     "items": "Fajl ili link nije mogao da se sačuva. Ponovo učitajte stranicu i pokušajte opet.",
     "url": "Linkovi moraju počinjati sa https://.",
@@ -373,7 +373,7 @@
     "choosePackage": "Izaberite paket za slanje."
   },
   "callEmails": {
-    "title": "Informativni paketi iz ovog poziva",
+    "title": "Paketi iz ovog poziva",
     "openSent": "Otvori karticu Poslato"
   },
   "send": {

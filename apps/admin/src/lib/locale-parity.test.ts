@@ -67,6 +67,15 @@ describe.each(SUPPORTED_LOCALES)("%s app name", (locale) => {
   });
 });
 
+describe("the packages a receptionist gives out", () => {
+  // The menu says Autoresponders and its page packages, so no other screen adds a third name.
+  it("are called packages on every screen, in every language", () => {
+    const thirdName = /info packages?|lots? d['’]information|paquetes? de información|informativn\w+ paket/i;
+    const entries = Object.entries(localeResources).flatMap(([locale, namespaces]) => Object.entries(namespaces).flatMap(([namespace, bundle]) => leafEntries(bundle).map(([key, value]) => `${locale}/${namespace}:${key}: ${value}`)));
+    expect(entries.filter((entry) => thirdName.test(entry))).toEqual([]);
+  });
+});
+
 describe("Serbian", () => {
   it("is written in Latin script only", () => {
     for (const [namespace, bundle] of Object.entries(localeResources.sr)) {

@@ -2,7 +2,7 @@
   "page": {
     "intro": "Paquetes de archivos y enlaces que tu recepcionista entrega a quien llama o visita tu sitio y los pide. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo». En el chat del sitio, y en una llamada desde su botón de llamada, muestra el enlace de descarga del paquete en la ventana del chat; en una llamada telefónica, o cuando la persona pide un correo, confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
     "introWithTexts": "Paquetes de archivos y enlaces que tu recepcionista entrega a quien los pide en una llamada, en el chat del sitio o por mensaje de texto. La recepcionista ofrece un paquete cuando la conversación coincide con su línea «Cuándo ofrecerlo». En el chat del sitio, y en una llamada desde su botón de llamada, muestra el enlace de descarga del paquete en la ventana del chat, y en un mensaje de texto agrega el enlace al final de su respuesta; en una llamada telefónica, o cuando la persona pide un correo, confirma la dirección de correo de la persona y el paquete llega en minutos con un enlace para descargar los archivos.",
-    "unavailable": "No se pudieron cargar los paquetes de información. Vuelve a cargar la página para intentarlo de nuevo.",
+    "unavailable": "No se pudieron cargar los paquetes. Vuelve a cargar la página para intentarlo de nuevo.",
     "view": "Mostrar",
     "views": {
       "current": "Paquetes en uso",
@@ -350,7 +350,7 @@
     "recipientLimit": "Esta dirección ya recibió todos los correos de paquete que puede recibir en un día. Inténtalo mañana.",
     "dailyLimit": "Tu negocio ya envió todos los correos de paquete que puede enviar en un día. Inténtalo mañana.",
     "notReady": "El paquete aún no se puede enviar: actívalo y completa la configuración de envío.",
-    "emailOff": "Esta instalación aún no puede enviar correos.",
+    "emailOff": "El envío de correos aún no está configurado aquí. Contacta con soporte.",
     "name": "Ponle al paquete un nombre de hasta 80 caracteres.",
     "items": "No se pudo guardar un archivo o enlace. Vuelve a cargar la página e inténtalo de nuevo.",
     "url": "Los enlaces deben empezar con https://.",
@@ -373,7 +373,7 @@
     "choosePackage": "Elige un paquete para enviar."
   },
   "callEmails": {
-    "title": "Paquetes de información de esta llamada",
+    "title": "Paquetes de esta llamada",
     "openSent": "Abrir la pestaña Enviados"
   },
   "send": {

@@ -8,7 +8,7 @@ Keep packages of files and links your receptionists email, or give as a link in 
 
 ## What the Autoresponders screen is for
 
-**Autoresponders** is where your info packages are kept. An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files. In the website chat, and on a call from the chat's call button, the receptionist shows the package's download link right in the chat window instead, and emails it only when the person asks for an email. Where the app lets your receptionist answer texts and **Answer texts** is on, someone who asks for a package by text gets its download link at the end of the receptionist's reply in the same way.
+**Autoresponders** is where your packages are kept. A package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files. In the website chat, and on a call from the chat's call button, the receptionist shows the package's download link right in the chat window instead, and emails it only when the person asks for an email. Where the app lets your receptionist answer texts and **Answer texts** is on, someone who asks for a package by text gets its download link at the end of the receptionist's reply in the same way.
 
 Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed. When a chat visitor or someone texting asks for an email, it repeats the typed address and asks whether it's right. On a call it asks the caller to spell the address and reads it back, letter by letter before the @, before it sends.
 
@@ -21,9 +21,9 @@ When a caller asks for a package and doesn't get it, most often because the addr
 ## What you see on the Autoresponders screen
 
 - **Packages and Sent**: The two views at the top. **Packages** shows the library and the sending settings; **Sent** shows every package email. A number beside **Sent** counts the requests waiting for the team.
-- **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without info packages says so instead.
+- **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without packages says so instead, with **View plans** for owners and admins.
 - **Show**: Chooses which packages the list shows: **Packages in use**, the ones that aren't archived, or **Archived packages**.
-- **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes info packages.
+- **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes packages.
 - **Packages table**: One row for each package, the newest first. **Package** shows its name, which opens it, and its "When to offer" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside.
 - **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive**, and **Delete** for a package that never had an email. An archived package's menu has **Restore**, and **Delete** when it never had an email.
 
@@ -148,11 +148,11 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 - Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Problem with package emails** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
 - **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**. When a package someone asked for doesn't arrive, the team gets the **Problem with package emails** alert, at most once a day.
-- Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
+- Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
 ## Why isn't Autoresponders in the sidebar? (Autoresponders screen)
 
-Autoresponders shows only where the app offers info packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.
+Autoresponders shows only where the app offers packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.
 
 ## Why can't I see the New package button? (Autoresponders screen)
 
@@ -176,7 +176,7 @@ The caller asked for a package and the receptionist didn't email it, most often 
 
 ## Why can't I see Send a package? (Autoresponders screen)
 
-Viewers can't send packages, and the button shows only where the app offers info packages. To send from a request, use **Send** on the **Sent** tab or the call's page.
+Viewers can't send packages, and the button shows only where the app offers packages. To send from a request, use **Send** on the **Sent** tab or the call's page.
 
 ## Can a person get a package again? (Autoresponders screen)
 

@@ -2327,6 +2327,16 @@ describe("LiveCallController typed text", () => {
       await vi.advanceTimersByTimeAsync(1_500);
       expect(typedAppends(socket)).toHaveLength(1);
     });
+
+    it("is told when the receptionist greets the caller itself and OpenAI never answers the command", async () => {
+      const { socket, controller } = await greeted(8);
+      await vi.advanceTimersByTimeAsync(500);
+      socket.emit("session.output_transcript.delta", { delta: "Hello!", start_ms: 500, end_ms: 900 });
+      controller.callerTyped("Do you have an opening on Friday?");
+      expect(typedAppends(socket)).toEqual([]);
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(typedAppends(socket)).toEqual([expect.objectContaining({ event_id: "typed_1", content: expect.stringContaining("\"Do you have an opening on Friday?\"") })]);
+    });
   });
 
   // GPT-Live isn't told while the call waits to hang up: the caller check decides first.
@@ -2348,10 +2358,9 @@ describe("LiveCallController typed text", () => {
 
   // The caller's voice places what they say on the session timeline. Without it, text typed after the
   // request that ends the call, or while its answer is on the way, has to count as said after it.
-  it.each(["after", "while"])("counts as said after the request that ends the call, typed %s it's answered by a caller who never spoke", async (when) => {
+  async function endedByTyping(callerDone: NonNullable<LiveCallSetup["callerDone"]>) {
     fakeTimers();
     const holder: { controller?: LiveCallController } = {};
-    const callerDone = vi.fn(async () => false);
     const endCallStep = { toolCalls: [{ toolCallId: "end_1", toolName: "endCall" }], toolResults: [{ toolCallId: "end_1", toolName: "endCall", input: { reason: "caller_finished" }, output: { ok: true } }] };
     const { socket, controller } = setup({ phone: false, callerDone, generate: async ({ onStepEnd }) => {
       await new Promise((resolve) => setTimeout(resolve, 1_000));
@@ -2364,6 +2373,12 @@ describe("LiveCallController typed text", () => {
     await vi.advanceTimersByTimeAsync(4_000);
     controller.callerTyped("that's all, bye");
     socket.emit("session.delegation.created", { delegation: { id: "item_1" }, offset_ms: 5_000 });
+    return { socket, controller };
+  }
+
+  it.each(["after", "while"])("counts as said after the request that ends the call, typed %s it's answered by a caller who never spoke", async (when) => {
+    const callerDone = vi.fn(async () => false);
+    const { socket, controller } = await endedByTyping(callerDone);
     await vi.advanceTimersByTimeAsync(when === "after" ? 1_500 : 800);
     controller.callerTyped("wait, one more thing");
     socket.emit("session.output_transcript.delta", { delta: "Goodbye!", start_ms: 5_700, end_ms: 6_400 });
@@ -2371,6 +2386,26 @@ describe("LiveCallController typed text", () => {
     expect(callerDone).toHaveBeenCalled();
     expect(socket.sent.filter((event) => event.type === "session.close")).toEqual([]);
     expect(typedAppends(socket).some((event) => event.content.includes("\"wait, one more thing\""))).toBe(true);
+  });
+
+  it("has the caller check run again on what a caller who never spoke types while it runs", async () => {
+    const answers: Array<(done: boolean) => void> = [];
+    const callerDone = vi.fn(async (_conversation: string) => await new Promise<boolean>((resolve) => { answers.push(resolve); }));
+    const { socket, controller } = await endedByTyping(callerDone);
+    await vi.advanceTimersByTimeAsync(1_500);
+    controller.callerTyped("thanks a lot");
+    await vi.advanceTimersByTimeAsync(1_200);
+    expect(answers).toHaveLength(1);
+    expect(controller.callerTyped("oh wait, are you open on Sunday?")).toBe("told");
+    // The check says that "thanks a lot" only said goodbye.
+    answers[0]!(true);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(answers).toHaveLength(2);
+    expect(callerDone.mock.lastCall![0]).toContain("are you open on Sunday?");
+    answers[1]!(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(socket.sent.filter((event) => event.type === "session.close")).toEqual([]);
+    expect(typedAppends(socket).some((event) => event.content.includes("are you open on Sunday?"))).toBe(true);
   });
 
   // The visitor's window keeps the text and says that the call ended, so they can send it to the chat.

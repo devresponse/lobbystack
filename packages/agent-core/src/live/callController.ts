@@ -555,8 +555,9 @@ export class LiveCallController {
     // GPT-Live is told of a key pressed as an answer, or of text typed, once the
     // receptionist has stopped speaking, and never while the call is ending,
     // being transferred or waiting to hang up. Text typed then waits for what
-    // comes of it. OpenAI refuses an instruction while a recording plays.
-    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, held: () => this.pendingAppends.has(GREETING_RECORDING) || performance.now() < this.recordingEndsBy, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
+    // comes of it. OpenAI refuses an instruction while a recording plays, and
+    // may never answer for one when the receptionist greets the caller itself.
+    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, held: () => (!this.greetingSpoken && this.pendingAppends.has(GREETING_RECORDING)) || performance.now() < this.recordingEndsBy, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
     this.typedMessages = new TypedMessages({ ...notices, held: () => this.pendingHangup !== undefined || notices.held() });
     // A failed setup ends the call; the worker reports it.
     this.ready.then((setup) => {
@@ -1282,8 +1283,8 @@ export class LiveCallController {
    */
   callerTyped(text: string): "told" | "ending" | "too_many" {
     if (!this.typedMessages.type(text)) return "too_many";
-    // Typed after the request being answered, or the one that ends the call, though no voice places it there.
-    const now = Math.max(this.timelineNow(), (this.pendingHangup?.afterMs ?? this.answering?.offsetMs ?? -1) + 1);
+    // Typed after the request being answered, or the one that ends the call, and after the caller's last words, though no voice places it there.
+    const now = Math.max(this.timelineNow(), (this.pendingHangup?.afterMs ?? this.answering?.offsetMs ?? -1) + 1, this.lastCallerStartMs + 1);
     this.appendTranscript("caller", typedTranscriptNote(text), now, now);
     return this.ending || this.finished ? "ending" : "told";
   }

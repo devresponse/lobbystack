@@ -10,7 +10,7 @@
       "word": "Document Word",
       "image": "Image",
       "file": "Fichier",
-      "link": "Lien"
+      "link": "Page web"
     },
     "expires": "Ces liens fonctionnent jusqu'au {{date}}.",
     "empty": "Il n'y a rien à télécharger pour l'instant. Répondez au courriel pour redemander les documents.",

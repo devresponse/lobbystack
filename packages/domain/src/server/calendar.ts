@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, max, ne, notExists, or, sql } from "drizzle-orm";
 import { assertCertificationCalendar } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
@@ -166,14 +166,15 @@ export async function queueUnsyncedAppointmentSyncs(
       // A copy of a Cal.com or Calendly booking is in the host's calendar already, written by the scheduler.
       notExists(tx.select({ id: schedulerBookings.appointmentId }).from(schedulerBookings).where(and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.businessId, appointments.businessId)))),
     ));
+    const [left] = await tx.select({ at: max(calendarConnections.updatedAt) }).from(calendarConnections).where(and(eq(calendarConnections.businessId, input.businessId), eq(calendarConnections.status, "disconnected")));
     for (const appointment of pending) {
       await enqueueOutbox(tx, {
         topic: "calendar.syncAppointment",
         businessId: input.businessId,
         aggregateType: "appointment",
         aggregateId: appointment.id,
-        // One backfill per connection, so a booking the sync job still skips is not requeued every reconcile.
-        dedupeKey: `appointment:${appointment.id}:calendar:backfill:${input.connectionId}`,
+        // One backfill per connection, and another once the business left a calendar since, so a booking the sync job still skips is not requeued every reconcile.
+        dedupeKey: `appointment:${appointment.id}:calendar:backfill:${input.connectionId}${left?.at ? `:${left.at.toISOString()}` : ""}`,
         payload: { appointmentId: appointment.id, action: "backfill" },
       });
     }

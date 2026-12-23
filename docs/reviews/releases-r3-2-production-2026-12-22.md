@@ -37,7 +37,7 @@ No setting has to be added before either upgrade. The new ones for the queues ([
 - **Ten reviewers, a part each.** AI reviewers who hadn't written the code took the data, info packages, booking, listings, messages, calls, money, the API, security, and the screens as an owner, a visitor and a customer meet them. Each worked on a copy of its own, with a database that `releases/r3`'s own code had filled and this release had upgraded, and showed most faults by running them.
 - **Two rounds of fixes.** Fork PR #381 fixes what reaches people on the day of the upgrade, and fork PR #382 what the switches would have opened, with the screens' faults. Each fix has a test that failed before it.
 - **A second look.** Five more reviewers, new to it all, looked only at the fixes and tried the upgrade again. Then every changed screen was opened in a browser, at a laptop's size and a phone's.
-- **A third look.** One more reviewer, new to it all, read the ten commits that settled the second look, took seven of their fixes out to see the tests fail, and read this page.
+- **A third look.** One more reviewer, new to it all, read the ten commits that settled the second look, took seven of their fixes out to see the tests fail, and read this page. A last one read the commits that settled that look in the same way.
 - **What it can't show.** OpenAI, Twilio, Resend, Polar, Stripe, Google, Microsoft, Cal.com and Calendly were stand-ins, and the browser was Chromium.
 
 ## Know what was found
@@ -79,7 +79,7 @@ Fork PR #382 fixed these before anyone switches them on:
 
 The second look brought 23 more notes, none of which stops the upgrade, and all are settled in fork PR #382. The ones that mattered: a scheduler that never answers could hold up every business's live updates and alerts; a booking confirmed beside a package's link could lose its day and time; a booking that went through could be told as failed; and, on a small phone, the new dialogs' buttons fell off the screen. Two of the notes corrected advice that the first fixes had given.
 
-The third look found nothing that stops the merge, and nine small things. Eight are settled in the same pull request. The ones that mattered: a visit moved or cancelled just before the text AI failed could be told at the wrong hour; and a second person booked in Cal.com or Calendly at a time another host held was cancelled there again, although the dialog told owners how to avoid it. One stays, since nothing is lost: a booking refused while a slow search beside it still ran is told as one that may still go through.
+The third look found nothing that stops the merge, and nine small things. Eight are settled in the same pull request. The ones that mattered: a visit moved or cancelled just before the text AI failed could be told at the wrong hour; and a second person booked in Cal.com or Calendly at a time another host held was cancelled there again, although the dialog told owners how to avoid it. One stays, since nothing is lost: a booking refused while a slow search beside it still ran is told as one that may still go through. The last reviewer found nothing to wait for either. The one alert that could still go missing is settled, and one habit stays: a caller who has 10:00 in Cal.com or Calendly and asks for 10:30 is offered other times when the two would overlap, as with visits booked in LobbyStack.
 
 ### Know what held
 

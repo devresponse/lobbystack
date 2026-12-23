@@ -727,14 +727,14 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(await alerts(tx, businessId)).toHaveLength(2);
       expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Shave" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Shave visit may have to") });
 
-      // A service that is off is no news, and the end of its event type is told once it's on again, although another broke meanwhile.
+      // A service that is off is no news. Its event type's end is told once it's on again, although the check that found it told of another's.
       const nails = async (active: boolean) => await tx.update(services).set({ active }).where(and(eq(services.businessId, businessId), eq(services.slug, "Nails")));
       await nails(false);
-      await check([types[1]!, types[2]!, types[4]!]);
-      expect(await alerts(tx, businessId)).toHaveLength(3);
       await check(types.slice(1, 3));
       expect(await alerts(tx, businessId)).toHaveLength(3);
+      expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Massage" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Massage visit may have to") });
       await nails(true);
+      await check(types.slice(1, 3));
       await check(types.slice(1, 3));
       expect(await alerts(tx, businessId)).toHaveLength(4);
       expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Nails" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Nails visit may have to") });

@@ -1234,7 +1234,7 @@
       "needsAttention": "{{name}} demande votre attention",
       "reconnectRequired": "{{name}} a refusé l'accès à {{appName}}, donc la réceptionniste prend des demandes pour ses services au lieu de les réserver. Reconnectez-le pour y réserver de nouveau.",
       "noWebhook": "{{name}} n'envoie pas encore ses modifications à {{appName}} : une réservation annulée ou déplacée là-bas apparaît ici dans les six heures.",
-      "onePerson": "{{appName}} compte votre entreprise comme une seule personne : deux rendez-vous ne sont jamais réservés à la même heure, ici ou dans {{name}}, même si plusieurs personnes les assurent.",
+      "onePerson": "{{appName}} compte votre entreprise comme une seule personne et ne réserve jamais deux rendez-vous à la même heure, ici ou dans {{name}}, même si plusieurs personnes les assurent.",
       "linkedNone": "Connecté. Ouvrez-le pour choisir les services qui s'y réservent.",
       "linkedCount_one": "{{count}} service se réserve dans {{name}}.",
       "linkedCount_many": "{{count}} services se réservent dans {{name}}.",

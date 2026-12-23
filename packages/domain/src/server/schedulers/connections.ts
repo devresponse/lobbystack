@@ -249,8 +249,11 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
         await tx.update(schedulerServiceLinks).set({ ...linkedEventType(eventType), updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.externalEventTypeId, eventType.id)));
         continue;
       }
-      // Nobody asks for a service that is turned off. The checks above still follow its event type, so the end of it is told once the service is on.
-      if (!link.active) continue;
+      // Nobody asks for a service that is turned off. Its link's time still moves, so the end of its event type is told once the service is on again.
+      if (!link.active) {
+        await tx.update(schedulerServiceLinks).set({ updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId)));
+        continue;
+      }
       const what = eventType?.unsupported ? `${appName} can't book the event type "${link.name}" in ${label} any more: ${unsupportedText(eventType.unsupported, appName)}.` : `The event type "${link.name}" was deleted or turned off in ${label}.`;
       const since = link.updatedAt.getTime();
       broken.set(since, [...(broken.get(since) ?? []), { name: link.name, service: link.service, what }]);

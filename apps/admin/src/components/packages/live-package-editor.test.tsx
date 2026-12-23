@@ -8,13 +8,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import agent from "../../../public/locales/en/agent.json";
 import en from "../../../public/locales/en/packages.json";
+import surveys from "../../../public/locales/en/surveys.json";
 import type { Business } from "@/hooks/use-active-business";
+import { fakeBrowserNavigation, testNavigation } from "@/lib/navigation-testing";
 import { LivePackageEditor } from "./live-package-editor";
 import type { PackageDetail, PackageSettings } from "./package-queries";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/agent/packages/p1" }));
+vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
+vi.mock("next/link", async () => (await import("@/lib/navigation-testing")).nextLinkMock);
 const upload = vi.hoisted(() => vi.fn<(input: { file: File }) => Promise<string>>());
 vi.mock("@/lib/storage-upload", () => ({ uploadPackageFile: upload }));
 
@@ -45,7 +48,7 @@ type SetupOptions = {
 
 async function setup(found: PackageDetail, options: SetupOptions = {}) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
+  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent, surveys } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [owner] });
@@ -201,6 +204,46 @@ describe("the draft in the editor", () => {
     render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageEditor packageId="p1" /></QueryClientProvider></I18nextProvider>);
     expect(await screen.findByText(agent.empty.description)).toBeTruthy();
     expect(screen.queryByText(en.page.unavailable)).toBeNull();
+  });
+});
+
+describe("leaving with changes that aren't saved", () => {
+  const allPackages = () => screen.getByRole("link", { name: en.editor.back });
+  const answer = async (name: string) => { await userEvent.click(within(await screen.findByRole("alertdialog", { name: surveys.leave.title })).getByRole("button", { name })); };
+
+  it("asks before the editor's own links lose them, and goes only once told to", async () => {
+    await setup(saved({ status: "draft" }), { settings: { saved: false } });
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.activate })[0]!);
+    await userEvent.type(nameField(), " 2027");
+    await userEvent.click(screen.getByRole("link", { name: en.editor.openSettings }));
+    await answer(surveys.leave.stay);
+    await userEvent.click(allPackages());
+    await answer(surveys.leave.stay);
+    expect(nameField().value).toBe("Move-in package 2027");
+    expect(testNavigation.router.push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("link", { name: en.editor.openSettings }));
+    await answer(surveys.leave.confirm);
+    expect(testNavigation.router.push.mock.calls).toEqual([["/agent/packages#sending-settings"]]);
+  });
+
+  it("asks before the browser's Back or a closed tab loses them, and lets everything go once they're saved", async () => {
+    const browser = fakeBrowserNavigation();
+    const closes = () => { const leaving = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leaving); return !leaving.defaultPrevented; };
+    const { sent } = await setup(saved({}));
+    expect(browser.back()).toBe(false);
+    expect(closes()).toBe(true);
+    await userEvent.type(nameField(), " 2027");
+    expect(closes()).toBe(false);
+    act(() => { expect(browser.back()).toBe(true); });
+    await answer(surveys.leave.stay);
+    expect(browser.traverseTo).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    await waitFor(() => expect(closes()).toBe(true));
+    expect(browser.back()).toBe(false);
+    await userEvent.click(allPackages());
+    expect(testNavigation.router.push).toHaveBeenCalledExactlyOnceWith("/agent/packages");
   });
 });
 

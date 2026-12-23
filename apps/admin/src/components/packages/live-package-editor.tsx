@@ -14,6 +14,7 @@ import { SegmentedChoice } from "@/components/receptionists/audience-field";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
 import { ReceptionistMultiSelect } from "@/components/receptionists/receptionist-multi-select";
 import { RequiredMark, RequiredNote } from "@/components/required-mark";
+import { useSurveyLeaveGuard, type SurveyLeaveGuard } from "@/components/surveys/survey-leave-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -154,6 +155,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
     showIssues();
   };
   const dirty = useMemo(() => Boolean(editing && !sameContent(editing.draft, draftOf(editing.base))), [editing]);
+  const leave = useSurveyLeaveGuard(dirty);
 
   const refresh = async (next: PackageDetail) => {
     queryClient.setQueryData(packageQueryKey(businessId, packageId), { package: next });
@@ -239,11 +241,11 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
     <PageSurface title={saved.name}>
       <div className="flex w-full flex-col gap-6" data-testid="package-editor">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" href={PACKAGES_PATH}><ArrowLeft className="size-4" />{t("editor.back")}</Link>
+          <LeaveLink className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" guard={leave.guard} href={PACKAGES_PATH}><ArrowLeft className="size-4" />{t("editor.back")}</LeaveLink>
           <Badge variant={saved.status === "active" ? "default" : "outline"}>{t(`status.${saved.status}`)}</Badge>
         </div>
         {actions}
-        {shown && issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
+        {shown && issues.length ? <IssuesAlert guard={leave.guard} issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
         <RequiredNote text={t("fields.requiredNote")} />
         <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} textReplies={textReplies} />
         <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
@@ -255,9 +257,16 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
         <EmailCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
         <AudienceCard businessId={businessId} disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
         {actions}
+        {leave.dialog}
       </div>
     </PageSurface>
   );
+}
+
+/** A link out of the editor, which asks first while there are changes to lose. */
+function LeaveLink({ guard, href, ...rest }: { guard: SurveyLeaveGuard["guard"]; href: string; className: string; children: ReactNode }) {
+  const onNavigate = guard(href);
+  return <Link href={href} {...rest} {...(onNavigate ? { onNavigate } : {})} />;
 }
 
 type ActionsProps = { status: PackageDetail["status"]; canManage: boolean; dirty: boolean; busy: boolean; onSave: () => void; onAct: (action: "activate" | "pause") => void; onTest: () => void };
@@ -278,14 +287,14 @@ function EditorActions({ status, canManage, dirty, busy, onSave, onAct, onTest }
   );
 }
 
-type IssuesAlertProps = { issues: PackageIssue[]; missing: RequiredSetting[] | null; unsaved: boolean; onGo: (field: PackageField) => void; ref: Ref<HTMLDivElement> };
+type IssuesAlertProps = { guard: SurveyLeaveGuard["guard"]; issues: PackageIssue[]; missing: RequiredSetting[] | null; unsaved: boolean; onGo: (field: PackageField) => void; ref: Ref<HTMLDivElement> };
 
 /**
  * What keeps the package from being sent, in red at the top: each item takes
  * the cursor to its field, and the sending settings, on the Autoresponders
  * page, are named and linked.
  */
-function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
+function IssuesAlert({ guard, issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
   const { i18n, t } = useTranslation("packages");
   const list = new Intl.ListFormat(intlLocale(i18n.resolvedLanguage ?? i18n.language), { type: "conjunction" });
   const settingsWords = () => {
@@ -301,7 +310,7 @@ function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) 
           {issues.map((issue) => {
             const field = ISSUE_FIELDS[issue];
             if (issue === "settings_incomplete") {
-              return <li key={issue}>{settingsWords()} <Link className="font-medium underline underline-offset-4" href={`${PACKAGES_PATH}#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</Link></li>;
+              return <li key={issue}>{settingsWords()} <LeaveLink className="font-medium underline underline-offset-4" guard={guard} href={`${PACKAGES_PATH}#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</LeaveLink></li>;
             }
             return (
               <li key={issue}>

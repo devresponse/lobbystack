@@ -20,7 +20,7 @@
     "settingsNeeded": "Pre nego što paket može da se pošalje, popunite podešavanja slanja na dnu ove stranice i sačuvajte ih."
   },
   "usage": {
-    "notIncluded": "Vaš plan ne uključuje pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
+    "notIncluded": "Vaš plan ne uključuje pakete. Svaki plaćeni plan ih uključuje: pređite na viši plan da biste ih slali pozivaocima i posetiocima.",
     "viewPlans": "Pogledajte planove",
     "packages": "{{used}} od {{limit}} paketa",
     "packagesUnlimited_one": "{{used}} paket",

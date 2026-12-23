@@ -112,10 +112,10 @@ const FAILURES = new Set(["package_off", "sending_paused", "not_ready", "link_of
 /** When a list asks again: every 5 seconds while an email in it is queued, as the worker sends it within seconds, else never. */
 export const queuedRefetchMs = (rows: readonly Pick<PackageDelivery, "status">[] | undefined): number | false => (rows?.some((row) => row.status === "queued") ? 5_000 : false);
 
-/** Why an email bounced, failed or wasn't sent, for the status's tooltip and the export, or undefined when there is no reason to give. */
+/** Why an email bounced or failed, in words, or undefined when its status says it all. */
 export function deliveryReason({ status, statusReason: code }: Pick<PackageDelivery, "status" | "statusReason">, t: (key: string, options: { code: string }) => string): string | undefined {
   if (code && status === "failed") return t(`sent.failure.${FAILURES.has(code) ? code : "other"}`, { code });
-  return code && status === "bounced" && BOUNCES.has(code) ? t(`sent.bounce.${code}`, { code }) : code ?? undefined;
+  return code && status === "bounced" && BOUNCES.has(code) ? t(`sent.bounce.${code}`, { code }) : undefined;
 }
 
 export type PackageDeliveryAction = "resend" | "turnLinkOff" | "dismiss";

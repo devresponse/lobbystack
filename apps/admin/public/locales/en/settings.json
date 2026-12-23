@@ -1268,11 +1268,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Book chosen services in your Cal.com event types, with their hosts, rules and reminders."
+        "description": "Book chosen services in your Cal.com event types."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Book chosen services in your Calendly event types, with their hosts, rules and reminders."
+        "description": "Book chosen services in your Calendly event types."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1843,7 +1843,8 @@
       "appointments_read": "Read appointments and open times",
       "appointments_write": "Book, cancel and reschedule appointments",
       "messages_read": "Read messages the receptionist took",
-      "texts_read": "Read the texts and WhatsApp messages customers send, and those sent to them",
+      "texts_read": "Read the texts customers send and the texts sent to them",
+      "texts_readWhatsapp": "Read the texts and WhatsApp messages customers send, and those sent to them",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
@@ -1891,8 +1892,10 @@
       "survey_response_completed": "A survey response ended and is ready to read",
       "survey_response_cohort_assigned": "A survey response joined a cohort",
       "info_package_sent": "A package was emailed to someone",
-      "text_received": "A customer texted you or wrote to you on WhatsApp",
-      "text_sent": "A text or WhatsApp message went out to a customer"
+      "text_received": "A customer texted your business number",
+      "text_receivedWhatsapp": "A customer texted you or wrote to you on WhatsApp",
+      "text_sent": "A text went out to a customer",
+      "text_sentWhatsapp": "A text or WhatsApp message went out to a customer"
     },
     "create": {
       "action": "Add endpoint",

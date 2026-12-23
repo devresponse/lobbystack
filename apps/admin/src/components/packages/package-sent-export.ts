@@ -66,7 +66,7 @@ export function packageSentExportRows(deliveries: readonly PackageDelivery[], wo
         word(`sent.channel.${row.channel}`),
         word(`sent.request.${row.request}`),
         word(deliveryStatusKey(row)),
-        deliveryReason(row, word) ?? "",
+        deliveryReason(row, word) ?? row.statusReason ?? "",
         requested ? "" : row.downloads,
         requested ? "" : word(`sent.export.link.${row.linkState}`),
         row.callId ?? "",

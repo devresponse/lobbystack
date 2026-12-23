@@ -50,7 +50,7 @@ export function NewPackageDialog({ businessId, open, onOpenChange }: Props) {
 
   return (
     <Dialog onOpenChange={(next) => { if (!create.isPending) close(next); }} open={open}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
         <form
           className="grid gap-6"
           noValidate

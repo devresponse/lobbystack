@@ -20,7 +20,7 @@
     "settingsNeeded": "Antes de que un paquete pueda salir, completa la configuración de envío al final de esta página y guárdala."
   },
   "usage": {
-    "notIncluded": "Tu plan no incluye paquetes. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
+    "notIncluded": "Tu plan no incluye paquetes. Todos los planes de pago los incluyen: mejora tu plan para enviarlos a quienes llaman y a los visitantes.",
     "viewPlans": "Ver los planes",
     "packages": "{{used}} de {{limit}} paquetes",
     "packagesUnlimited_one": "{{used}} paquete",

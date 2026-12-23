@@ -92,7 +92,7 @@ export function SchedulerDialog({ provider, state, open, onOpenChange, canManage
     },
     onError: (error) => toast.error(error.message),
   });
-  return <><Dialog onOpenChange={onOpenChange} open={open}><DialogContent className="w-full gap-0 p-0 sm:max-w-lg">
+  return <><Dialog onOpenChange={onOpenChange} open={open}><DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto w-full gap-0 p-0 sm:max-w-lg">
     <DialogHeader className="flex-row items-center gap-3 p-6 pb-4"><SchedulerLogo provider={provider} /><div className="flex flex-col gap-1"><DialogTitle>{name}</DialogTitle><DialogDescription>{unavailable ? t("integrations.scheduler.unavailableDescription", { name }) : t("integrations.scheduler.sheetDescription", { name })}</DialogDescription></div></DialogHeader>
     {unavailable ? null : <div className="flex flex-col gap-4 px-6 pb-6">
       {account ? <p className="type-body-muted">{t("integrations.scheduler.account", { account })}</p> : null}
@@ -135,7 +135,7 @@ function SchedulerLinks({ connection, connections, businessId, canManage, name }
     onError: (error) => toast.error(error.message),
   });
   if (options.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-9 w-full rounded-md" /><Skeleton className="h-9 w-full rounded-md" /></div>;
-  if (options.isError || !options.data) return <Alert variant="destructive"><AlertTitle>{t("integrations.scheduler.loadFailed", { name })}</AlertTitle><AlertDescription className="flex flex-col gap-3"><span>{options.error?.message}</span><Button className="w-fit" onClick={() => void options.refetch()} size="sm" variant="outline"><RefreshCcw data-icon="inline-start" />{t("integrations.scheduler.retry")}</Button></AlertDescription></Alert>;
+  if (options.isError || !options.data) return <Alert variant="destructive"><AlertTitle>{t("integrations.scheduler.loadFailed", { name })}</AlertTitle><AlertDescription><Button className="mt-2 w-fit" onClick={() => void options.refetch()} size="sm" variant="outline"><RefreshCcw data-icon="inline-start" />{t("integrations.scheduler.retry")}</Button></AlertDescription></Alert>;
   const { eventTypes, services } = options.data;
   const otherName = (connectionId: string | undefined) => NAMES[connections.find((row) => row.id === connectionId)?.provider ?? "calcom"];
   const label = (eventType: SchedulerLinkOptionsViewModel["eventTypes"][number]) => eventType.unsupported ? t("integrations.scheduler.eventTypeUnsupported", { eventType: eventType.name, reason: t(`integrations.scheduler.unsupported.${eventType.unsupported}`) }) : t("integrations.scheduler.eventTypeOption", { eventType: eventType.name, minutes: eventType.durationMinutes });

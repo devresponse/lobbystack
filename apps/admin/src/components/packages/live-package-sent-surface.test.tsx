@@ -94,12 +94,13 @@ describe("the Sent log", () => {
       delivery({ id: "d4", status: "suppressed", statusReason: "unsubscribed" }),
       delivery({ id: "d5", status: "complained" }),
     ], nextCursor: null }] });
-    const badge = (id: string) => within(document.querySelector(`[data-delivery="${id}"]`) as HTMLElement).getByText(/Bounced|Not sent|Marked as spam/);
-    expect(badge("d1").getAttribute("title")).toBe("The address doesn't take mail, so no package goes to it again.");
-    expect(badge("d2").getAttribute("title")).toBe("The mailbox turned it away for now, such as when it is full.");
-    expect(badge("d3").textContent).toBe("Not sent: bounced before");
-    expect(badge("d4").textContent).toBe("Not sent: unsubscribed");
-    expect(badge("d5").textContent).toBe("Marked as spam");
+    // In words under the status, where a phone shows them too; a status that says it all has none, and never a code.
+    const status = (id: string) => [...(document.querySelector(`[data-delivery="${id}"]`) as HTMLTableRowElement).cells[4]!.querySelectorAll("span")].map((line) => [line.textContent, line.getAttribute("title")]);
+    expect(status("d1")).toEqual([["Bounced", null], ["The address doesn't take mail, so no package goes to it again.", null]]);
+    expect(status("d2")).toEqual([["Bounced", null], ["The mailbox turned it away for now, such as when it is full.", null]]);
+    expect(status("d3")).toEqual([["Not sent: bounced before", null]]);
+    expect(status("d4")).toEqual([["Not sent: unsubscribed", null]]);
+    expect(status("d5")).toEqual([["Marked as spam", null]]);
   });
 
   it("sends a package again only after the person confirms, and says so", async () => {
@@ -121,7 +122,7 @@ describe("the Sent log", () => {
     await setup({ pages: [{ deliveries: Object.keys(reasons).map((statusReason) => delivery({ id: statusReason, status: "failed", statusReason })), nextCursor: null }] });
     for (const [reason, words] of Object.entries(reasons)) {
       const row = document.querySelector(`[data-delivery="${reason}"]`) as HTMLElement;
-      expect(within(row).getByText(en.sent.status.failed).getAttribute("title"), reason).toContain(words);
+      expect(within(row).getByText(en.sent.status.failed).parentElement!.textContent, reason).toContain(words);
     }
   });
 

@@ -45,8 +45,8 @@ const scopeKey = (scope: ApiKeyScope) => scope.replace(":", "_");
 const ZAPIER_KEY_NAME = "Zapier";
 const MAKE_KEY_NAME = "Make";
 
-/** `packages` is PACKAGES_ENABLED: the API answers not found for packages while it is off, so their access isn't offered. */
-export function LiveApiKeysSurface({ packages = false }: { packages?: boolean }) {
+/** `packages` is PACKAGES_ENABLED: the API answers not found for packages while it is off, so their access isn't offered. `whatsapp`: whether AI_WHATSAPP_REPLIES_ENABLED is on, and the access to texts names WhatsApp only then. */
+export function LiveApiKeysSurface({ packages = false, whatsapp = false }: { packages?: boolean; whatsapp?: boolean }) {
   const { i18n, t } = useTranslation("settings");
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -193,7 +193,7 @@ export function LiveApiKeysSurface({ packages = false }: { packages?: boolean })
                       />
                       <label className="flex flex-col gap-0.5" htmlFor={`api-key-scope-${scopeKey(scope)}`}>
                         <code className="font-mono text-xs">{scope}</code>
-                        <span className="text-muted-foreground">{t(`apiKeys.scopes.${scopeKey(scope)}`)}</span>
+                        <span className="text-muted-foreground">{t(`apiKeys.scopes.${scopeKey(scope)}${whatsapp && scope === "texts:read" ? "Whatsapp" : ""}`)}</span>
                       </label>
                     </div>
                   ))}

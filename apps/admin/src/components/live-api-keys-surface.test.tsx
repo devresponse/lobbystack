@@ -21,7 +21,7 @@ const MAKE_SCOPES = ZAPIER_SCOPES;
 
 const postedBody = (fetchMock: ReturnType<typeof setup>) => JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body));
 
-function setup(role: string, packages = false) {
+function setup(role: string, packages = false, whatsapp = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: BUSINESS_ID, name: "Salon", active: true, role }] });
@@ -37,7 +37,7 @@ function setup(role: string, packages = false) {
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveApiKeysSurface packages={packages} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveApiKeysSurface packages={packages} whatsapp={whatsapp} /></QueryClientProvider>);
   return fetchMock;
 }
 
@@ -81,6 +81,17 @@ describe("API keys settings", () => {
       await user.click(await screen.findByRole("button", { name: /apiKeys.create.action/ }));
       expect(await screen.findByText("calls:read")).toBeTruthy();
       for (const scope of ["packages:read", "packages:write"]) expect(Boolean(screen.queryByText(scope)), `${scope} ${packages}`).toBe(packages);
+      cleanup();
+    }
+  });
+
+  it("names WhatsApp in the access to texts only where customers can write there", async () => {
+    const user = userEvent.setup();
+    for (const whatsapp of [true, false]) {
+      setup("business_owner", false, whatsapp);
+      await user.click(await screen.findByRole("button", { name: /apiKeys.create.action/ }));
+      expect(await screen.findByText(whatsapp ? "apiKeys.scopes.texts_readWhatsapp" : "apiKeys.scopes.texts_read")).toBeTruthy();
+      expect(screen.getByText("apiKeys.scopes.messages_read")).toBeTruthy();
       cleanup();
     }
   });

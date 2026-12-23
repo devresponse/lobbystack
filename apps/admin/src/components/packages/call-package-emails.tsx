@@ -43,7 +43,8 @@ export function CallPackageEmails({ businessId, callId, canSend = false }: { bus
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3" key={row.id}>
             <span className="type-item-title">{row.packageName}</span>
             {row.recipientEmail ? <span className="type-body-muted ph-mask min-w-0 truncate">{row.recipientEmail}</span> : <span className="type-body-muted">{t(row.status === "shared" ? "sent.linkInChat" : "sent.noAddress")}</span>}
-            <Badge title={deliveryReason(row, t)} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+            <Badge variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+            {deliveryReason(row, t) ? <span className="basis-full text-xs text-muted-foreground">{deliveryReason(row, t)}</span> : null}
             {row.status === "requested" && canSend ? (
               <Button className="ml-auto" onClick={() => setSending({ request: row, open: true })} size="sm" variant="outline"><Send data-icon="inline-start" />{t("sent.sendRequest")}</Button>
             ) : null}

@@ -20,7 +20,7 @@
     "settingsNeeded": "Avant qu'un lot puisse partir, remplissez les paramètres d'envoi en bas de cette page et enregistrez-les."
   },
   "usage": {
-    "notIncluded": "Votre forfait n'inclut pas de lots. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
+    "notIncluded": "Votre forfait n'inclut pas de lots. Tous les forfaits payants en incluent : passez à l'un d'eux pour envoyer des lots aux appelants et aux visiteurs.",
     "viewPlans": "Voir les forfaits",
     "packages_one": "{{used}} lot sur {{limit}}",
     "packages_many": "{{used}} lots sur {{limit}}",

@@ -110,6 +110,24 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith("integrations.scheduler.saved"));
   });
 
+  it("scrolls inside a phone's or a small laptop's window, so Save and Disconnect can be reached", async () => {
+    setup({ calcom: true }, [calcom]);
+    await userEvent.click(await waitFor(() => within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" })));
+    expect((await screen.findByRole("dialog")).className).toMatch(/max-h-\[calc\(100svh-2rem\)\] overflow-y-auto/);
+  });
+
+  it("says the event types couldn't be read in the dashboard's words, not the server's", async () => {
+    const fetchMock = setup({ calcom: true }, [calcom]);
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => url.includes("/links?") ? Response.json({ error: "Cal.com event type list failed with status 500." }, { status: 502 }) : await answer(url, init));
+    await userEvent.click(await waitFor(() => within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" })));
+    const failed = await within(await screen.findByRole("dialog")).findByRole("alert");
+    expect(failed.textContent).toBe("integrations.scheduler.loadFailedintegrations.scheduler.retry");
+    fetchMock.mockImplementation(answer);
+    await userEvent.click(within(failed).getByRole("button", { name: "integrations.scheduler.retry" }));
+    expect(await within(screen.getByRole("dialog")).findAllByRole("combobox")).toHaveLength(2);
+  });
+
   it("names a linked event type that is gone from the account, instead of showing its id", async () => {
     const user = userEvent.setup();
     setup({ calcom: true }, [{ ...calcom, links: [{ serviceId: CLEANING, serviceName: "Cleaning", eventTypeId: "event-clean", eventTypeName: "Clean", durationMinutes: 30, needsEmail: false, bookingUrl: null }] }], "business_admin", { ...options, eventTypes: options.eventTypes.filter(({ id }) => id !== "event-clean") });

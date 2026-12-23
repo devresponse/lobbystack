@@ -19,7 +19,7 @@
     "settingsNeeded": "Before a package can go out, fill in the sending settings at the bottom of this page and save them."
   },
   "usage": {
-    "notIncluded": "Your plan doesn't include packages. Upgrade your plan to email packages to callers and visitors.",
+    "notIncluded": "Your plan doesn't include packages. Every paid plan does: upgrade to email packages to callers and visitors.",
     "viewPlans": "View plans",
     "packages": "{{used}} of {{limit}} packages",
     "packagesUnlimited_one": "{{used}} package",

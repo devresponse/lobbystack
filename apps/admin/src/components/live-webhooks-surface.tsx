@@ -55,7 +55,7 @@ type Delivery = {
 
 const eventKey = (event: string) => event.replace(".", "_");
 
-function EndpointForm({ initial, offered, onSubmit, pending, submitLabel, onCancel }: { initial?: Endpoint; offered: readonly WebhookEventType[]; onSubmit: (value: { url: string; description: string; events: WebhookEventType[] }) => void; pending: boolean; submitLabel: string; onCancel: () => void }) {
+function EndpointForm({ initial, offered, whatsapp, onSubmit, pending, submitLabel, onCancel }: { initial?: Endpoint; offered: readonly WebhookEventType[]; whatsapp: boolean; onSubmit: (value: { url: string; description: string; events: WebhookEventType[] }) => void; pending: boolean; submitLabel: string; onCancel: () => void }) {
   const { t } = useTranslation("settings");
   const [url, setUrl] = useState(initial?.url ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
@@ -79,7 +79,7 @@ function EndpointForm({ initial, offered, onSubmit, pending, submitLabel, onCanc
               <Checkbox checked={events.includes(event)} id={`webhook-event-${eventKey(event)}`} onCheckedChange={(checked) => setEvents((current) => checked ? [...new Set([...current, event])] : current.filter((value) => value !== event))} />
               <label className="flex flex-col gap-0.5" htmlFor={`webhook-event-${eventKey(event)}`}>
                 <code className="font-mono text-xs">{event}</code>
-                <span className="text-muted-foreground">{t(`webhooks.events.${eventKey(event)}`)}</span>
+                <span className="text-muted-foreground">{t(`webhooks.events.${eventKey(event)}${whatsapp && event.startsWith("text.") ? "Whatsapp" : ""}`)}</span>
               </label>
             </div>
           ))}
@@ -144,8 +144,8 @@ function DeliveryLog({ businessId, endpointId }: { businessId: string; endpointI
   );
 }
 
-/** `packages` is PACKAGES_ENABLED: no package is emailed while it is off, so its event isn't offered. */
-export function LiveWebhooksSurface({ packages = false }: { packages?: boolean }) {
+/** `packages` is PACKAGES_ENABLED: no package is emailed while it is off, so its event isn't offered. `whatsapp`: whether AI_WHATSAPP_REPLIES_ENABLED is on, and the texts' events name WhatsApp only then. */
+export function LiveWebhooksSurface({ packages = false, whatsapp = false }: { packages?: boolean; whatsapp?: boolean }) {
   const { t } = useTranslation("settings");
   const offered = webhookEventTypes.filter((event) => packages || event !== "info_package.sent");
   const queryClient = useQueryClient();
@@ -234,7 +234,7 @@ export function LiveWebhooksSurface({ packages = false }: { packages?: boolean }
       )}
 
       <Dialog onOpenChange={(open) => { if (!open) setDialog(null); }} open={dialog !== null}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
           {dialog?.mode === "secret" ? (
             <>
               <DialogHeader><DialogTitle>{dialog.title}</DialogTitle><DialogDescription>{t("webhooks.secret.description")}</DialogDescription></DialogHeader>
@@ -244,12 +244,12 @@ export function LiveWebhooksSurface({ packages = false }: { packages?: boolean }
           ) : dialog?.mode === "edit" ? (
             <>
               <DialogHeader><DialogTitle>{t("webhooks.edit.title")}</DialogTitle><DialogDescription>{t("webhooks.edit.description")}</DialogDescription></DialogHeader>
-              <EndpointForm initial={dialog.endpoint} offered={offered} onCancel={() => setDialog(null)} onSubmit={(value) => update.mutate({ id: dialog.endpoint.id, body: value })} pending={update.isPending} submitLabel={t("webhooks.edit.submit")} />
+              <EndpointForm initial={dialog.endpoint} offered={offered} whatsapp={whatsapp} onCancel={() => setDialog(null)} onSubmit={(value) => update.mutate({ id: dialog.endpoint.id, body: value })} pending={update.isPending} submitLabel={t("webhooks.edit.submit")} />
             </>
           ) : dialog?.mode === "create" ? (
             <>
               <DialogHeader><DialogTitle>{t("webhooks.create.title")}</DialogTitle><DialogDescription>{t("webhooks.create.description")}</DialogDescription></DialogHeader>
-              <EndpointForm offered={offered} onCancel={() => setDialog(null)} onSubmit={(value) => create.mutate(value)} pending={create.isPending} submitLabel={t("webhooks.create.submit")} />
+              <EndpointForm offered={offered} whatsapp={whatsapp} onCancel={() => setDialog(null)} onSubmit={(value) => create.mutate(value)} pending={create.isPending} submitLabel={t("webhooks.create.submit")} />
             </>
           ) : null}
         </DialogContent>

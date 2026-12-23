@@ -33,7 +33,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 
 ## What you see on the Autoresponders screen (continued)
 
-- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** or **Failed** to see why. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. The words under **Bounced** or **Failed** say why. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
 
 ## What you see on the Autoresponders screen (continued)
 
@@ -192,7 +192,7 @@ The message says why: the address unsubscribed, or its emails bounced; the perso
 
 ## A package email says Bounced. What happened? (Autoresponders screen)
 
-The person's mail server turned the email away. Hold the pointer over **Bounced** to see why. When the address doesn't take mail, often because it was misheard or mistyped, no package goes to it again from any business. If the person calls or chats again, the receptionist can send the package to the right address. When the mailbox turned the email away for now, such as when it was full, you can select **Send again** later.
+The person's mail server turned the email away. The words under **Bounced** say why. When the address doesn't take mail, often because it was misheard or mistyped, no package goes to it again from any business. If the person calls or chats again, the receptionist can send the package to the right address. When the mailbox turned the email away for now, such as when it was full, you can select **Send again** later.
 
 ## A package email says Not sent: bounced before. What happened? (Autoresponders screen)
 
@@ -200,7 +200,7 @@ The email service held it back, because earlier emails to that address bounced o
 
 ## A package email says Failed. What happened? (Autoresponders screen)
 
-It didn't go out. Hold the pointer over **Failed** to see why: the package or all package emails were paused, the package or the sending settings were incomplete, your team turned its link off or blocked the contact, or the app couldn't send it. Put that right, check the address and select **Send again**. When it fails again, give support the code at the end of the message.
+It didn't go out. The words under **Failed** say why: the package or all package emails were paused, the package or the sending settings were incomplete, your team turned its link off or blocked the contact, or the app couldn't send it. Put that right, check the address and select **Send again**. When it fails again, give support the code at the end of the message.
 
 ## Why are package emails paused? (Autoresponders screen)
 

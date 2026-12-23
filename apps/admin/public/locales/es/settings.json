@@ -1298,11 +1298,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Reserve los servicios que elija en sus tipos de evento de Cal.com, con sus anfitriones, reglas y recordatorios."
+        "description": "Reserve los servicios que elija en sus tipos de evento de Cal.com."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Reserve los servicios que elija en sus tipos de evento de Calendly, con sus anfitriones, reglas y recordatorios."
+        "description": "Reserve los servicios que elija en sus tipos de evento de Calendly."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1873,7 +1873,8 @@
       "appointments_read": "Leer citas y horarios disponibles",
       "appointments_write": "Reservar, cancelar y reprogramar citas",
       "messages_read": "Leer los mensajes que tomó la recepcionista",
-      "texts_read": "Leer los SMS y los mensajes de WhatsApp que envían los clientes, y los que se les envían",
+      "texts_read": "Leer los SMS que envían los clientes y los que se les envían",
+      "texts_readWhatsapp": "Leer los SMS y los mensajes de WhatsApp que envían los clientes, y los que se les envían",
       "knowledge_read": "Leer entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
@@ -1921,8 +1922,10 @@
       "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
       "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte",
       "info_package_sent": "Se envió un paquete por correo electrónico",
-      "text_received": "Un cliente escribió al número de su negocio por SMS o WhatsApp",
-      "text_sent": "Salió un SMS o un mensaje de WhatsApp hacia un cliente"
+      "text_received": "Un cliente envió un SMS al número de su negocio",
+      "text_receivedWhatsapp": "Un cliente escribió al número de su negocio por SMS o WhatsApp",
+      "text_sent": "Salió un SMS hacia un cliente",
+      "text_sentWhatsapp": "Salió un SMS o un mensaje de WhatsApp hacia un cliente"
     },
     "create": {
       "action": "Agregar endpoint",

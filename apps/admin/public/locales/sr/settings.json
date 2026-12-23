@@ -1298,11 +1298,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Zakazujte izabrane usluge u svojim Cal.com tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
+        "description": "Zakazujte izabrane usluge u svojim Cal.com tipovima događaja."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Zakazujte izabrane usluge u svojim Calendly tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
+        "description": "Zakazujte izabrane usluge u svojim Calendly tipovima događaja."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1873,7 +1873,8 @@
       "appointments_read": "Čitanje zakazanih i slobodnih termina",
       "appointments_write": "Zakazivanje, otkazivanje i pomeranje termina",
       "messages_read": "Čitanje poruka koje je primio recepcioner",
-      "texts_read": "Čitanje SMS i WhatsApp poruka koje klijenti šalju i onih koje im se šalju",
+      "texts_read": "Čitanje SMS poruka koje klijenti šalju i onih koje im se šalju",
+      "texts_readWhatsapp": "Čitanje SMS i WhatsApp poruka koje klijenti šalju i onih koje im se šalju",
       "knowledge_read": "Čitanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
@@ -1921,8 +1922,10 @@
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
       "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
       "info_package_sent": "Paket je poslat imejlom",
-      "text_received": "Klijent je pisao na broj Vaše firme, SMS-om ili preko WhatsApp-a",
-      "text_sent": "SMS ili WhatsApp poruka je poslata klijentu"
+      "text_received": "Klijent je poslao SMS na broj Vaše firme",
+      "text_receivedWhatsapp": "Klijent je pisao na broj Vaše firme, SMS-om ili preko WhatsApp-a",
+      "text_sent": "SMS je poslat klijentu",
+      "text_sentWhatsapp": "SMS ili WhatsApp poruka je poslata klijentu"
     },
     "create": {
       "action": "Dodaj endpoint",

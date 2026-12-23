@@ -198,7 +198,8 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
               </TableCell>
               <TableCell>
                 <div className="flex flex-col items-start gap-1">
-                  <Badge title={deliveryReason(row, t)} variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+                  <Badge variant={deliveryStatusVariants[row.status]}>{t(deliveryStatusKey(row))}</Badge>
+                  {deliveryReason(row, t) ? <span className="text-xs break-words whitespace-normal text-muted-foreground">{deliveryReason(row, t)}</span> : null}
                   {row.linkState === "on" || row.status === "requested" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>

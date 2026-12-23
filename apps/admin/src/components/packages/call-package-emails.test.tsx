@@ -31,13 +31,14 @@ async function setup(respond: () => Response, canSend = false) {
 
 describe("a call's package emails", () => {
   it("lists each package the call emailed, to whom and whether it arrived, with the Sent tab a click away", async () => {
-    const { fetchMock } = await setup(() => Response.json({ deliveries: [delivery, { ...delivery, id: "d2", packageName: "Price list", status: "bounced" }], nextCursor: null, retentionDays: 365 }));
+    const { fetchMock } = await setup(() => Response.json({ deliveries: [delivery, { ...delivery, id: "d2", packageName: "Price list", status: "bounced", statusReason: "transient" }], nextCursor: null, retentionDays: 365 }));
 
     expect(await screen.findByText(en.callEmails.title)).toBeTruthy();
     expect(screen.getByText("Move-in package")).toBeTruthy();
     expect(screen.getAllByText("jane@example.com")).toHaveLength(2);
     expect(screen.getByText(en.sent.status.delivered)).toBeTruthy();
     expect(screen.getByText(en.sent.status.bounced)).toBeTruthy();
+    expect(screen.getByText(en.sent.bounce.transient)).toBeTruthy();
     expect(screen.getByRole("link", { name: en.callEmails.openSent }).getAttribute("href")).toBe("/agent/packages/sent");
     const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://localhost");
     expect(url.pathname).toBe("/api/package-deliveries");

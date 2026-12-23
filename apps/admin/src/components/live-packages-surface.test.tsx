@@ -124,6 +124,8 @@ describe("the Autoresponders page's list of packages", () => {
     expect(screen.getByRole("heading", { name: agent.sections.packages.title })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: en.page.new }));
     const dialog = await screen.findByRole("dialog");
+    // Taller than a small phone, it scrolls.
+    expect(dialog.className).toMatch(/max-h-\[calc\(100svh-2rem\)\] overflow-y-auto/);
     expect(within(dialog).getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
     // Found by the name a screen reader gives, which leaves the drawn asterisk out.
     const name = within(dialog).getByRole("textbox", { name: en.editor.name }) as HTMLInputElement;

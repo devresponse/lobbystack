@@ -171,11 +171,11 @@ export async function fetchPackageSettings(businessId: string): Promise<{ settin
   return await requestJson(packageSettingsUrl(businessId));
 }
 
-/** "2.4 MB", for file sizes and the plan's room. */
+/** "2.4 MB", for file sizes and the plan's room. A file under a kilobyte counts as one. */
 export function formatBytes(bytes: number, locale: string): string {
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
-  let value = bytes;
+  const units = ["kilobyte", "megabyte", "gigabyte"] as const;
+  let value = bytes && Math.max(1, bytes / 1024);
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
-  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value);
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: 1 }).format(value);
 }

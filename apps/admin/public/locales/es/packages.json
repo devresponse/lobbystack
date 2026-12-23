@@ -23,11 +23,15 @@
     "notIncluded": "Tu plan no incluye paquetes. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
     "viewPlans": "Ver los planes",
     "packages": "{{used}} de {{limit}} paquetes",
-    "packagesUnlimited": "{{used}} paquetes",
+    "packagesUnlimited_one": "{{used}} paquete",
+    "packagesUnlimited_many": "{{used}} paquetes",
+    "packagesUnlimited_other": "{{used}} paquetes",
     "storage": "{{used}} de {{limit}} en archivos",
     "storageUnlimited": "{{used}} en archivos",
     "emails": "{{used}} de {{limit}} correos este mes",
-    "emailsUnlimited": "{{used}} correos este mes"
+    "emailsUnlimited_one": "{{used}} correo este mes",
+    "emailsUnlimited_many": "{{used}} correos este mes",
+    "emailsUnlimited_other": "{{used}} correos este mes"
   },
   "table": {
     "package": "Paquete",

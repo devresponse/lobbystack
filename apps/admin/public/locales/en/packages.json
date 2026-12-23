@@ -22,11 +22,13 @@
     "notIncluded": "Your plan doesn't include packages. Upgrade your plan to email packages to callers and visitors.",
     "viewPlans": "View plans",
     "packages": "{{used}} of {{limit}} packages",
-    "packagesUnlimited": "{{used}} packages",
+    "packagesUnlimited_one": "{{used}} package",
+    "packagesUnlimited_other": "{{used}} packages",
     "storage": "{{used}} of {{limit}} of files",
     "storageUnlimited": "{{used}} of files",
     "emails": "{{used}} of {{limit}} emails this month",
-    "emailsUnlimited": "{{used}} emails this month"
+    "emailsUnlimited_one": "{{used}} email this month",
+    "emailsUnlimited_other": "{{used}} emails this month"
   },
   "table": {
     "package": "Package",

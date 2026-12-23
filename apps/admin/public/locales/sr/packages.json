@@ -23,11 +23,15 @@
     "notIncluded": "Vaš plan ne uključuje pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
     "viewPlans": "Pogledajte planove",
     "packages": "{{used}} od {{limit}} paketa",
-    "packagesUnlimited": "Paketa: {{used}}",
+    "packagesUnlimited_one": "{{used}} paket",
+    "packagesUnlimited_few": "{{used}} paketa",
+    "packagesUnlimited_other": "{{used}} paketa",
     "storage": "{{used}} od {{limit}} za fajlove",
     "storageUnlimited": "{{used}} za fajlove",
     "emails": "{{used}} od {{limit}} imejlova ovog meseca",
-    "emailsUnlimited": "Imejlova ovog meseca: {{used}}"
+    "emailsUnlimited_one": "{{used}} imejl ovog meseca",
+    "emailsUnlimited_few": "{{used}} imejla ovog meseca",
+    "emailsUnlimited_other": "{{used}} imejlova ovog meseca"
   },
   "table": {
     "package": "Paket",

@@ -22,12 +22,20 @@
   "usage": {
     "notIncluded": "Votre forfait n'inclut pas de lots. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
     "viewPlans": "Voir les forfaits",
-    "packages": "{{used}} lots sur {{limit}}",
-    "packagesUnlimited": "{{used}} lots",
+    "packages_one": "{{used}} lot sur {{limit}}",
+    "packages_many": "{{used}} lots sur {{limit}}",
+    "packages_other": "{{used}} lots sur {{limit}}",
+    "packagesUnlimited_one": "{{used}} lot",
+    "packagesUnlimited_many": "{{used}} lots",
+    "packagesUnlimited_other": "{{used}} lots",
     "storage": "{{used}} de fichiers sur {{limit}}",
     "storageUnlimited": "{{used}} de fichiers",
-    "emails": "{{used}} courriels sur {{limit}} ce mois-ci",
-    "emailsUnlimited": "{{used}} courriels ce mois-ci"
+    "emails_one": "{{used}} courriel sur {{limit}} ce mois-ci",
+    "emails_many": "{{used}} courriels sur {{limit}} ce mois-ci",
+    "emails_other": "{{used}} courriels sur {{limit}} ce mois-ci",
+    "emailsUnlimited_one": "{{used}} courriel ce mois-ci",
+    "emailsUnlimited_many": "{{used}} courriels ce mois-ci",
+    "emailsUnlimited_other": "{{used}} courriels ce mois-ci"
   },
   "table": {
     "package": "Lot",

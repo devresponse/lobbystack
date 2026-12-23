@@ -1,6 +1,6 @@
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 
-import { auditLogs, enqueueOutbox, textReplySettings, type DatabaseTransaction } from "@lobbystack/db";
+import { auditLogs, enqueueOutbox, phoneNumbers, textReplySettings, type DatabaseTransaction } from "@lobbystack/db";
 import { isTextReplyMode, TEXT_TEAM_QUIET_MS, type TextChannel, type TextReplyMode } from "@lobbystack/shared";
 
 import { businessSmsNumber } from "../smsSender";
@@ -29,12 +29,14 @@ export async function textReplyNumberInTransaction(tx: DatabaseTransaction, inpu
 }
 
 /**
- * Whether the business texts from a Canadian local number of its own, the
- * number replies go out from: phase 1 answers only there, so AI settings
- * keeps Answer texts off, and says why, for any other business.
+ * Whether the business texts from a Canadian local number of its own, its
+ * newest or an older one, since a reply goes out from the number the customer
+ * texted: phase 1 answers only there, so AI settings keeps Answer texts off,
+ * and says why, for any other business.
  */
 export async function textsFromCanadianNumberInTransaction(tx: DatabaseTransaction, input: { businessId: string }): Promise<boolean> {
-  return (await textReplyNumberInTransaction(tx, input)) !== null;
+  const numbers = await tx.select({ e164: phoneNumbers.e164 }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, input.businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.smsEnabled, true)));
+  return numbers.some((number) => isCanadianLocalNumber(number.e164));
 }
 
 /**

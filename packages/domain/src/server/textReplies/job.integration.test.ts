@@ -557,12 +557,16 @@ describe.skipIf(!client)("the number replies go out from", () => {
       const tollFree = await seed(tx, { number: "+18445550123" });
       const none = await seed(tx);
       await tx.delete(phoneNumbers).where(eq(phoneNumbers.businessId, none.businessId));
+      const both = await seed(tx);
+      await tx.insert(phoneNumbers).values({ businessId: both.businessId, e164: "+12125550124", createdAt: minutesAgo(-1) });
       await asApp(tx);
       const read = async (shop: Awaited<ReturnType<typeof seed>>) => await withBusinessTransaction(shop.db, { businessId: shop.businessId, userId: shop.owner, actorType: "operator" }, async (appTx) => await textsFromCanadianNumberInTransaction(appTx, { businessId: shop.businessId }));
       expect(await read(canadian)).toBe(true);
       expect(await read(newYork)).toBe(false);
       expect(await read(tollFree)).toBe(false);
       expect(await read(none)).toBe(false);
+      // A reply leaves from the number the customer texted, so an older Canadian one is enough.
+      expect(await read(both)).toBe(true);
 
       // The number itself, which a QR sign can print: none where the receptionist doesn't answer texts.
       const number = async (shop: Awaited<ReturnType<typeof seed>>) => await withBusinessTransaction(shop.db, { businessId: shop.businessId, userId: shop.owner, actorType: "operator" }, async (appTx) => await textReplyNumberInTransaction(appTx, { businessId: shop.businessId }));
@@ -570,6 +574,7 @@ describe.skipIf(!client)("the number replies go out from", () => {
       expect(await number(newYork)).toBeNull();
       expect(await number(tollFree)).toBeNull();
       expect(await number(none)).toBeNull();
+      expect(await number(both)).toBeNull();
     });
   });
 });

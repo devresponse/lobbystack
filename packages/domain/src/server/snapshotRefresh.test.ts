@@ -146,8 +146,8 @@ describe("refreshBusinessSnapshot write-through", () => {
     expect(await cache.get(businessId)).toMatchObject({ legalName: "Maple Clinic Inc.", businessType: "clinic", telemetryEnabled: false, contactChannels: { phoneNumber: "+14165550002", smsNumber: "+14165550003" }, services: [{ localizedNames: { fr: "Consultation française" } }] });
     expect(mocks.resolveSmsSender).toHaveBeenCalledWith(expect.anything(), businessId);
   });
-  it("names the scheduler a service books in, so calls and chats know it confirms by email", async () => {
-    mocks.schedulerServiceProviders.mockResolvedValue(new Map([["linked", "calendly"]]));
+  it("names the scheduler a service books in, so calls and chats know it confirms by email, and gives its event type's length", async () => {
+    mocks.schedulerServiceProviders.mockResolvedValue(new Map([["linked", { provider: "calendly", durationMinutes: 15 }]]));
     mocks.withBusinessTransaction.mockImplementation(async (_db, _ctx, callback) => callback(makeTx({
       businesses: [businessRow],
       receptionist_profiles: [profileRow],
@@ -156,7 +156,8 @@ describe("refreshBusinessSnapshot write-through", () => {
     const cache = memoryCache();
     await refreshBusinessSnapshot({ db: {} as never, snapshotCache: cache }, { businessId });
     const services = (await cache.get(businessId))!.services;
-    expect(services.find((service) => service.id === "linked")).toMatchObject({ bookedIn: "calendly" });
+    expect(services.find((service) => service.id === "linked")).toMatchObject({ bookedIn: "calendly", durationMinutes: 15 });
+    expect(services.find((service) => service.id === "native")).toMatchObject({ durationMinutes: 30 });
     expect(services.find((service) => service.id === "native")).not.toHaveProperty("bookedIn");
     expect(mocks.schedulerServiceProviders).toHaveBeenCalledWith(expect.anything(), businessId);
   });

@@ -76,12 +76,12 @@ export async function schedulerRouteInTransaction(tx: DatabaseTransaction, input
   return row ? { ...row, connectionStatus: row.connectionStatus === "error" ? "error" : "connected" } : undefined;
 }
 
-/** Each linked service's scheduler, for the receptionist snapshot: those services book there, whatever LobbyStack's hours say. */
-export async function schedulerServiceProvidersInTransaction(tx: DatabaseTransaction, businessId: string): Promise<Map<string, SchedulerProvider>> {
-  const rows = await tx.select({ serviceId: schedulerServiceLinks.serviceId, provider: schedulerConnections.provider }).from(schedulerServiceLinks)
+/** Each linked service's scheduler and its event type's length, for the receptionist snapshot and the public page: those services book there, for that long, whatever LobbyStack says. */
+export async function schedulerServiceProvidersInTransaction(tx: DatabaseTransaction, businessId: string): Promise<Map<string, { provider: SchedulerProvider; durationMinutes: number }>> {
+  const rows = await tx.select({ serviceId: schedulerServiceLinks.serviceId, provider: schedulerConnections.provider, durationMinutes: schedulerServiceLinks.durationMinutes }).from(schedulerServiceLinks)
     .innerJoin(schedulerConnections, and(eq(schedulerConnections.id, schedulerServiceLinks.connectionId), eq(schedulerConnections.businessId, schedulerServiceLinks.businessId)))
     .where(and(eq(schedulerServiceLinks.businessId, businessId), ne(schedulerConnections.status, "disconnected")));
-  return new Map(rows.map((row) => [row.serviceId, row.provider as SchedulerProvider]));
+  return new Map(rows.map(({ serviceId, ...link }) => [serviceId, link]));
 }
 
 export async function schedulerRoute(context: DomainContext, input: { businessId: string; serviceId: string }): Promise<SchedulerRoute | undefined> {

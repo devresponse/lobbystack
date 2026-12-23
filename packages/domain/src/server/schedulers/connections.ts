@@ -218,7 +218,7 @@ const listed = (values: string[]): string => new Intl.ListFormat("en").format(va
 
 /**
  * Reads the account's event types again and brings each linked service in
- * step with its own. When one is gone, or LobbyStack can't book it any more,
+ * step with its own, and the receptionist too when a length changed. When one is gone, or LobbyStack can't book it any more,
  * callers can only leave requests, so the team hears: once, until a check
  * finds it bookable again, which moves the `updatedAt` in the alert's key.
  * What broke since the same check is one alert, since an empty answer would
@@ -229,7 +229,7 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
   const { connection, links } = await withBusinessTransaction(context.db, worker, async (tx) => ({
     connection: await liveConnectionInTransaction(tx, input),
     // Nobody asks for a service that is turned off.
-    links: await tx.select({ id: schedulerServiceLinks.id, eventTypeId: schedulerServiceLinks.externalEventTypeId, name: schedulerServiceLinks.eventTypeName, updatedAt: schedulerServiceLinks.updatedAt, service: services.name }).from(schedulerServiceLinks)
+    links: await tx.select({ id: schedulerServiceLinks.id, eventTypeId: schedulerServiceLinks.externalEventTypeId, name: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, updatedAt: schedulerServiceLinks.updatedAt, service: services.name }).from(schedulerServiceLinks)
       .innerJoin(services, and(eq(services.id, schedulerServiceLinks.serviceId), eq(services.businessId, schedulerServiceLinks.businessId)))
       .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, input.connectionId), eq(services.active, true)))
       .orderBy(asc(schedulerServiceLinks.eventTypeName), asc(services.name)),
@@ -241,9 +241,11 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
   await withBusinessTransaction(context.db, worker, async (tx) => {
     const checkedAt = new Date();
     const broken = new Map<number, Array<{ name: string; service: string; what: string }>>();
+    let newLength = false;
     for (const link of links) {
       const eventType = eventTypes.find((item) => item.id === link.eventTypeId);
       if (eventType && !eventType.unsupported) {
+        newLength ||= eventType.durationMinutes !== link.durationMinutes;
         // Linked to another event type meanwhile, it keeps that one.
         await tx.update(schedulerServiceLinks).set({ ...linkedEventType(eventType), updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.externalEventTypeId, eventType.id)));
         continue;
@@ -252,6 +254,7 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
       const since = link.updatedAt.getTime();
       broken.set(since, [...(broken.get(since) ?? []), { name: link.name, service: link.service, what }]);
     }
+    if (newLength) await refreshSnapshotInTransaction(tx, input.businessId, connection.id, "scheduler_links_updated");
     for (const [since, items] of broken) {
       const names = [...new Set(items.map((item) => item.name))];
       await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `schedulerLinks:${connection.id}:${since}`, subject: `${names.length === 1 ? `"${names[0]}"` : `${names.length} event types`} can't be booked in ${label}`, body: `${names.length === 1 ? items[0]!.what : `These event types were deleted, turned off or changed in ${label}: ${listed(names)}.`} Until that is fixed there, or another event type is linked in Integrations, people who ask for ${listed(items.map((item) => item.service))} may have to leave a request instead of booking.` });

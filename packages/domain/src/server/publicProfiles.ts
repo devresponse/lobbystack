@@ -10,7 +10,7 @@ import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
 import { loadReceptionistHoursInTransaction } from "./receptionistHours";
 import { loadReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
-import { schedulerRoute } from "./schedulers/access";
+import { schedulerRoute, schedulerServiceProvidersInTransaction } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { pageTextInviteInTransaction, type PageTextInvite } from "./textReplies/pageInvite";
@@ -286,6 +286,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   const hours = ownHours ?? await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, businessId)).orderBy(asc(businessHours.dayOfWeek), asc(businessHours.openMinutes));
   const closureRows = await tx.select({ startsAt: closures.startsAt, endsAt: closures.endsAt, reason: closures.reason }).from(closures).where(and(eq(closures.businessId, businessId), gt(closures.endsAt, sql`now()`), lt(closures.startsAt, sql`now() + make_interval(days => ${CLOSURE_LOOKAHEAD_DAYS})`))).orderBy(asc(closures.startsAt)).limit(MAX_CLOSURES);
   const serviceRows = await tx.select({ id: services.id, name: services.name, localizedNames: services.localizedNames, description: services.description, durationMinutes: services.durationMinutes }).from(services).where(and(eq(services.businessId, businessId), eq(services.active, true), isNull(services.deletedAt))).orderBy(asc(services.name), asc(services.id)).limit(MAX_SERVICES);
+  const bookedIn = await schedulerServiceProvidersInTransaction(tx, businessId);
   // The receptionist's own number, newest first as the business snapshot chooses it.
   const numbers = await tx.select({ e164: phoneNumbers.e164, receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
   const phone = pageNumber(numbers, receptionists, pageReceptionistId);
@@ -299,7 +300,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
     ? (await tx.select({ keyValue: widgetKeys.keyValue, status: widgetKeys.status }).from(widgetKeys).where(and(eq(widgetKeys.id, profileRow.widgetKeyId), eq(widgetKeys.businessId, businessId))).limit(1))[0] ?? null
     : null;
   const { summary: _summary, summarySource: _summarySource, ...businessRow } = business;
-  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, text, whatsapp, widgetKey };
+  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows.map((row) => ({ ...row, durationMinutes: bookedIn.get(row.id)?.durationMinutes ?? row.durationMinutes })), phone, text, whatsapp, widgetKey };
 }
 
 /** The business behind a published page's slug, or null for every other slug. */

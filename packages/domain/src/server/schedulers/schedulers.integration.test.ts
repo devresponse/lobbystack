@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, eq, like, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
-import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, deploymentBranding, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businessPublicProfiles, businesses, calendarConnections, contacts, createDatabaseClient, deploymentBranding, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
@@ -14,7 +14,7 @@ import { assignStaffToService, replaceServiceStaffInTransaction } from "../catal
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
 import { createAppointmentForApi, getAvailabilityForApi, rescheduleAppointmentForApi } from "../publicApi/operations";
-import { cachedNextOpening, clearNextOpeningCache } from "../publicProfiles";
+import { cachedNextOpening, clearNextOpeningCache, getPublicBusinessProfile } from "../publicProfiles";
 import { bookForCaller, findOpenings, rescheduleForCaller } from "../receptionistActions";
 import { acceptInvitation } from "../tenancy";
 import { clearSchedulerOpenTimesCache } from "./booking";
@@ -661,6 +661,28 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       fake.scheduler.listEventTypes = async () => [];
       await check();
       expect(await alerts(tx, businessId)).toHaveLength(2);
+    });
+  });
+
+  it("tells customers a linked service's length as its event type has it, and again once that changed there", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link } = await seed(tx);
+      await tx.insert(businessPublicProfiles).values({ businessId, published: true });
+      const lengths = async () => Object.fromEntries((await getPublicBusinessProfile(worker, { slug: businessId }))!.services!.map((service) => [service.name, service.durationMinutes]));
+      expect(await lengths()).toEqual({ Cleaning: 30, Consultation: 30 });
+      await link(await connect());
+      expect(await lengths()).toEqual({ Cleaning: 30, Consultation: 45 });
+      // The receptionist reads the snapshot, so only a new length needs a new one.
+      let hours = 0;
+      const check = async () => {
+        const before = (await outbox(tx, businessId, "snapshot.refresh")).length;
+        await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+        return (await outbox(tx, businessId, "snapshot.refresh")).length - before;
+      };
+      expect(await check()).toBe(0);
+      fake.scheduler.listEventTypes = async () => [{ ...consultation, durationMinutes: 60 }];
+      expect(await check()).toBe(1);
+      expect(await lengths()).toEqual({ Cleaning: 30, Consultation: 60 });
     });
   });
 

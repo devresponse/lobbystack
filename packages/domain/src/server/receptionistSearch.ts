@@ -80,9 +80,10 @@ export function receptionistSearchWords(query: string | undefined): string[] {
 /** Every field a word may be in, without accents, and with spaces between, which no word holds; the postal code without its own, so it matches with or without it. */
 const searchedText = sql`regexp_replace(normalize(concat_ws(' ', ${receptionistProfiles.name}, ${receptionistProfiles.description}, ${receptionistLocations.unitNumber}, ${receptionistLocations.streetNumber}, ${receptionistLocations.streetName}, ${receptionistLocations.city}, ${receptionistLocations.stateOrProvince}, replace(${receptionistLocations.postalCode}, ' ', ''), ${receptionistLocations.listingId}), NFD), '[\\u0300-\\u036f]', '', 'g')`;
 
-/** How many of the words are the very street or unit number, so 100 Main Street comes before 1100. */
-function exactNumbers(words: string[]): SQL {
-  return sql.join(words.map((word) => sql`case when lower(${word}) in (lower(${receptionistLocations.streetNumber}), lower(${receptionistLocations.unitNumber})) then 1 else 0 end`), sql` + `);
+/** The order by how many of the words with a number in them the text holds whole, so 100 Main Street comes before 1100, whichever field has the address. */
+function exactNumbersFirst(words: string[]): SQL[] {
+  const exact = words.filter((word) => /\d/.test(word)).map((word) => sql`case when ${searchedText} ~* ${`\\m${word.replace(/[^\p{L}\p{N}]/gu, "\\$&")}\\M`} then 1 else 0 end`);
+  return exact.length ? [desc(sql.join(exact, sql` + `))] : [];
 }
 
 /** A listing search's filters: a detail asked for leaves out the listings without it. */
@@ -130,7 +131,7 @@ export async function findListedReceptionists(context: DomainContext, input: Rec
         ...words.map((word) => ilike(searchedText, searchPattern(word))),
         ...(listings ? listingFilters(input) : []),
       ))
-      .orderBy(...(words.length ? [desc(exactNumbers(words))] : []), desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id))
+      .orderBy(...exactNumbersFirst(words), desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id))
       .limit(MAX_RECEPTIONIST_SEARCH_RESULTS + 1);
     const found = rows.slice(0, MAX_RECEPTIONIST_SEARCH_RESULTS);
     const locations = found.length ? await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: found.map((row) => row.id) }) : new Map();

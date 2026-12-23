@@ -6,7 +6,7 @@ import { createReceptionistAgent, receptionistInstructions, toAiTraceSteps } fro
 import { describeAgentFailure, EmptyReplyError, type AgentFailure } from "./failure";
 import type { InfoPackageHooks } from "./infoPackages";
 import { agentModelId, createAgentModel, describeAgentUsage } from "./model";
-import { OPT_OUT_LINE, reminderQuestion, textConsentFor, textLanguage, toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
+import { OPT_OUT_LINE, reminderQuestion, textConsentFor, textLanguage, TEXT_REPLY_MAX_SEGMENTS, toSmsText, type SmsText, type TextPackageLink } from "./textReplies";
 import type { TextReplyHooks } from "./textTools";
 import type { AgentToolContext } from "./tools";
 import { KnownWebAddresses } from "./webAddresses";
@@ -249,7 +249,9 @@ function labelLocale(reply: string, history: ReadonlyArray<TextTurn>, businessLo
  * result, starts a first reply with the AI label when the model didn't say
  * it's an AI, ends with the reminder question after a booking that asks it,
  * where there is room, and with the links of the packages it shared, and is
- * cut to four segments.
+ * cut to four segments, or to two more for each of up to two links: one ç
+ * makes a text UCS-2, where a link takes half of four segments, and the rest
+ * is too short for a booking's day and time.
  */
 export async function writeTextReply(model: LanguageModel, input: TextReplyWritingInput, environment: AgentModelEnvironment = process.env): Promise<TextReplyWriting> {
   const startedAt = performance.now();
@@ -294,7 +296,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     const owed = input.bookedByText && !common.acted && !/[?\uFF1F\u061F]/.test(result.text) && !input.history.some((turn) => turn.role === "assistant" && OPT_OUT_LINE.test(turn.content));
     // The question goes only where the receptionist's prompt said it would: the answer on file is not_asked, and the business can text the number.
     const asks = textConsentFor(input.context.snapshot, { callerPhone: input.context.callerPhone, textConsent: input.textConsent }) === "not_asked" && !textPreference && !passToTeam && (owed || bookedOwnAppointment(result.steps));
-    const sms = (channel === "whatsapp" ? toWhatsAppText : toSmsText)(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });
+    const sms = (channel === "whatsapp" ? toWhatsAppText : toSmsText)(result.text, { known, links, maxSegments: TEXT_REPLY_MAX_SEGMENTS + 2 * Math.min(links.length, 2), ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });
     if (sms.text || passToTeam) return { ...common, outcome: { kind: "reply", sms, ...(passToTeam ? { passToTeam } : {}), ...(textPreference ? { textPreference } : {}) }, trace: { ...trace, steps, output: sms.text } };
     return { ...common, outcome: { kind: "failed", reason: "empty_reply" }, failure: describeAgentFailure(new EmptyReplyError(result.finishReason)), trace: { ...trace, steps } };
   } catch (cause) {

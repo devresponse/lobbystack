@@ -131,6 +131,19 @@ describe("finding a business's other receptionists", () => {
     });
   });
 
+  it.skipIf(!testUrl)("puts the very number first too where the address is the name, or all in the street field", async () => {
+    const numbers = ["1100", "2100", "3100", "4100", "5100", "6100", "100"];
+    for (const desk of [
+      (number: string, order: number): Desk => ({ name: `${number} Main Street`, order }),
+      (number: string, order: number): Desk => ({ name: `Home ${order}, ${number}`, order, place: { streetName: `${number} Main Street`, unitNumber: "Unit 7" } }),
+    ]) await rollbackTest(async (tx) => {
+      const { names } = await seed(tx, numbers.map((number, index) => desk(number, index + 1)));
+      const found = await names({ query: "100 Main Street" });
+      expect(found).toHaveLength(5);
+      expect(found[0]).toBe(desk("100", 7).name);
+    });
+  });
+
   it.skipIf(!testUrl)("keeps a name with a dash whole", async () => {
     await rollbackTest(async (tx) => {
       const { names } = await seed(tx, [{ name: "Wing A, floor 1", order: 1 }, { name: "A-1 Rentals", order: 2 }]);

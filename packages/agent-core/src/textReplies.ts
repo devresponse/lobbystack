@@ -8,8 +8,8 @@ import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 // toSmsText, which cleans what the model wrote before the reply job saves and
 // sends it. A text is plain: no Markdown, no emoji, no web address the
 // business didn't give, the AI's name on a conversation's first reply, and at
-// most 4 segments. The download links of the packages the receptionist
-// shared go at its end, whole, each on a line of its own
+// most 4 segments, or more beside links. The download links of the packages
+// the receptionist shared go at its end, whole, each on a line of its own
 // (docs/features/info-packages.md#give-a-package-by-text). After a booking
 // that asks whether the customer wants texts about their appointments, the
 // question goes after the words, whole, in the customer's language, where it
@@ -369,7 +369,7 @@ export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegm
   return { text, segments: text ? form.segments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length, ...(asked ? { asked } : {}) };
 }
 
-/** A model's reply as a text (cleanReply): plain, and at most 4 segments. */
+/** A model's reply as a text (cleanReply): plain, and at most `maxSegments` segments, 4 unless given. */
 export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
   const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
   return cleanReply(reply, options, { write: (words) => plainCharacters(plainText(words)), labels: AI_LABELS, introduces: namesAi, fits: (text) => estimateSmsSegments(text) <= max, segments: estimateSmsSegments });

@@ -353,6 +353,16 @@ describe("writeTextReply with info packages", () => {
     expect(JSON.stringify(calls[1]!.prompt)).not.toContain(token);
   });
 
+  // One ç makes the text UCS-2, with 268 characters in 4 segments, and a link takes about 150 of them.
+  it.each([1, 2])("leaves a French booking its day and time beside %i of the packages' links", async (packages) => {
+    const share = vi.fn().mockImplementation(async () => ({ status: "shared", deliveryId: "00000000-0000-4000-8000-0000000000d1", packageName: "Trousse d'accueil pour les nouveaux patients", token: `${token}${share.mock.calls.length}`, expiresAt, again: false }));
+    const shared = toolCall("shareInfoPackageLink", { packageName: "Move-in package", request: "asked", language: "fr" });
+    const words = "C'est confirmé, François. Votre examen est réservé le mercredi 13 janvier à 10 h avec Dre Lee. Le formulaire à remplir est au lien ci-dessous, qui fonctionne jusqu'au 19 janvier.";
+    const { model } = scriptedModel([...Array.from({ length: packages }, () => shared), reply(words)]);
+    const { outcome } = await writeTextReply(model, withPackages({ infoPackages: { share }, packageLinkUrl: (link) => `https://app.example.test/d/${link}` }));
+    expect(outcome).toMatchObject({ kind: "reply", sms: { text: expect.stringContaining(words), cut: false, labeled: true, links: packages } });
+  });
+
   it("only emails packages without the download page's address, as the worker has none without APP_BASE_URL", async () => {
     const { model, calls } = scriptedModel([reply("I can email it to you. What's your email address?")]);
     await writeTextReply(model, withPackages());

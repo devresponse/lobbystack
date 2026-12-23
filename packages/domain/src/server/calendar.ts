@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, notExists, or, sql } from "drizzle-orm";
 import { assertCertificationCalendar } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
@@ -134,20 +134,33 @@ export async function upsertBusyBlocks(
   });
 }
 
+/**
+ * Google Calendar keeps an event under the 32 characters LobbyStack names it
+ * by, and Outlook gives a longer id of its own, so an id's length says which
+ * of the two has the appointment.
+ */
+export const GOOGLE_EVENT_ID_MAX_LENGTH = 40;
+
 // Bookings made while no calendar covered them were marked not_required and never
-// reach the calendar on their own. Queue them once a covering calendar syncs.
+// reach the calendar on their own, and neither do those the other provider's
+// calendar has once it's disconnected. Queue them once a covering calendar syncs.
 export async function queueUnsyncedAppointmentSyncs(
   context: DomainContext,
   input: { businessId: string; connectionId: string; now?: Date },
 ): Promise<number> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [connection] = await tx.select({ staffId: calendarConnections.staffId, selectedCalendarId: calendarConnections.selectedCalendarId, status: calendarConnections.status }).from(calendarConnections).where(and(eq(calendarConnections.id, input.connectionId), eq(calendarConnections.businessId, input.businessId))).limit(1);
+    const [connection] = await tx.select({ provider: calendarConnections.provider, staffId: calendarConnections.staffId, selectedCalendarId: calendarConnections.selectedCalendarId, status: calendarConnections.status }).from(calendarConnections).where(and(eq(calendarConnections.id, input.connectionId), eq(calendarConnections.businessId, input.businessId))).limit(1);
     if (!connection?.selectedCalendarId || connection.status === "disconnected") return 0;
     const pending = await tx.select({ id: appointments.id }).from(appointments).where(and(
       eq(appointments.businessId, input.businessId),
       eq(appointments.status, "confirmed"),
-      eq(appointments.calendarSyncState, "not_required"),
-      isNull(appointments.calendarExternalId),
+      or(
+        and(eq(appointments.calendarSyncState, "not_required"), isNull(appointments.calendarExternalId)),
+        and(
+          sql`(length(${appointments.calendarExternalId}) > ${GOOGLE_EVENT_ID_MAX_LENGTH}) = ${connection.provider !== "microsoft"}`,
+          notExists(tx.select({ id: calendarConnections.id }).from(calendarConnections).where(and(eq(calendarConnections.businessId, input.businessId), ne(calendarConnections.id, input.connectionId), ne(calendarConnections.status, "disconnected")))),
+        ),
+      ),
       gt(appointments.endsAt, input.now ?? new Date()),
       ...(connection.staffId ? [eq(appointments.staffId, connection.staffId)] : []),
       // A copy of a Cal.com or Calendly booking is in the host's calendar already, written by the scheduler.

@@ -142,13 +142,13 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 - Any event on the chosen calendar that shows as busy blocks its time, so an all-day event set to busy blocks the whole day. Events marked as free, cancelled events and events you declined don't block any time.
 - After a failed sync, the app keeps trying at each sync, and the card goes back to **Connected** once one works. If it stays on **Reconnect Google**, reconnect the account.
 - Each appointment appears on the chosen calendar under the service's name, with the customer's name in the description when it is known. Moving an appointment moves the event, and cancelling it removes the event.
-- Upcoming appointments booked before you chose a calendar are added to it at the next sync.
+- Upcoming appointments booked before you chose a calendar are added to it at the next sync. So are the ones on your Outlook calendar when you disconnect it and connect Google Calendar, or the other way round.
 - Once a calendar is chosen, the receptionist confirms a time only when the calendar has synced in the last 20 minutes, and only up to about 90 days ahead. Otherwise it offers to take the customer's name, number and preferred time so your team can book it.
 - Connecting a different Google account replaces the one connected before, so choose a calendar again afterwards. Reconnecting the same account keeps the calendar you chose.
-- Disconnecting stops the receptionist from checking Google Calendar and adding bookings to it. Events already on the calendar stay there, and they no longer change when those bookings are moved or cancelled.
 
 ## Good to know about the Integrations screen (continued)
 
+- Disconnecting stops the receptionist from checking Google Calendar and adding bookings to it. Events already on the calendar stay there, and they no longer change when those bookings are moved or cancelled.
 - When a business is handed over to a new owner, each Google Calendar, Outlook Calendar, Cal.com and Calendly connection made by the person who handed it over is disconnected, and the webhooks they or a partner set up are turned off. Services linked to Cal.com or Calendly then book in the app again. The new owner can connect their own accounts here and turn the webhooks back on from the **Webhooks** screen.
 - When the calendar or a booking can't sync, everyone on the team who has **Calendar sync issue** turned on in **Notifications** gets an alert. The **Calendar** column on the **Appointments** screen shows whether each booking reached the calendar.
 - A service linked to Cal.com or Calendly offers the open times of its event type there, whatever your **Opening hours** say, so it can be booked even before you set them. Cal.com or Calendly picks the host.

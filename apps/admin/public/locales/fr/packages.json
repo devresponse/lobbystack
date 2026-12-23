@@ -21,12 +21,12 @@
   },
   "usage": {
     "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
-    "packages": "{{used}} lots sur {{limit}}",
-    "packagesUnlimited": "{{used}} lots",
-    "storage": "{{used}} de fichiers sur {{limit}}",
-    "storageUnlimited": "{{used}} de fichiers",
-    "emails": "{{used}} courriels sur {{limit}} ce mois-ci",
-    "emailsUnlimited": "{{used}} courriels ce mois-ci"
+    "packages": "Lots : {{used}} sur {{limit}}",
+    "packagesUnlimited": "Lots : {{used}}",
+    "storage": "Fichiers : {{used}} sur {{limit}}",
+    "storageUnlimited": "Fichiers : {{used}}",
+    "emails": "Courriels ce mois-ci : {{used}} sur {{limit}}",
+    "emailsUnlimited": "Courriels ce mois-ci : {{used}}"
   },
   "table": {
     "package": "Lot",

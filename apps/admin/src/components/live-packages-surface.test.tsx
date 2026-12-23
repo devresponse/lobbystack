@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import agent from "../../public/locales/en/agent.json";
 import en from "../../public/locales/en/packages.json";
+import fr from "../../public/locales/fr/packages.json";
 import type { Business } from "@/hooks/use-active-business";
 import { LivePackagesSurface } from "./live-packages-surface";
 import type { PackageRow } from "./packages/package-queries";
@@ -26,9 +27,9 @@ const row = (values: Partial<PackageRow>): PackageRow => ({
   createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null, ...values,
 });
 
-async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false) {
+async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false, locale = "en") {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
+  await i18n.init({ lng: locale, defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent }, fr: { packages: fr, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [owner] });
@@ -50,6 +51,12 @@ const menu = async (name: string) => {
 };
 
 describe("the Autoresponders page's list of packages", () => {
+  it("says in French how much of the plan is used in words that read right with one package and with none", async () => {
+    await setup([row({})], undefined, false, "fr");
+    const [packages, , emails] = screen.getByTestId("packages-usage").textContent!.split(" · ");
+    expect(packages).toBe("Lots : 1 sur 10");
+    expect(emails).toBe("Courriels ce mois-ci : 0 sur 500");
+  });
   it("says packages are given by text too only where the receptionist can answer texts", async () => {
     await setup([row({})], undefined, true);
     expect(screen.getByText(en.page.introWithTexts)).toBeTruthy();

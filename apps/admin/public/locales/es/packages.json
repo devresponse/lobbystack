@@ -20,7 +20,8 @@
     "settingsNeeded": "Antes de que un paquete pueda salir, completa la configuración de envío al final de esta página y guárdala."
   },
   "usage": {
-    "notIncluded": "Tu plan no incluye paquetes de información. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
+    "notIncluded": "Tu plan no incluye paquetes. Mejora tu plan para enviar paquetes a quienes llaman y a los visitantes.",
+    "viewPlans": "Ver los planes",
     "packages": "{{used}} de {{limit}} paquetes",
     "packagesUnlimited": "{{used}} paquetes",
     "storage": "{{used}} de {{limit}} en archivos",
@@ -46,6 +47,7 @@
     "sentCount_other": "{{count}} correos",
     "empty": "Aún no hay paquetes. Agrega uno con Nuevo paquete.",
     "emptyViewer": "Aún no hay paquetes. Los propietarios y administradores los agregan.",
+    "emptyNotIncluded": "Aún no hay paquetes.",
     "emptyArchived": "No hay paquetes archivados.",
     "moreOptions": "Más opciones para {{name}}"
   },

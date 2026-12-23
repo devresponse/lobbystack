@@ -20,7 +20,8 @@
     "settingsNeeded": "Avant qu'un lot puisse partir, remplissez les paramètres d'envoi en bas de cette page et enregistrez-les."
   },
   "usage": {
-    "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
+    "notIncluded": "Votre forfait n'inclut pas de lots. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
+    "viewPlans": "Voir les forfaits",
     "packages": "{{used}} lots sur {{limit}}",
     "packagesUnlimited": "{{used}} lots",
     "storage": "{{used}} de fichiers sur {{limit}}",
@@ -46,6 +47,7 @@
     "sentCount_other": "{{count}} courriels",
     "empty": "Aucun lot pour l'instant. Ajoutez-en un avec Nouveau lot.",
     "emptyViewer": "Aucun lot pour l'instant. Les propriétaires et les administrateurs les ajoutent.",
+    "emptyNotIncluded": "Aucun lot pour l'instant.",
     "emptyArchived": "Aucun lot archivé.",
     "moreOptions": "Plus d'options pour {{name}}"
   },

@@ -20,7 +20,8 @@
     "settingsNeeded": "Pre nego što paket može da se pošalje, popunite podešavanja slanja na dnu ove stranice i sačuvajte ih."
   },
   "usage": {
-    "notIncluded": "Vaš plan ne uključuje informativne pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
+    "notIncluded": "Vaš plan ne uključuje pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
+    "viewPlans": "Pogledajte planove",
     "packages": "{{used}} od {{limit}} paketa",
     "packagesUnlimited": "Paketa: {{used}}",
     "storage": "{{used}} od {{limit}} za fajlove",
@@ -46,6 +47,7 @@
     "sentCount_other": "{{count}} imejlova",
     "empty": "Još nema paketa. Dodajte jedan pomoću dugmeta Novi paket.",
     "emptyViewer": "Još nema paketa. Dodaju ih vlasnici i administratori.",
+    "emptyNotIncluded": "Još nema paketa.",
     "emptyArchived": "Nema arhiviranih paketa.",
     "moreOptions": "Još opcija za {{name}}"
   },

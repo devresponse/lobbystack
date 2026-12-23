@@ -26,21 +26,25 @@ const row = (values: Partial<PackageRow>): PackageRow => ({
   createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null, ...values,
 });
 
-async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false) {
+const PRO = { plan: "pro", packages: 10, storageBytes: 1_000_000_000, emailsPerMonth: 500, retentionDays: 365 };
+const FREE = { plan: "free", packages: 0, storageBytes: 0, emailsPerMonth: 0, retentionDays: 30 };
+
+async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false, limits = PRO, business = owner) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
-  client.setQueryData(["businesses"], { businesses: [owner] });
+  client.setQueryData(["businesses"], { businesses: [business] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST" || init?.method === "DELETE") return Response.json({});
     if (url.startsWith("/api/receptionists/choices")) return Response.json({ receptionists: [] });
     if (url.startsWith("/api/package-settings")) return Response.json({ settings: { senderName: "Maple Strata", replyTo, mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } } });
-    return Response.json({ packages: rows, usage: { limits: { plan: "pro", packages: 10, storageBytes: 1_000_000_000, emailsPerMonth: 500, retentionDays: 365 }, packages: rows.length, storageBytes: 0, emailsThisMonth: 0 } });
+    return Response.json({ packages: rows, usage: { limits, packages: rows.length, storageBytes: 0, emailsThisMonth: 0 } });
   });
   vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackagesSurface textReplies={textReplies} /></QueryClientProvider></I18nextProvider>);
-  await screen.findByRole("link", { name: rows[0]!.name });
+  if (rows[0]) await screen.findByRole("link", { name: rows[0].name });
+  else await screen.findByRole("table");
   return { client, fetchMock };
 }
 
@@ -69,6 +73,21 @@ describe("the Autoresponders page's list of packages", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryAllByRole("menuitem")).toHaveLength(0));
     expect(await menu("Price list")).toContain(en.actions.delete);
+  });
+
+  it("leads to the plans, rather than to a button that isn't there, on a plan without packages, and keeps the menu of the ones made before", async () => {
+    await setup([], undefined, false, FREE);
+    expect(screen.queryByRole("button", { name: en.page.new })).toBeNull();
+    expect(screen.getByRole("table").textContent).not.toContain(en.page.new);
+    expect(screen.getByText("No packages yet.")).toBeTruthy();
+    expect(within(screen.getByTestId("packages-not-included")).getByRole("link", { name: "View plans" }).getAttribute("href")).toBe("/settings/plan");
+    cleanup();
+    await setup([row({ status: "paused" })], undefined, false, FREE);
+    expect(await menu("Move-in package")).toContain(en.actions.delete);
+    cleanup();
+    // Only owners and admins change the plan.
+    await setup([], undefined, false, FREE, { ...owner, role: "viewer" });
+    expect(screen.getByTestId("packages-not-included").textContent).toBe(en.usage.notIncluded);
   });
 
   it("refreshes the package's own page too after an action from the list", async () => {

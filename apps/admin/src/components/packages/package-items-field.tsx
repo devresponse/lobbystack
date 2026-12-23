@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, FileText, Link2, Plus, Trash2, Upload } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type FocusEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { uploadPackageFile } from "@/lib/storage-upload";
 import { cn } from "@/lib/utils";
 import { packageErrorMessage } from "./package-errors";
-import { itemNameMissing } from "./package-issues";
+import { itemNameMissing, linkRefused } from "./package-issues";
 import { formatBytes } from "./package-queries";
 
 // A package's files and links in the editor, in the order the email and the
@@ -21,6 +21,15 @@ import { formatBytes } from "./package-queries";
 // and JPEG, 25 MB each; links are https addresses.
 
 export type DraftItem = { key: string; id?: string; storageObjectId?: string; url?: string; displayName: string; kind: "file" | "link"; fileName?: string; sizeBytes?: number | null };
+
+/** What the fields under the list hold: a link typed and not added yet. */
+export type TypedLink = { name: string; url: string };
+export const NO_LINK: TypedLink = { name: "", url: "" };
+
+/** The typed link as an item, named by its address when it has no name of its own. */
+export function linkItem({ name, url }: TypedLink): { url: string; displayName: string } {
+  return { url: url.trim(), displayName: (name.trim() || url.trim()).slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) };
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   pdf: "application/pdf",
@@ -48,17 +57,20 @@ export const newItemKey = () => `new-${(nextKey += 1)}`;
 // editor marks the list (after a click of Save, Switch on or Send a test finds
 // no items or an item without a name, or a save refused for one), it is drawn
 // in red, and describedBy names the message the editor shows under it; an item
-// without a name is then marked on its own.
-type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; disabled: boolean; invalid?: boolean; describedBy?: string | undefined };
+// without a name is then marked on its own. A typed link is added once its
+// fields are left, and a save counts it before that. onWrongLink has the
+// editor mark an address that can't be added, on its field.
+type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; link: TypedLink; onLink: (link: TypedLink) => void; onWrongLink: () => void; disabled: boolean; invalid?: boolean; describedBy?: string | undefined };
 
-export function PackageItemsField({ businessId, items, onChange, disabled, invalid = false, describedBy }: Props) {
+export function PackageItemsField({ businessId, items, onChange, link, onLink, onWrongLink, disabled, invalid = false, describedBy }: Props) {
   const { i18n, t } = useTranslation("packages");
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const [link, setLink] = useState({ name: "", url: "" });
   const full = items.length >= INFO_PACKAGE_MAX_ITEMS;
+  const wrongLink = invalid && linkRefused(link.url);
+  const wrongList = invalid && !wrongLink;
 
   const move = (key: string, by: -1 | 1) => onChange((current) => {
     const index = current.findIndex((item) => item.key === key);
@@ -87,17 +99,21 @@ export function PackageItemsField({ businessId, items, onChange, disabled, inval
   };
 
   const addLink = () => {
-    const url = link.url.trim();
-    if (!/^https:\/\/\S+$/.test(url)) { toast.error(t("errors.url")); return; }
-    const added: DraftItem = { key: newItemKey(), url, kind: "link", displayName: (link.name.trim() || url).slice(0, INFO_PACKAGE_ITEM_NAME_MAX_LENGTH) };
+    if (!link.url.trim()) return;
+    if (linkRefused(link.url)) { onWrongLink(); return; }
+    const added: DraftItem = { key: newItemKey(), kind: "link", ...linkItem(link) };
     onChange((current) => [...current, added]);
-    setLink({ name: "", url: "" });
+    onLink(NO_LINK);
+  };
+  // Neither a move to the link's own name nor another window in front, which leaves the field active, leaves its fields.
+  const onLeaveLink = ({ currentTarget, relatedTarget }: FocusEvent<HTMLDivElement>) => {
+    if (![relatedTarget, document.activeElement].some((element) => currentTarget.contains(element))) addLink();
   };
 
   return (
     <div className="flex flex-col gap-3" data-testid="package-items">
       {items.length ? (
-        <ol className={cn("flex flex-col divide-y rounded-lg border", invalid && "border-destructive")}>
+        <ol className={cn("flex flex-col divide-y rounded-lg border", wrongList && "border-destructive")}>
           {items.map((item, index) => (
             <li className="flex flex-wrap items-center gap-2 p-3" key={item.key}>
               {item.kind === "file" ? <FileText aria-hidden className="size-4 shrink-0 text-muted-foreground" /> : <Link2 aria-hidden className="size-4 shrink-0 text-muted-foreground" />}
@@ -113,14 +129,14 @@ export function PackageItemsField({ businessId, items, onChange, disabled, inval
             </li>
           ))}
         </ol>
-      ) : <p className={cn("rounded-lg border border-dashed p-4 text-sm", invalid ? "border-destructive text-destructive" : "text-muted-foreground")}>{t("editor.noItems")}</p>}
+      ) : <p className={cn("rounded-lg border border-dashed p-4 text-sm", wrongList ? "border-destructive text-destructive" : "text-muted-foreground")}>{t("editor.noItems")}</p>}
       {disabled ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <input accept={ACCEPT} className="sr-only" id={`${id}-file`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} ref={fileInput} type="file" />
           <Button aria-describedby={items.length ? undefined : describedBy} disabled={uploading || full} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row">
-            <Input aria-label={t("editor.linkName")} disabled={full} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => setLink({ ...link, name: event.target.value })} placeholder={t("editor.linkName")} value={link.name} />
-            <Input aria-label={t("editor.linkUrl")} disabled={full} onChange={(event) => setLink({ ...link, url: event.target.value })} placeholder="https://" type="url" value={link.url} />
+          <div className="flex flex-1 flex-col gap-2 sm:flex-row" onBlur={onLeaveLink}>
+            <Input aria-label={t("editor.linkName")} disabled={full} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => onLink({ ...link, name: event.target.value })} placeholder={t("editor.linkName")} value={link.name} />
+            <Input aria-describedby={wrongLink ? describedBy : undefined} aria-invalid={wrongLink || undefined} aria-label={t("editor.linkUrl")} disabled={full} onChange={(event) => onLink({ ...link, url: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") addLink(); }} placeholder="https://" type="url" value={link.url} />
             <Button disabled={full || !link.url.trim()} onClick={addLink} type="button" variant="outline"><Plus data-icon="inline-start" />{t("editor.addLink")}</Button>
           </div>
         </div>

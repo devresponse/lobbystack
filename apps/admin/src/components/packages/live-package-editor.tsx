@@ -26,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
-import { PackageItemsField, type DraftItem } from "./package-items-field";
+import { linkItem, NO_LINK, PackageItemsField, type DraftItem, type TypedLink } from "./package-items-field";
 import { packageErrorMessage, TEXT_VARIABLES } from "./package-errors";
 import { blocksTest, isNotReady, ISSUE_FIELDS, missingSettings, PACKAGE_FIELDS, packageFieldOfError, SENDING_SETTINGS_ANCHOR, type PackageField, type PackageIssue, type PackageMarks, type RequiredSetting } from "./package-issues";
 import { fetchPackage, fetchPackageSettings, packageListsQueryKey, packageQueryKey, packageSettingsQueryKey, packageUrl, PACKAGES_PATH, type PackageDetail } from "./package-queries";
@@ -45,7 +45,7 @@ import { usePackageMarks } from "./use-package-marks";
 // and marks each field to fix, and the marks then follow the draft as it is
 // typed (use-package-marks.ts). A refused save marks the field it names.
 
-type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; chatLink: boolean; items: DraftItem[] };
+type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; chatLink: boolean; items: DraftItem[]; link: TypedLink };
 
 /** The languages' texts as the server keeps them, in the interface's order, so the order they were added in doesn't count as a change. */
 function translationsOf(entries: DraftTranslation[]): InfoPackageTranslations {
@@ -71,11 +71,12 @@ function draftOf(found: PackageDetail): Draft {
     attachFiles: found.attachFiles,
     chatLink: found.chatLink,
     items: found.items.map((item) => ({ key: item.id, id: item.id, kind: item.kind, displayName: item.displayName, ...(item.url ? { url: item.url } : {}), ...(item.file ? { fileName: item.file.fileName, sizeBytes: item.file.sizeBytes } : {}) })),
+    link: NO_LINK,
   };
 }
 
 /** The field a change to each part of the draft is made in, so a refused save's mark goes once that field changes. */
-const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, chatLink: null, items: "items" };
+const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, chatLink: null, items: "items", link: "items" };
 
 /** The draft being edited, and the copy of the package it was made from. */
 type Editing = { base: PackageDetail; draft: Draft };
@@ -127,7 +128,10 @@ function patchOf(draft: Draft, revision: number) {
     linkDays: Number(draft.linkDays),
     attachFiles: draft.attachFiles,
     chatLink: draft.chatLink,
-    items: draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
+    items: [
+      ...draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
+      ...(draft.link.url.trim() ? [linkItem(draft.link)] : []),
+    ],
   };
 }
 
@@ -145,7 +149,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
   const saved = query.data?.package;
   useEffect(() => { if (saved) setEditing((current) => rebaseDraft(current, saved)); }, [saved]);
   const settingsNow = settings.data?.settings;
-  const { issues, problems, marks, shown, fieldId, focusField, issuesRef, reveal, showIssues, refuse, clearAfterSave, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
+  const { issues, problems, marks, shown, fieldId, focusField, issuesRef, reveal, showIssues, mark, refuse, clearAfterSave, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
   /** The server knew of something missing that the page didn't, as settings saved in another tab: ask again, then show it. */
   const recheck = async () => {
     await Promise.all([
@@ -250,7 +254,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
         <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} textReplies={textReplies} />
         <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
           <div className="flex flex-col gap-2" id={fieldId("items")}>
-            <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} onChange={setItems} />
+            <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} link={draft.link} onChange={setItems} onLink={(link) => set({ link })} onWrongLink={() => mark("items", t("errors.url"))} />
             {marks.items ? <FieldError id={`${fieldId("items")}-error`}>{marks.items}</FieldError> : null}
           </div>
         </EditorCard>

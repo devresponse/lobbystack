@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -133,6 +133,62 @@ describe("the draft in the editor", () => {
     expect(sent("PATCH")[0]!.body).toMatchObject({
       name: "Move-in package 2027",
       items: [{ id: "i1", displayName: "Building rules" }, { url: "https://maple.example/elevator", displayName: "https://maple.example/elevator" }, { storageObjectId: "o1", displayName: "Bylaws" }],
+    });
+  });
+
+  describe("a link typed and not added", () => {
+    const name = () => screen.getByLabelText(en.editor.linkName) as HTMLInputElement;
+    const address = () => screen.getByLabelText(en.editor.linkUrl) as HTMLInputElement;
+    const save = () => screen.getAllByRole("button", { name: en.actions.save })[0] as HTMLButtonElement;
+    const listed = () => screen.queryAllByRole("textbox", { name: /^Name of item/ }).map((input) => (input as HTMLInputElement).value);
+
+    it("is added once its fields are left, by a click elsewhere or by Enter, and not on the way from one to the other", async () => {
+      await setup(saved({}));
+      await userEvent.type(address(), "https://maple.example/elevator");
+      await userEvent.click(name());
+      expect(listed()).toEqual(["Building rules"]);
+      // A window in front takes the focus too, with the field still the one to type in.
+      fireEvent.blur(address());
+      expect(listed()).toEqual(["Building rules"]);
+      await userEvent.type(name(), "Elevator");
+      await userEvent.click(nameField());
+      expect(listed()).toEqual(["Building rules", "Elevator"]);
+      expect([name().value, address().value]).toEqual(["", ""]);
+      await userEvent.type(address(), "https://maple.example/parking{Enter}");
+      expect(listed()).toEqual(["Building rules", "Elevator", "https://maple.example/parking"]);
+    });
+
+    it("counts as a change, and is saved with the rest when Save is pressed straight from its field", async () => {
+      const { sent } = await setup(saved({}));
+      await userEvent.type(address(), " https://maple.example/parking");
+      expect(screen.getAllByText(en.editor.unsaved)).toHaveLength(2);
+      // The cursor stays in the field, as when a phone's Save is tapped.
+      fireEvent.click(save());
+      await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+      expect(sent("PATCH")[0]!.body.items).toEqual([{ id: "i1", displayName: "Building rules" }, { url: "https://maple.example/parking", displayName: "https://maple.example/parking" }]);
+      await waitFor(() => expect(address().value).toBe(""));
+    });
+
+    it("says at once what's wrong with its address, and keeps the package from being saved until it's put right", async () => {
+      const { sent } = await setup(saved({}));
+      await userEvent.type(address(), "maple.example/parking");
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.tab();
+      await userEvent.tab();
+      const message = screen.getByRole("alert");
+      expect(message.textContent).toBe(en.errors.url);
+      expect(address().getAttribute("aria-invalid")).toBe("true");
+      expect(address().getAttribute("aria-describedby")).toBe(message.id);
+      await userEvent.click(save());
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(en.errors.fixToSave);
+      await waitFor(() => expect(document.activeElement).toBe(address()));
+      expect(sent("PATCH")).toHaveLength(0);
+      await userEvent.clear(address());
+      await userEvent.type(address(), "https://maple.example/parking");
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.click(save());
+      await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+      expect(sent("PATCH")[0]!.body.items).toHaveLength(2);
     });
   });
 

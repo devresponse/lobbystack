@@ -72,16 +72,20 @@ export function translationProblems(entry: { subject: string; body: string }): {
   };
 }
 
+/** Whether a typed link's address is one the server would refuse; an empty one is no link. */
+export const linkRefused = (url: string) => url.trim() !== "" && !/^https:\/\/\S+$/.test(url.trim());
+
 /** Whether a file or link's name is missing, which the server refuses. */
 export const itemNameMissing = (item: { displayName: string }) => !item.displayName.trim();
 
-type ProblemDraft = { name: string; linkDays: string; emailSubject: string; emailBody: string; items: readonly { displayName: string }[]; translations: readonly { subject: string; body: string }[] };
+type ProblemDraft = { name: string; linkDays: string; emailSubject: string; emailBody: string; items: readonly { displayName: string }[]; link: { url: string }; translations: readonly { subject: string; body: string }[] };
 
 /** What a save of the draft would be refused for, by field, as keys in the packages namespace (the server's checks in input.ts). */
 export function draftProblems(draft: ProblemDraft): Partial<Record<PackageField, string>> {
   const problems: Partial<Record<PackageField, string>> = {};
   if (!draft.name.trim()) problems.name = "fields.nameMissing";
-  if (draft.items.some(itemNameMissing)) problems.items = "fields.itemName";
+  if (linkRefused(draft.link.url)) problems.items = "errors.url";
+  else if (draft.items.some(itemNameMissing)) problems.items = "fields.itemName";
   if (unknownInfoPackageVariables(draft.emailSubject).length) problems.subject = "errors.variables";
   if (unknownInfoPackageVariables(draft.emailBody).length) problems.body = "errors.variables";
   if (draft.translations.some((entry) => [entry.subject, entry.body].some((text) => unknownInfoPackageVariables(text).length))) problems.translations = "errors.variables";

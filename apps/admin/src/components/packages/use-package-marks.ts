@@ -71,6 +71,8 @@ export function usePackageMarks(draft: MarkDraft | undefined, saved: PackageDeta
         issuesRef.current?.focus({ preventScroll: true });
       }, 0);
     },
+    /** Marks a field with these words until it changes, and leaves the cursor where it is. */
+    mark: (field: PackageField, message: string) => setRefused({ field, message }),
     /** Marks the field a refused save named, with the server's words, and takes the cursor there. */
     refuse: (field: PackageField, message: string) => { setRefused({ field, message }); setTimeout(() => focusField(field), 0); },
     /** A save went through: nothing it named is wrong any more, and when it left nothing to fix, the marks wait for the next click. */

@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 
 import { demoSnapshot, type BusinessContextSnapshot } from "@lobbystack/shared";
 import { MockLanguageModelV4 } from "ai/test";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Runs delegations through the real receptionist agent and tools, with a
 // scripted model in place of OpenAI and the domain writes stubbed.
@@ -194,11 +194,12 @@ describe("live delegation", () => {
   });
 
   // Nothing stops a booking in a slow Cal.com or Calendly when its request is given up after 30 seconds.
-  it.each([["after that", 35_000], ["while it runs", 5_000]])("says a booking still running when the time runs out may go through, also to a request that comes %s", async (_when, waitMs) => {
-    vi.useFakeTimers();
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    try {
-      const { model, calls } = scriptedModel([toolCall("bookAppointment", { serviceName: "General Checkup", startsAt: new Date(Date.now() + 86_400_000).toISOString(), contactName: "Ana" }), reply("The team will confirm it.")]);
+  describe("a booking still running when the time runs out", () => {
+    const bookTen = () => toolCall("bookAppointment", { serviceName: "General Checkup", startsAt: new Date(Date.now() + 86_400_000).toISOString(), contactName: "Ana" });
+
+    /** A call to a receptionist that books in a scheduler too slow to ever answer. */
+    function startCall(steps: LanguageModelV4GenerateResult[]) {
+      const { model, calls } = scriptedModel(steps);
       const booking = { findCallerBooking: async () => undefined, checkOpening: async () => ({ ok: true, available: true }), bookForCaller: async () => await new Promise(() => undefined) };
       const agent = createReceptionistAgent({
         model,
@@ -208,17 +209,38 @@ describe("live delegation", () => {
       const timings: DelegationTiming[] = [];
       new LiveCallController({ client: { live: { sessions: { hangup: vi.fn() } } } as never, sessionId: "live_1", phone: true, setup: { agent }, onDelegation: (timing) => timings.push(timing) }).start();
       const socket = sockets.at(-1)!;
-      socket.emit("session.input_transcript.delta", { delta: "Yes, ten o'clock is fine.", start_ms: 0, end_ms: 1_000 });
-      socket.emit("session.delegation.created", { delegation: { id: "item_1" }, offset_ms: 900 });
+      const ask = (id: string, delta: string, startMs = 0) => {
+        socket.emit("session.input_transcript.delta", { delta, start_ms: startMs, end_ms: startMs + 1_000 });
+        socket.emit("session.delegation.created", { delegation: { id }, offset_ms: startMs + 900 });
+      };
+      return { ask, timings, calls };
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => { vi.useRealTimers(); });
+
+    it.each([["after that", 35_000], ["while it runs", 5_000]])("may still go through, also for a request that comes %s", async (_when, waitMs) => {
+      const { ask, timings, calls } = startCall([bookTen(), reply("The team will confirm it.")]);
+      ask("item_1", "Yes, ten o'clock is fine.");
       await vi.advanceTimersByTimeAsync(waitMs);
-      socket.emit("session.input_transcript.delta", { delta: " Then what about eleven?", start_ms: waitMs, end_ms: waitMs + 1_000 });
-      socket.emit("session.delegation.created", { delegation: { id: "item_2" }, offset_ms: waitMs + 900 });
+      ask("item_2", " Then what about eleven?", waitMs);
       await vi.advanceTimersByTimeAsync(31_000);
 
       expect(timings).toMatchObject([{ delegationId: "item_1", failed: true, answer: expect.stringContaining("may still go through") }, { delegationId: "item_2", failed: false }]);
       expect(JSON.stringify(calls[1]!.prompt)).toContain(`- ${timings[0]!.answer}`);
-    } finally {
-      vi.useRealTimers();
-    }
+    });
+
+    it("may still go through when a message beside it was saved", async () => {
+      const both = [...bookTen().content, ...toolCall("takeMessage", { message: "Please send me directions." }).content];
+      const { ask, timings } = startCall([{ ...bookTen(), content: both }]);
+      ask("item_1", "Book ten o'clock, and have someone send me directions.");
+      await vi.advanceTimersByTimeAsync(31_000);
+
+      expect(domain.takeMessageForStaff).toHaveBeenCalledOnce();
+      expect(timings).toMatchObject([{ failed: true, answer: expect.stringContaining("may still go through") }]);
+    });
   });
 });

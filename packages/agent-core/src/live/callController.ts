@@ -1613,6 +1613,7 @@ export class LiveCallController {
       if (this.finished) return;
 
       let answer = FAILED_ANSWER;
+      let actionsRunning = 0;
       let tools: string[] = [];
       let modelSteps = 0;
       let directAnswer = false;
@@ -1655,10 +1656,10 @@ export class LiveCallController {
             steps.push(step as unknown as StepLike);
             this.reportProgress(delegationId, revision, steps, step as unknown as StepLike);
           },
-          onToolExecutionStart: ({ toolCall }) => { if (ACTION_TOOLS.has(toolCall.toolName)) answer = LATE_ANSWER; },
+          onToolExecutionStart: ({ toolCall }) => { if (ACTION_TOOLS.has(toolCall.toolName)) actionsRunning += 1; },
           onToolExecutionEnd: ({ toolCall, toolExecutionMs }) => {
             toolMs += toolExecutionMs;
-            if (ACTION_TOOLS.has(toolCall.toolName)) answer = FAILED_ANSWER;
+            if (ACTION_TOOLS.has(toolCall.toolName)) actionsRunning -= 1;
           },
         })]);
         tools = result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
@@ -1675,6 +1676,7 @@ export class LiveCallController {
         else failed = true;
       } catch (error) {
         failed = true;
+        if (actionsRunning) answer = LATE_ANSWER;
         ended = endsCall(steps);
         if (this.abort.signal.aborted) return;
         logEvent("error", "live.delegation_failed", { sessionId: this.options.sessionId, delegationId, error });

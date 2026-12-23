@@ -1285,6 +1285,7 @@
     },
     "status": {
       "connected": "Connected",
+      "noCalendar": "Connected. Open it to choose the calendar to check.",
       "reconnectRequired": "Reconnect required",
       "syncing": "Synchronizing",
       "notConnected": "Not connected yet"

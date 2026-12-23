@@ -19,7 +19,7 @@ If bookings look a few hours off in Google Calendar but right in the dashboard, 
    - publish the app. An External app left in Testing gets refresh tokens that expire after 7 days for calendar scopes.
 2. On the admin, set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_REDIRECT_URI` to the same values. The admin also uses `BETTER_AUTH_SECRET` to sign the OAuth state and `ENCRYPTION_KEY` to encrypt the tokens. Without all three the dashboard offers no Google Calendar ([below](#offer-google-calendar-only-where-it-is-set-up)).
 3. On the worker, set the same three Google variables (Railway references to the admin service work) and the same `ENCRYPTION_KEY`. Without them the worker skips calendar sync and checks.
-4. In the dashboard, open **Integrations**, choose **Connect** on the Google Calendar card, allow every permission Google asks for, then pick a calendar the account owns or can write to. The choice saves on its own.
+4. In the dashboard, open **Integrations**, choose **Connect** on the Google Calendar card, allow every permission Google asks for, then pick a calendar the account owns or can write to. The choice saves on its own. Until one is picked, the receptionist doesn't check the owner's events and nothing syncs, and since fork PR #382 the card says so.
 
 An operator can also send an owner a connect link: `POST /api/v1/calendars/google/connect` returns a link that works for 7 days. The callback switches the owner's dashboard to the business it was made for. Connecting another Google account retires the business's earlier connection.
 

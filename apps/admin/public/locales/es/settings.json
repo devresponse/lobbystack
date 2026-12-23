@@ -1315,6 +1315,7 @@
     },
     "status": {
       "connected": "Conectado",
+      "noCalendar": "Conectado. Ábralo para elegir el calendario que se debe consultar.",
       "reconnectRequired": "Debe volver a conectar",
       "syncing": "Sincronizando",
       "notConnected": "Aún no conectado"

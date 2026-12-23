@@ -1315,6 +1315,7 @@
     },
     "status": {
       "connected": "Povezano",
+      "noCalendar": "Povezano. Otvorite ga da izaberete kalendar koji treba proveravati.",
       "reconnectRequired": "Potrebno ponovno povezivanje",
       "syncing": "Sinhronizacija",
       "notConnected": "Još nije povezano"

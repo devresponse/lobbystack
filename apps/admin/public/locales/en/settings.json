@@ -256,7 +256,8 @@
       "address": "Address",
       "addressFromReceptionist": "Your business page shows {{place}}, the location of {{name}}, your default receptionist. Receptionists without a location of their own give this address.",
       "addressFromListing": "Your business page shows {{place}}, the address of {{name}}, your default listing. Listings never give the address here.",
-      "addressNoListing": "Your business page shows your default listing's address, and none while it has none. Listings never give the address here.",
+      "addressNoListing": "Your business page shows this address until your default listing has one of its own. Listings never give the address here.",
+      "addressInTexts": "Appointment texts to your customers give this address as your mailing address, even while the page isn't published.",
       "line1": "Street address",
       "line2": "Suite, unit or floor",
       "city": "City",
@@ -612,16 +613,16 @@
       "paygMonthlySuffix": "+ pay-as-you-go usage",
       "includedTitle": "What's included:",
       "includedStorageLabel": "storage",
-      "includedVoice_one": "{{count}} voice minute",
-      "includedVoice_other": "{{count}} voice minutes",
+      "includedVoice_one": "{{amount}} voice minute",
+      "includedVoice_other": "{{amount}} voice minutes",
       "includedReceptionists_one": "{{count}} receptionist",
       "includedReceptionists_other": "{{count}} receptionists",
-      "includedSms_one": "{{count}} SMS alert",
-      "includedSms_other": "{{count}} SMS alerts",
-      "includedAiSms_one": "{{count}} AI reply SMS segment",
-      "includedAiSms_other": "{{count}} AI reply SMS segments",
-      "includedOutbound_one": "{{count}} transfer attempt",
-      "includedOutbound_other": "{{count}} transfer attempts",
+      "includedSms_one": "{{amount}} SMS alert",
+      "includedSms_other": "{{amount}} SMS alerts",
+      "includedAiSms_one": "{{amount}} AI reply SMS segment",
+      "includedAiSms_other": "{{amount}} AI reply SMS segments",
+      "includedOutbound_one": "{{amount}} transfer attempt",
+      "includedOutbound_other": "{{amount}} transfer attempts",
       "includedStorageCustom": "Custom storage allowance",
       "includedVoiceCustom": "Custom voice allowance",
       "includedReceptionistsCustom": "Custom receptionist allowance",
@@ -728,7 +729,7 @@
       "paygTitle": "Pay-as-you-go usage",
       "paygDescription": "Additional billable usage in this period. Resets on {{resetAt}}.",
       "knowledgeTitle": "Knowledge base",
-      "packageEmailsTitle": "Info package emails",
+      "packageEmailsTitle": "Package emails",
       "packageEmailsBlocked": "None left this month. The receptionist offers to take a message instead of emailing a package.",
       "packageEmailsResets": "Counted by calendar month. Resets on {{resetAt}}.",
       "voiceTitle": "Voice minutes",
@@ -1060,10 +1061,10 @@
     },
     "answeredBy": {
       "label": "Answered by",
-      "hint": "Calls and texts to this number go to the receptionist you pick. While it's paused, {{name}} answers them.",
-      "saved": "Calls and texts to {{number}} go to {{name}} now.",
+      "hint": "Calls and new text conversations on this number go to the receptionist you pick. While it's paused, {{name}} answers them. People who texted before stay with the receptionist they have.",
+      "saved": "Calls and new text conversations on {{number}} go to {{name}} now. People who texted before stay with the receptionist they have.",
       "otherNumbers": "Other numbers",
-      "otherNumbersDescription": "Each number's calls and texts go to the receptionist you pick."
+      "otherNumbersDescription": "Each number's calls and new text conversations go to the receptionist you pick."
     }
   },
   "appearance": {
@@ -1193,6 +1194,9 @@
       "connect": "Connect {{name}}",
       "reconnect": "Reconnect {{name}}",
       "disconnect": "Disconnect",
+      "disconnectConfirmTitle": "Disconnect {{name}}?",
+      "disconnectConfirmDescription": "Your services will no longer be linked to {{name}} and will book in {{appName}} again. Bookings already made stay, but {{appName}} will no longer follow their changes in {{name}}.",
+      "disconnectCancel": "Cancel",
       "disconnectedSuccess": "{{name}} disconnected. Its services book in {{appName}} again.",
       "unavailable": "Unavailable",
       "unavailableDescription": "{{name}} isn't set up for {{appName}}, so its services take requests instead of booking. Disconnect it to have them book from your opening hours again.",
@@ -1201,6 +1205,7 @@
       "needsAttention": "{{name}} needs attention",
       "reconnectRequired": "{{name}} refused {{appName}}'s access, so the receptionist takes requests for its services instead of booking them. Reconnect it to book there again.",
       "noWebhook": "{{name}} isn't sending its changes to {{appName}} yet, so a booking cancelled or moved there shows here within six hours.",
+      "onePerson": "{{appName}} counts your business as one person: it never books two appointments at the same time, here or in {{name}}, even if several people take them.",
       "linkedNone": "Connected. Open it to choose the services that book there.",
       "linkedCount_one": "{{count}} service books in {{name}}.",
       "linkedCount_other": "{{count}} services book in {{name}}.",
@@ -1213,6 +1218,7 @@
       "inactive": "{{service}} (inactive)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}}: can't be booked here ({{reason}})",
+      "eventTypeGone": "{{eventType}}: deleted or turned off in {{name}}",
       "unsupported": {
         "paid": "takes a payment",
         "seats": "several people share each time",
@@ -1262,11 +1268,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Book chosen services in your Cal.com event types, with their hosts, rules and reminders."
+        "description": "Book chosen services in your Cal.com event types."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Book chosen services in your Calendly event types, with their hosts, rules and reminders."
+        "description": "Book chosen services in your Calendly event types."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1283,6 +1289,7 @@
     },
     "status": {
       "connected": "Connected",
+      "noCalendar": "Connected. Open it to choose the calendar to check.",
       "reconnectRequired": "Reconnect required",
       "syncing": "Synchronizing",
       "notConnected": "Not connected yet"
@@ -1685,8 +1692,8 @@
         "description": "When {{appName}} stops sending events to a webhook endpoint because every delivery failed for about a day."
       },
       "infoPackages": {
-        "title": "Info package emails paused or at their limit",
-        "description": "When package emails pause because too many bounced or were marked as spam, and once a day when your plan's limit stops the receptionist from emailing a package."
+        "title": "Problem with package emails",
+        "description": "When a package email doesn't arrive, and when your plan's limit stops the receptionist from emailing a package, at most once a day each. Also when package emails pause because too many bounced or were marked as spam."
       },
       "callTranscript": {
         "summary": {
@@ -1836,13 +1843,14 @@
       "appointments_read": "Read appointments and open times",
       "appointments_write": "Book, cancel and reschedule appointments",
       "messages_read": "Read messages the receptionist took",
-      "texts_read": "Read the texts and WhatsApp messages customers send, and those sent to them",
+      "texts_read": "Read the texts customers send and the texts sent to them",
+      "texts_readWhatsapp": "Read the texts and WhatsApp messages customers send, and those sent to them",
       "knowledge_read": "Read knowledge entries, FAQs, websites and files",
       "knowledge_write": "Add, edit and delete knowledge entries, FAQs, websites and files",
       "surveys_read": "Read surveys, their questions and the responses to them",
       "surveys_write": "Add, edit, publish, pause, archive and delete surveys, and choose their receptionists",
-      "packages_read": "Read info packages and the Sent log of package emails",
-      "packages_write": "Email an info package to someone",
+      "packages_read": "Read packages and the Sent log of package emails",
+      "packages_write": "Email a package to someone",
       "billing_manage": "See the plan, set the spending cap and start checkouts",
       "phone_numbers_manage": "Find, buy, replace and release phone numbers",
       "team_manage": "Invite and remove team members, change roles and hand the business over",
@@ -1883,9 +1891,11 @@
       "contact_created": "A new contact was added",
       "survey_response_completed": "A survey response ended and is ready to read",
       "survey_response_cohort_assigned": "A survey response joined a cohort",
-      "info_package_sent": "An info package was emailed to someone",
-      "text_received": "A customer texted you or wrote to you on WhatsApp",
-      "text_sent": "A text or WhatsApp message went out to a customer"
+      "info_package_sent": "A package was emailed to someone",
+      "text_received": "A customer texted your business number",
+      "text_receivedWhatsapp": "A customer texted you or wrote to you on WhatsApp",
+      "text_sent": "A text went out to a customer",
+      "text_sentWhatsapp": "A text or WhatsApp message went out to a customer"
     },
     "create": {
       "action": "Add endpoint",

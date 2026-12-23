@@ -10,7 +10,7 @@
       "word": "Word document",
       "image": "Image",
       "file": "File",
-      "link": "Link"
+      "link": "Web page"
     },
     "expires": "These links work until {{date}}.",
     "empty": "There's nothing to download here right now. Reply to the email to ask for the documents again.",

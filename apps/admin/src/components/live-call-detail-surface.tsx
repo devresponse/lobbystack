@@ -84,8 +84,11 @@ function CallEventTimeline({ events, locale }: { events: Detail["timeline"]; loc
   );
 }
 
-/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; the call's package emails and Send a package show only then. */
-export function LiveCallDetailSurface({ callId, packages = false }: { callId: string; packages?: boolean }) {
+/**
+ * `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; the call's package emails and Send a package show only then.
+ * `whatsapp`: whether AI_WHATSAPP_REPLIES_ENABLED is, and blocking the number names WhatsApp only then.
+ */
+export function LiveCallDetailSurface({ callId, packages = false, whatsapp = false }: { callId: string; packages?: boolean; whatsapp?: boolean }) {
   const { i18n, t } = useTranslation(["calls", "receptionists"]);
   const router = useRouter();
   const telemetry = useTelemetry();
@@ -184,7 +187,7 @@ export function LiveCallDetailSurface({ callId, packages = false }: { callId: st
             {canSendPackage && business ? <SendPackageButton businessId={business.businessId} target={() => ({ kind: "call", callId, email: contact?.email ?? null, name: contact?.name ?? null })} /> : null}
             {canArchive ? (
               <>
-                {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} /> : null}
+                {canBlockCaller && business ? <CallerBlockButton blocked={Boolean(contact?.blockedAt)} businessId={business.businessId} callId={callId} number={callerPhone} whatsapp={whatsapp} /> : null}
                 {call.archivedAt
                   ? <Button disabled={setArchived.isPending} onClick={() => setArchived.mutate(false)} size="sm" variant="outline"><ArchiveRestore data-icon="inline-start" />{t("detail.archive.restore")}</Button>
                   : <Button onClick={() => setArchiveOpen(true)} size="sm" variant="outline"><Archive data-icon="inline-start" />{t("detail.archive.action")}</Button>}

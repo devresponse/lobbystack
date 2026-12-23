@@ -185,14 +185,15 @@ function fakeWorld(mode: Mode = { key: "platform", access: "all" }) {
       const included = paid() ? 5 : 1;
       if (body!.handle && world.receptionists.some((row) => row.handle === body!.handle)) return error(409, "conflict", "Another receptionist already uses this page address.");
       if (world.receptionists.filter((row) => !row.archived_at && row.status === "active").length >= included) return error(409, "plan_limit_reached", `Your plan includes ${included} active receptionist${included === 1 ? "" : "s"}. Upgrade for more.`);
-      // Its location is saved with it, or nothing is added; a listing needs one.
+      // Its location is saved with it, or nothing is added; a listing's needs its address, when one is sent.
       const { location: wantedLocation, ...fields } = body!;
       let location: Row | null = null;
       if (wantedLocation) {
+        if (world.listings && !["street_name", "city", "postal_code"].some((field) => (wantedLocation as Row)[field])) return error(400, "invalid_request", "A listing needs its address: give its street, city or postal code.", [{ path: "location.street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }]);
         const saved = savedLocation(null, wantedLocation as Row, "location.");
         if ("refusal" in saved) return saved.refusal;
         location = saved.location;
-      } else if (world.listings) return error(400, "invalid_request", "A listing needs its address: give its street, city or postal code.", [{ path: "location.street_name", message: "A listing needs its address: give its street, city or postal code.", code: "listing_address" }]);
+      }
       const receptionist = { id: id(), description: "", handle: null, is_default: false, status: "active", listed: true, position: world.receptionists.length, locale: null, knowledge_scope: "audience", phone_numbers: 0, widget_keys: 0, entry_links: 0, location, hours: null, archived_at: null, ...fields };
       world.receptionists.push(receptionist);
       // A new receptionist starts with the default's greeting, instructions and booking.
@@ -754,9 +755,9 @@ describe("lobbystack onboard", () => {
     // The receptionist and its location are one change: neither is added.
     expect(world.receptionists.find((row) => row.name === "Emergency line")).toBeUndefined();
 
-    // Where receptionists are listings, one without its address isn't added either.
+    // Where receptionists are listings, one whose location is no address isn't added either.
     world.listings = true;
-    await writeFile(manifest, `${manifestYaml}receptionists:\n  - name: 22 Other Road\n  - name: Harbour desk\n    location: { street_name: Sample Street, city: Vancouver, country_code: CA }\n`);
+    await writeFile(manifest, `${manifestYaml}receptionists:\n  - name: 22 Other Road\n    location: { country_code: CA }\n  - name: Harbour desk\n    location: { street_name: Sample Street, city: Vancouver, country_code: CA }\n`);
     const listings = await onboard(["--yes"], fetch);
     expect(listings.out).toContain("- 22 Other Road's location: A listing needs its address: give its street, city or postal code.");
     expect(listings.out).toMatch(/receptionists\s+added\s+Harbour desk/);

@@ -80,6 +80,7 @@ export * from "./receptionistRecords";
 export * from "./productEvents";
 export * from "./rules";
 export * from "./schedulers";
+export { appointmentTextsGivePageAddress } from "./senderIdentification";
 export * from "./sms";
 export * from "./starterKnowledge";
 export * from "./starterKnowledgeLoader";

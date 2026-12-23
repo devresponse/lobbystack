@@ -114,21 +114,36 @@ describe("MicrosoftCalendarProvider", () => {
     await expect(provider.getBusyBlocks(input)).rejects.toThrow("pagination did not advance");
   });
 
-  it("writes a new event once per appointment, tagged and named by a transaction, and updates it by its stored id", async () => {
+  it("writes a new event with the appointment's tag once the calendar has none, and updates it by its stored id", async () => {
     const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ value: [] }))
       .mockResolvedValueOnce(Response.json({ id: "event-1" }, { status: 201 }))
       .mockResolvedValueOnce(Response.json({ id: "event-1" }));
     vi.stubGlobal("fetch", request);
     const provider = new MicrosoftCalendarProvider(config);
     const event = { accessToken: "access", calendarId: "selected", clientEventId: "a1234567890abcdef", title: "Haircut", startsAt: "2026-08-12T10:00:00.000Z", endsAt: "2026-08-12T10:30:00.000Z", description: "Appointment for Sam" };
     await expect(provider.upsertEvent(event)).resolves.toEqual({ externalEventId: "event-1" });
-    const created = JSON.parse(String(request.mock.calls[0]?.[1].body));
-    expect(String(request.mock.calls[0]?.[0])).toBe(`${graph}/me/calendars/selected/events`);
-    expect(created).toMatchObject({ subject: "Haircut", transactionId: "a1234567890abcdef", start: { dateTime: "2026-08-12T10:00:00", timeZone: "UTC" }, end: { dateTime: "2026-08-12T10:30:00", timeZone: "UTC" }, body: { contentType: "text", content: "Appointment for Sam" } });
+    const lookup = new URL(String(request.mock.calls[0]?.[0]));
+    expect(lookup.pathname).toBe("/v1.0/me/calendars/selected/events");
+    expect(lookup.searchParams.get("$filter")).toContain("ep/value eq 'a1234567890abcdef'");
+    const created = JSON.parse(String(request.mock.calls[1]?.[1].body));
+    expect(String(request.mock.calls[1]?.[0])).toBe(`${graph}/me/calendars/selected/events`);
+    expect(created).toMatchObject({ subject: "Haircut", start: { dateTime: "2026-08-12T10:00:00", timeZone: "UTC" }, end: { dateTime: "2026-08-12T10:30:00", timeZone: "UTC" }, body: { contentType: "text", content: "Appointment for Sam" } });
     expect(created.singleValueExtendedProperties).toEqual([{ id: expect.stringContaining("LobbyStackAppointment"), value: "a1234567890abcdef" }]);
     await expect(provider.upsertEvent({ ...event, eventId: "event-1" })).resolves.toEqual({ externalEventId: "event-1" });
+    expect(request.mock.calls[2]?.[0]).toBe(`${graph}/me/calendars/selected/events/event-1`);
+    expect(request.mock.calls[2]?.[1]).toMatchObject({ method: "PATCH" });
+  });
+
+  it("changes the event the calendar already has of an appointment without a stored id, as after a week on another calendar", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ value: [{ id: "event-1" }] }))
+      .mockResolvedValueOnce(Response.json({ id: "event-1" }));
+    vi.stubGlobal("fetch", request);
+    await expect(new MicrosoftCalendarProvider(config).upsertEvent({ accessToken: "access", calendarId: "selected", clientEventId: "a1234567890abcdef", title: "Haircut", startsAt: "2026-08-12T15:30:00.000Z", endsAt: "2026-08-12T16:00:00.000Z" })).resolves.toEqual({ externalEventId: "event-1" });
+    expect(request).toHaveBeenCalledTimes(2);
     expect(request.mock.calls[1]?.[0]).toBe(`${graph}/me/calendars/selected/events/event-1`);
-    expect(request.mock.calls[1]?.[1]).toMatchObject({ method: "PATCH" });
+    expect(JSON.parse(String(request.mock.calls[1]?.[1].body))).toMatchObject({ start: { dateTime: "2026-08-12T15:30:00", timeZone: "UTC" } });
   });
 
   it("writes an event someone deleted in Outlook again, finding a copy from an earlier try first", async () => {
@@ -141,7 +156,7 @@ describe("MicrosoftCalendarProvider", () => {
     await expect(provider.upsertEvent({ accessToken: "access", calendarId: "selected", eventId: "gone", clientEventId: "a1234567890abcdef", title: "Haircut", startsAt: "2026-08-12T10:00:00.000Z", endsAt: "2026-08-12T10:30:00.000Z" })).resolves.toEqual({ externalEventId: "event-2" });
     const lookup = new URL(String(request.mock.calls[1]?.[0]));
     expect(lookup.searchParams.get("$filter")).toContain("ep/value eq 'a1234567890abcdef'");
-    // The deleted event's transaction can't name the new one.
+    // Microsoft refuses a second event under one transaction, also once the first is deleted.
     expect(JSON.parse(String(request.mock.calls[2]?.[1].body)).transactionId).toBeUndefined();
   });
 

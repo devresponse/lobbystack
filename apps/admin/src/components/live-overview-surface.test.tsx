@@ -93,6 +93,7 @@ describe("dashboard unanswered questions by access", () => {
     const heading = screen.getByRole("heading", { name: i18n.t("dashboard:home.actionRequired.title") });
     expect(heading.parentElement?.textContent).toBe(`${i18n.t("dashboard:home.actionRequired.title")}0`);
     expect(screen.getByText(i18n.t("dashboard:home.actionRequired.emptyTitle"))).toBeTruthy();
+    expect(screen.getByText("Things that require manual action will appear here.")).toBeTruthy();
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(questionRequests(i18n.fetchMock)).toHaveLength(0);
   });

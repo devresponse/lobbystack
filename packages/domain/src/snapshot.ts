@@ -185,7 +185,8 @@ export function buildBusinessContextSnapshot(
  * address while the page is published, without one and marked
  * `fromBusiness`, so its prompts give it as the business's address rather
  * than as where this receptionist is; the other receptionists
- * it lists say where they are only when they have a location of their own.
+ * it lists say where they are only when they have a location of their own,
+ * and a listing's status when it isn't simply for sale.
  * Its `hours` are its own when it has them, marked `ownHours`, so its prompts,
  * getBusinessHours, openings, transfers and live chat follow them, and its
  * prompts say they win over the business's hours in an FAQ or the summary;
@@ -226,7 +227,9 @@ export function snapshotForReceptionist(snapshot: BusinessContextSnapshot, recep
   const listedOthers = receptionists.filter((entry) => entry.id !== chosen.id && entry.listed && entry.status === "active");
   const otherReceptionists = listedOthers.slice(0, MAX_OTHER_RECEPTIONISTS_IN_PROMPT).map((entry) => {
     const place = entry.location ? locationPlace(entry.location.address, { withUnit: true }) : null;
-    return { name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}), ...(place ? { place } : {}) };
+    // A sold home keeps its receptionist while its sign still answers, and nobody should be sent to see it.
+    const standardStatus = entry.location?.listing?.standardStatus;
+    return { name: entry.name, description: entry.description, ...(entry.pageUrl ? { pageUrl: entry.pageUrl } : {}), ...(place ? { place } : {}), ...(standardStatus && standardStatus !== "active" ? { standardStatus } : {}) };
   });
   const location = chosen.location ?? businessLocation;
   const survey = chosen.isDefault || !chosen.surveyId ? undefined : surveys?.find((entry) => entry.id === chosen.surveyId);

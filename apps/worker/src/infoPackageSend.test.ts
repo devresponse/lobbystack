@@ -12,7 +12,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => {
 });
 
 import { handleJob } from "./handlers";
-import { attachmentFileName, buildInfoPackageMessage, runInfoPackageSendJob } from "./infoPackageSend";
+import { buildInfoPackageMessage, runInfoPackageSendJob } from "./infoPackageSend";
 
 const domain = { db: undefined as never };
 const businessId = randomUUID();
@@ -170,15 +170,6 @@ describe("package.send", () => {
     await expect(runInfoPackageSendJob({ domain, packageMailer: mailer(), recordRetryDelaysMs: [0, 0, 0] }, job(), { isFinalAttempt: true })).rejects.toThrow("database is down");
     expect(vi.mocked(finishInfoPackageSend).mock.calls.map(([, input]) => input.status)).toEqual(["sent", "sent", "sent", "sent"]);
     expect(lines(error)).toEqual([{ level: "error", message: "info_package.record_failed", ...ids, provider: "resend", error: "Error" }]);
-  });
-
-  it("names an attached file as the email lists it, never as a path or with its text turned around", () => {
-    const objectKey = "b/package/o/R_glement_int_rieur.pdf";
-    expect(attachmentFileName({ name: "Règlement intérieur", objectKey })).toBe("Règlement intérieur.pdf");
-    expect(attachmentFileName({ name: "Bylaws.PDF", objectKey })).toBe("Bylaws.PDF");
-    expect(attachmentFileName({ name: "../../etc/passwd", objectKey })).toBe("etc passwd.pdf");
-    expect(attachmentFileName({ name: "invoice\u202Efdp.exe", objectKey })).toBe("invoice fdp.exe.pdf");
-    expect(attachmentFileName({ name: "  \u0000 ", objectKey })).toBe("R_glement_int_rieur.pdf");
   });
 
   it("skips a delivery an earlier run already settled", async () => {

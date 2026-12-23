@@ -6,7 +6,6 @@ import { microsoftCalendarProvider } from "@/lib/microsoft-calendar-provider";
 /** Outlook Calendar's sign-in, for /api/calendar/microsoft/{start,connect,callback}. */
 export const microsoftCalendarRoutes: CalendarOAuthRoutes = {
   provider: "microsoft",
-  oauthName: "Microsoft",
   configured: () => calendarIntegrationConfigured("microsoft"),
   unavailable: { message: calendarIntegrationUnavailable("microsoft"), code: calendarIntegrationUnavailableCode("microsoft") },
   authorizationUrl: (state) => microsoftCalendarProvider().buildAuthorizationUrl({ state }),

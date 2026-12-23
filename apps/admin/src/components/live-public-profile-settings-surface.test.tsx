@@ -82,7 +82,17 @@ describe("public profile settings", () => {
     expect(screen.queryByText(/publicPage\.details\.addressFromReceptionist/)).toBeNull();
   });
 
-  it("says where receptionists are listings that the business page shows the default listing's address, or none, never this one", async () => {
+  it("says that appointment texts give this address, published or not, while they do", async () => {
+    setup(view({ addressInTexts: true }));
+    expect(await screen.findByText("publicPage.details.addressInTexts")).toBeTruthy();
+    cleanup();
+    // A mailing address saved for packages goes in the texts instead, and a listing's page address never does.
+    setup(view({ addressInTexts: false }));
+    await screen.findByText("publicPage.details.address");
+    expect(screen.queryByText("publicPage.details.addressInTexts")).toBeNull();
+  });
+
+  it("says where receptionists are listings that the business page shows the default listing's address, or this one until it has one", async () => {
     setup(view({ pageLocation: { receptionistName: "100 Sample Street", place: "100 Sample Street, Vancouver" } }), undefined, true);
     expect(await screen.findByText('publicPage.details.addressFromListing:{"place":"100 Sample Street, Vancouver","name":"100 Sample Street"}')).toBeTruthy();
     expect(screen.queryByText(/publicPage\.details\.addressFromReceptionist/)).toBeNull();

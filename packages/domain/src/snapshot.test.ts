@@ -255,6 +255,13 @@ describe("snapshotForReceptionist", () => {
       expect(snapshotForReceptionist(located([front, gastown]), ids.front).otherReceptionists?.[0]).not.toHaveProperty("place");
     });
 
+    // A sold home whose sign still answers stays among the others: people ask about it, and must not be sent to see it.
+    it("says when another's property isn't simply for sale", () => {
+      const listed = (standardStatus: "active" | "closed") => snapshotForReceptionist(located([front, { ...gastown, location: { ...gastownPlace, listing: { standardStatus, bedroomsTotal: 2 } } }]), ids.front).otherReceptionists?.[0];
+      expect(listed("closed")).toMatchObject({ name: "Gastown store", standardStatus: "closed" });
+      expect(listed("active")).not.toHaveProperty("standardStatus");
+    });
+
     it("keeps the location of a view that is cut again, and gives a snapshot from before receptionists the business page's address", () => {
       const view = snapshotForReceptionist(located([front, { ...gastown, location: gastownPlace }]), ids.gastown);
       expect(snapshotForReceptionist(view, ids.gastown).location).toEqual(gastownPlace);

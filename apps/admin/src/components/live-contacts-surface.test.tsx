@@ -3,6 +3,10 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import en from "../../public/locales/en/contacts.json";
+import es from "../../public/locales/es/contacts.json";
+import fr from "../../public/locales/fr/contacts.json";
+import sr from "../../public/locales/sr/contacts.json";
 import { LiveContactsSurface } from "./live-contacts-surface";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
 const toast = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn() }));
@@ -14,17 +18,17 @@ vi.mock("react-i18next", () => ({ useTranslation: () => ({ i18n: { language: "en
 const clients: QueryClient[] = [];
 beforeEach(() => { telemetryRef.current = createRecordedBrowserTelemetry(); vi.stubGlobal("localStorage", { getItem: () => "en", setItem: vi.fn() }); vi.stubGlobal("EventSource", class { addEventListener() {} close() {} }); });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
-function setup({ deleteCode, phone = "+14155550100" as string | null }: { deleteCode?: string; phone?: string | null } = {}) {
+function setup({ deleteCode, phone = "+14155550100" as string | null, blockedAt = null as string | null, whatsapp = false }: { deleteCode?: string; phone?: string | null; blockedAt?: string | null; whatsapp?: boolean } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role: "business_owner" }] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "DELETE") return Response.json(deleteCode ? { error: "Refused.", code: deleteCode } : { ok: true }, { status: deleteCode ? 409 : 200 });
     const params = new URL(url, "https://example.invalid").searchParams;
     const offset = Number(params.get("offset")); const search = params.get("search");
-    return Response.json({ contacts: [{ id: `contact-${offset}`, name: search ? "Matching contact beyond first 100" : `Contact ${offset + 1}`, phone, email: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 2, messageCount: 0, appointmentCount: 0 }], pagination: { total: search ? 1 : 101 } });
+    return Response.json({ contacts: [{ id: `contact-${offset}`, name: search ? "Matching contact beyond first 100" : `Contact ${offset + 1}`, phone, email: null, operatorBlockedAt: blockedAt, createdAt: "2026-09-01T12:00:00Z", updatedAt: "2026-09-04T12:00:00Z", lastInteractionAt: "2026-09-02T12:00:00Z", callCount: 2, messageCount: 0, appointmentCount: 0 }], pagination: { total: search ? 1 : 101 } });
   });
   vi.stubGlobal("fetch", fetchMock);
-  const view = render(<QueryClientProvider client={client}><LiveContactsSurface /></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><LiveContactsSurface whatsapp={whatsapp} /></QueryClientProvider>);
   return { ...view, fetchMock };
 }
 describe("contact list parity and pagination", () => {
@@ -86,6 +90,18 @@ describe("contact list parity and pagination", () => {
     setup();
     await userEvent.click(await screen.findByText("Contact 1"));
     telemetryRef.current!.expectEvent("web.contacts.contact_opened", { businessId: "business", contactId: "contact-0" });
+  });
+});
+describe("blocking a contact, and unblocking one", () => {
+  it.each([[false, "blockDescription", "unblockDescription"], [true, "blockDescriptionWhatsapp", "unblockDescriptionWhatsapp"]] as const)("names WhatsApp only where the deployment answers it: %s", async (whatsapp, block, unblock) => {
+    for (const [blockedAt, action, description] of [[null, "blockContact", block], ["2026-10-30T06:30:00Z", "unblockContact", unblock]] as const) {
+      setup({ blockedAt, whatsapp });
+      await userEvent.click(await screen.findByRole("button", { name: "table.actions.moreOptions" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: `table.actions.${action}` }));
+      expect(within(await screen.findByRole("alertdialog")).getByText(`table.actions.${description}`)).toBeTruthy();
+      for (const words of [en, es, fr, sr]) for (const place of [words.table.actions, words.detail.blocking]) expect(place[description].includes("WhatsApp")).toBe(whatsapp);
+      cleanup();
+    }
   });
 });
 describe("contact names and channels", () => {

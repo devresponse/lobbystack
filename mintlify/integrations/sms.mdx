@@ -44,7 +44,7 @@ It answers only on a Canadian local number of your business's own, and only text
 How it answers:
 
 - About 8 seconds after a text, so two texts in a row get one reply.
-- In plain text of at most 4 SMS segments, in the language of the customer's latest text. Its first reply in a conversation says it's your business's AI assistant, and it says so again whenever asked.
+- In plain text of at most 4 SMS segments, or up to 8 when it ends with the download links of info packages, in the language of the customer's latest text. Its first reply in a conversation says it's your business's AI assistant, and it says so again whenever asked.
 - With your rules, your knowledge and the receptionist's **SMS instructions**. It sends only the web addresses your business gave it.
 - It books appointments as on a call, and its reply confirms the booking. After a booking in your own calendar, it asks a customer who never said whether they want texts about their appointments, and saves their answer ([consent model](#appointment-customers)).
 - It changes or cancels an appointment only when **Caller verification** is **Phone number and booking details** ([appointment changes](/agent/ai-settings/appointment-changes#choose-how-callers-are-verified)). Otherwise it passes the request to your team.
@@ -92,7 +92,7 @@ When a caller cancels an appointment and hasn't answered the question before, th
 
 A caller who already answered isn't asked again: LobbyStack follows their earlier answer.
 
-Where your receptionist answers texts, a customer who books by text in your own calendar, and never said whether they want texts about their appointments, gets this question at the end of the reply that confirms the booking, in the language of their text:
+Where your receptionist answers texts, a customer who books by text in your own calendar, and never said whether they want texts about their appointments, gets this question at the end of the reply that confirms the booking, or of the next reply when that one has no room for it, in the language of their text:
 
 > Can we text you about your appointments, such as a reminder the day before? Msg & data rates may apply. Reply STOP to opt out or HELP for help.
 

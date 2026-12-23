@@ -28,7 +28,7 @@ describe("the info package email", () => {
     expect(email.subject).toBe("Your move-in guide");
     expect(email.text).toContain("Move-in guide\n\nHi Jane,\n\nHere is the guide you asked for.\nCall us with any question.");
     expect(email.text).toContain("Open the documents:\nhttps://app.example.test/d/token");
-    expect(email.text).toContain("Price list: PDF\nOur website: Link");
+    expect(email.text).toContain("Price list: PDF\nOur website: Web page");
     expect(email.text).toContain("The link works until January 5, 2027.");
     expect(email.text).toContain("Read Maple Strata's privacy policy:\nhttps://example.test/privacy");
     expect(email.text).toContain("Maple Strata sent you Move-in guide because you asked for it on a call on December 6, 2026. Maple Strata, 100 Main Street, Vancouver, BC. 604-555-0100 To get no more of these emails from Maple Strata, unsubscribe:\nhttps://app.example.test/u/token");
@@ -60,6 +60,7 @@ describe("the info package email", () => {
   it("writes the fixed words in French, Spanish and Serbian, with the dates in each language", () => {
     expect(renderInfoPackageEmail({ ...input, locale: "fr", channel: "chat" }).text).toContain("Maple Strata vous a envoyé Move-in guide à la suite de votre demande dans une discussion sur son site web le 6 décembre 2026.");
     expect(renderInfoPackageEmail({ ...input, locale: "es" }).text).toContain("Abrir los documentos:\nhttps://app.example.test/d/token");
+    for (const [locale, webPage] of [["fr", "Page web"], ["es", "Página web"], ["sr", "Veb-stranica"]] as const) expect(renderInfoPackageEmail({ ...input, locale }).text).toMatch(new RegExp(`Our website\\s?: ${webPage}`));
     const serbian = renderInfoPackageEmail({ ...input, locale: "sr", test: true, channel: "dashboard" });
     expect(serbian.subject).toBe("[Proba] Your move-in guide");
     expect(serbian.text).toContain("Otvorite dokumente:");

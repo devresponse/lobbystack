@@ -1,8 +1,10 @@
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
-import { schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
+import { appointments, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
+import { logEvent } from "@lobbystack/telemetry/node";
 
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { queueOperatorAlertInTransaction } from "../notifications";
 
@@ -18,6 +20,11 @@ export function schedulerLabel(provider: string): string {
  */
 export function notSchedulerStandIn(): SQL {
   return sql`not exists (select 1 from ${schedulerConnections} where ${schedulerConnections.businessId} = ${staff.businessId} and ${schedulerConnections.placeholderStaffId} = ${staff.id})`;
+}
+
+/** A condition on `appointments` that keeps copies of schedulers' bookings, whether or not the scheduler is still connected. */
+export function isSchedulerCopy(): SQL {
+  return sql`exists (select 1 from ${schedulerBookings} where ${schedulerBookings.businessId} = ${appointments.businessId} and ${schedulerBookings.appointmentId} = ${appointments.id})`;
 }
 
 /**
@@ -69,12 +76,12 @@ export async function schedulerRouteInTransaction(tx: DatabaseTransaction, input
   return row ? { ...row, connectionStatus: row.connectionStatus === "error" ? "error" : "connected" } : undefined;
 }
 
-/** Each linked service's scheduler, for the receptionist snapshot: those services book there, whatever LobbyStack's hours say. */
-export async function schedulerServiceProvidersInTransaction(tx: DatabaseTransaction, businessId: string): Promise<Map<string, SchedulerProvider>> {
-  const rows = await tx.select({ serviceId: schedulerServiceLinks.serviceId, provider: schedulerConnections.provider }).from(schedulerServiceLinks)
+/** Each linked service's scheduler and its event type's length, for the receptionist snapshot and the public page: those services book there, for that long, whatever LobbyStack says. */
+export async function schedulerServiceProvidersInTransaction(tx: DatabaseTransaction, businessId: string): Promise<Map<string, { provider: SchedulerProvider; durationMinutes: number }>> {
+  const rows = await tx.select({ serviceId: schedulerServiceLinks.serviceId, provider: schedulerConnections.provider, durationMinutes: schedulerServiceLinks.durationMinutes }).from(schedulerServiceLinks)
     .innerJoin(schedulerConnections, and(eq(schedulerConnections.id, schedulerServiceLinks.connectionId), eq(schedulerConnections.businessId, schedulerServiceLinks.businessId)))
     .where(and(eq(schedulerServiceLinks.businessId, businessId), ne(schedulerConnections.status, "disconnected")));
-  return new Map(rows.map((row) => [row.serviceId, row.provider as SchedulerProvider]));
+  return new Map(rows.map(({ serviceId, ...link }) => [serviceId, link]));
 }
 
 export async function schedulerRoute(context: DomainContext, input: { businessId: string; serviceId: string }): Promise<SchedulerRoute | undefined> {
@@ -119,12 +126,18 @@ export function schedulerClientFor(context: DomainContext, provider: SchedulerPr
   return client;
 }
 
+// When a scheduler last left a connection's request for a new token unanswered. One that answers with an error, such as a 502, keeps nobody waiting.
+const unansweredAt = new Map<string, number>();
+const UNANSWERED_MS = 60_000;
+
 /**
  * A current access token. Concurrent refreshes of one connection wait for
  * each other on its row, since both schedulers replace the refresh token
  * with each refresh. The lock leaves out the share lock a new copy's row
  * takes on its connection, so a request that recorded a copy in its own
- * transaction never waits on itself here.
+ * transaction never waits on itself here. A scheduler that doesn't answer is
+ * asked again after a minute: whoever waited for the row would otherwise wait
+ * for the scheduler in turn, each with a database connection of its own.
  */
 async function schedulerAccessToken(context: DomainContext, target: ConnectionTarget, forceRefresh: boolean): Promise<string> {
   const access = context.schedulers;
@@ -136,7 +149,12 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
     const now = Date.now();
     if (!forceRefresh && connection.encryptedAccessToken && connection.tokenExpiresAt && connection.tokenExpiresAt.getTime() > now + 60_000) return access.open(connection.encryptedAccessToken);
     if (!connection.encryptedRefreshToken) throw new SchedulerError("reconnect", `${schedulerLabel(target.provider)} needs to be connected again.`);
-    const refreshed = await client.refreshAccessToken({ refreshToken: access.open(connection.encryptedRefreshToken) });
+    if (now - (unansweredAt.get(target.connectionId) ?? 0) < UNANSWERED_MS) throw new SchedulerError("unavailable", `${schedulerLabel(target.provider)} gave no new token a moment ago.`);
+    const refreshed = await client.refreshAccessToken({ refreshToken: access.open(connection.encryptedRefreshToken) }).catch((error: unknown) => {
+      if (error instanceof SchedulerError && error.kind === "unavailable" && error.responseStatus === undefined) unansweredAt.set(target.connectionId, Date.now());
+      throw error;
+    });
+    unansweredAt.delete(target.connectionId);
     await tx.update(schedulerConnections).set({
       encryptedAccessToken: access.seal(refreshed.accessToken),
       ...(refreshed.refreshToken ? { encryptedRefreshToken: access.seal(refreshed.refreshToken) } : {}),
@@ -148,17 +166,30 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
 }
 
 /**
+ * A token that's still good, read in the transaction an API request with an
+ * Idempotency-Key runs in (`onRollback`). That request holds a database
+ * connection until it ends: waiting here for a second one from the same pool
+ * could hold up every request that needs one.
+ */
+async function tokenInRequest(context: DomainContext, target: ConnectionTarget): Promise<string | undefined> {
+  if (!context.onRollback || !context.schedulers || context.db === context.workerDb) return undefined;
+  const [connection] = await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => await tx.select({ status: schedulerConnections.status, token: schedulerConnections.encryptedAccessToken, expiresAt: schedulerConnections.tokenExpiresAt }).from(schedulerConnections).where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId))).limit(1));
+  return connection?.status === "connected" && connection.token && connection.expiresAt && connection.expiresAt.getTime() > Date.now() + 60_000 ? context.schedulers.open(connection.token) : undefined;
+}
+
+/**
  * Marks a connection whose grant the scheduler refused. Its services' bookings
  * become requests until an owner connects again; owners hear once.
  */
 export async function markSchedulerConnectionError(context: DomainContext, target: ConnectionTarget, message: string): Promise<void> {
+  const appName = await deploymentAppName(context.db);
   await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => {
     const changed = await tx.update(schedulerConnections).set({ status: "error", lastError: message.slice(0, 500), updatedAt: new Date() })
       .where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId), eq(schedulerConnections.status, "connected")))
       .returning({ id: schedulerConnections.id });
     if (changed.length) {
       const label = schedulerLabel(target.provider);
-      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused LobbyStack's access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
+      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused ${appName}'s access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
     }
   });
 }
@@ -174,7 +205,7 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
   const client = schedulerClientFor(worker, target.provider);
   try {
     try {
-      return await call(client, await schedulerAccessToken(worker, target, false));
+      return await call(client, await tokenInRequest(context, target) ?? await schedulerAccessToken(worker, target, false));
     } catch (error) {
       if (!(error instanceof SchedulerError) || error.kind !== "reconnect") throw error;
       // A token can be revoked before it expires: a new one may still work.
@@ -182,6 +213,8 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
     }
   } catch (error) {
     if (error instanceof SchedulerError && error.kind === "reconnect" && options.markRefusal !== false) await markSchedulerConnectionError(worker, target, error.message).catch(() => undefined);
+    // Nothing else shows it: the card still says Connected, though every linked service's bookings become requests, as with a wrong client secret.
+    if (error instanceof SchedulerError && error.kind === "unavailable") logEvent("error", "scheduler.unavailable", { businessId: target.businessId, connectionId: target.connectionId, error });
     throw error;
   }
 }

@@ -11,7 +11,7 @@ import { contentExpiryForPlan, isContentRetentionEnabled, resolveBusinessBilling
 import { queueMessageTranslationInTransaction } from "./conversationTranslations";
 import { queueOperatorAlertInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
-import { businessSmsNumber } from "./smsSender";
+import { replySmsNumber } from "./smsSender";
 import { textCodeInTransaction } from "./textCodes";
 import { textReplyFilteredInTransaction } from "./textReplies/filtered";
 import { prepareTextReplyInTransaction } from "./textReplies/prepare";
@@ -256,6 +256,11 @@ export async function receiveInboundSms(
     // open, goes to that one, or to the default while it's paused or archived.
     const coded = await textCodeInTransaction(tx, { businessId: input.businessId, bodies: [input.body] });
     const codedReceptionist = coded ? sql`app.effective_receptionist(${input.businessId}::uuid, ${coded.receptionistId}::uuid)` : undefined;
+    // A contact's texts that come at once take turns, so the second finds the
+    // conversation the first opened. On a lock of their own: a reply saved with
+    // the customer's answer holds the conversation, then takes the contact, so
+    // a text that held the contact would deadlock with it.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`texts:${contact.id}`}, 0))`);
     const conversation = (await tx.select({ id: conversations.id, automationState: conversations.automationState }).from(conversations).where(and(eq(conversations.businessId, input.businessId), eq(conversations.contactId, contact.id), eq(conversations.channel, "sms"), eq(conversations.status, "open"))).orderBy(sql`${conversations.updatedAt} desc`).limit(1))[0] ?? (await tx.insert(conversations).values({ businessId: input.businessId, contactId: contact.id, channel: "sms", status: "open", automationState: "ai_active", receptionistId: codedReceptionist ?? textedReceptionist }).returning({ id: conversations.id, automationState: conversations.automationState }))[0];
     if (!conversation) throw new Error("Inbound SMS conversation could not be created.");
     const session = (await tx.select({ id: conversationSessions.id }).from(conversationSessions).where(and(eq(conversationSessions.businessId, input.businessId), eq(conversationSessions.conversationId, conversation.id), eq(conversationSessions.status, "open"))).orderBy(sql`${conversationSessions.startedAt} desc`).limit(1))[0] ?? (await tx.insert(conversationSessions).values({ businessId: input.businessId, conversationId: conversation.id, channel: "sms", status: "open" }).returning({ id: conversationSessions.id }))[0];
@@ -360,7 +365,7 @@ export async function loadSmsReachInTransaction(tx: DatabaseTransaction, input: 
     if (!contactText) return { ok: false, reason: contact.consent === "opted_out" ? "opted_out" : "no_consent" };
   }
   // A conversation is the business's own, so it never goes through the shared sender.
-  const sender = await businessSmsNumber(tx, input.businessId);
+  const sender = await replySmsNumber(tx, input);
   if (!sender) return { ok: false, reason: "no_sender" };
   return { ok: true, to: contact.phone, from: sender };
 }

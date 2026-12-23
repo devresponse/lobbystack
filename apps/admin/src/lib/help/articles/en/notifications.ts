@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Channels", description: "Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way." },
     { name: "Communication", description: "Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds." },
     { name: "Emails after each call", description: "For owners and admins only. Sets who on the team can get an email after each call and what it holds." },
-    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**." },
+    { name: "System issues", description: "Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers packages, **Problem with package emails**." },
   ],
   fields: [
     {
@@ -55,7 +55,7 @@ const article: HelpArticle = {
         { name: "Live call transfer failed", description: "When the receptionist tried to transfer a caller to a person, but the transfer didn't complete." },
         { name: "AI text reply failed", description: "Shown where the app lets your receptionist answer texts or WhatsApp messages. When something goes wrong while your receptionist writes a reply to one, so none is sent, and you get the new message's alert too, so the customer gets an answer from your team. If the receptionist had already done something for the customer, such as booking an appointment or taking a message, your team gets the conversation too. Also when a mobile carrier filters one of the receptionist's texts, so the customer doesn't get it: your team gets the conversation, and **Customer SMS notification failed** comes too." },
         { name: "Webhook endpoint turned off", description: "When the app stops sending events to one of your webhook endpoints because every delivery failed for about a day." },
-        { name: "Info package emails paused or at their limit", description: "Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**." },
+        { name: "Problem with package emails", description: "Shown where the app offers packages. At most once a day when a package someone asked for doesn't arrive, because its email bounced, failed or wasn't sent, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Also when package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam. Its email has a button that opens **Autoresponders**, where **Sent** lists each email." },
       ],
     },
     {
@@ -212,7 +212,7 @@ const article: HelpArticle = {
     },
   ],
   related: ["website-widget", "team", "preferences", "account", "phone-number", "calls", "messages", "webhooks", "survey-results", "info-packages"],
-  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "text reply alert", "AI text reply failed", "carrier filtered reply", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
+  keywords: ["alerts", "email alerts", "text alerts", "SMS alerts", "notification settings", "call summary email", "call transcript email", "voice message alert", "new text alert", "survey alert", "cohort alert", "QR sign alert", "many survey responses", "burst of responses", "package emails paused", "package email limit", "package didn't arrive", "package email bounced", "text reply alert", "AI text reply failed", "carrier filtered reply", "verify phone", "verification code", "resend code", "not getting alerts", "stop notifications", "unsubscribe"],
 };
 
 export default article;

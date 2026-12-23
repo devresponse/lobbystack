@@ -5,11 +5,14 @@ import { isSchedulerProviderName, SchedulerError, type SchedulerBooking } from "
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { cancelAppointmentInTransaction } from "../booking";
+import { deploymentAppName } from "../branding";
 import { updateAppointmentSyncStateInTransaction } from "../calendar";
 import type { DomainContext } from "../context";
+import { queueOperatorAlertInTransaction } from "../notifications";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerLabel, withSchedulerToken } from "./access";
 import { forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction } from "./booking";
+import { refreshSchedulerLinks } from "./connections";
 import { ensureSchedulerWebhook } from "./webhooks";
 
 /** What a calendar.syncAppointment job did with a copy of a scheduler's booking. */
@@ -76,10 +79,10 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
   // includes the old booking of a Calendly move, which still holds its time.
   if (copy.connectionStatus === "disconnected") {
     const owed = input.payload?.action === "cancelReplaced"
-      ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel there the booking this appointment was moved from.`
-      : copy.status === "canceled" && !copy.cancelledAt ? `${schedulerLabel(copy.provider)} is no longer connected, so cancel this booking there.` : undefined;
+      ? `An appointment was moved, and ${schedulerLabel(copy.provider)} is no longer connected. Cancel its earlier booking there.`
+      : copy.status === "canceled" && !copy.cancelledAt ? `An appointment was cancelled, and ${schedulerLabel(copy.provider)} is no longer connected. Cancel its booking there.` : undefined;
     if (owed && copy.calendarSyncState !== "failed") {
-      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", error: owed }));
+      await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state: "failed", alert: owed }));
     }
     return skipped(input.appointmentId);
   }
@@ -88,7 +91,18 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
   if (input.payload?.action === "cancelReplaced") {
     const bookingId = text(input.payload.bookingId);
     if (!bookingId) return skipped(input.appointmentId);
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
+    const show = async (state: string, alert?: string) => await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId: input.businessId, appointmentId: copy.appointmentId, state, ...(alert ? { alert } : {}) }));
+    try {
+      await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
+    } catch (error) {
+      // The person still holds the old time there: the team sees it while the job tries again. A
+      // cancelled copy's state is about its own booking, which the repair cancels while it's pending.
+      if (copy.status === "canceled") await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `schedulerReplaced:${bookingId}`, subject: "Calendar sync failed", body: `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved and then cancelled. It is tried again for about three hours. Look there after that, and cancel it if it's still booked.` }));
+      else if (copy.calendarSyncState !== "failed") await show("failed", `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved. It is tried again for about three hours. If the appointment's Calendar column still says Failed after that, cancel the earlier booking there.`);
+      throw error;
+    }
+    // A cancelled copy that failed says so about its own booking.
+    if (copy.calendarSyncState === "failed" && copy.status !== "canceled") await show("not_required");
     forgetSchedulerOpenTimes(copy.connectionId);
     return completed(input.appointmentId);
   }
@@ -107,11 +121,12 @@ async function cancelInScheduler(context: DomainContext, copy: Copy, target: { b
     if (copy.calendarSyncState !== "synced") await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "synced" }));
     return skipped(appointmentId);
   }
+  const reason = `Cancelled through ${await deploymentAppName(context.db)}.`;
   try {
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: copy.externalBookingId, reason: "Cancelled through LobbyStack." }));
+    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: copy.externalBookingId, reason }));
   } catch (error) {
     if (!(error instanceof SchedulerError) || error.kind !== "rejected") throw error;
-    await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", error: `${schedulerLabel(target.provider)} refused to cancel it: ${error.message}`.slice(0, 500) }));
+    await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "failed", alert: `An appointment was cancelled, and ${schedulerLabel(target.provider)} refused to cancel its booking. Cancel it there.` }));
     return completed(appointmentId);
   }
   forgetSchedulerOpenTimes(copy.connectionId);
@@ -165,9 +180,11 @@ const REPAIR_SPACING_MS = 3_000;
 /**
  * Every six hours for each connected scheduler: reads its upcoming copies
  * again, since a webhook that never arrived leaves a cancelled or moved
- * booking looking current, retries cancellations it still owes, and
- * subscribes to its webhooks again when that failed before. Jobs are spaced
- * out to stay under the scheduler's rate limits. Returns how many were queued.
+ * booking looking current, retries cancellations it still owes, brings the
+ * linked services in step with their event types, and subscribes to its
+ * webhooks again when that failed before or the scheduler turned them off, as
+ * Calendly does after a day of failed deliveries. Jobs are spaced out to stay
+ * under the scheduler's rate limits. Returns how many were queued.
  */
 export async function repairSchedulerConnections(context: DomainContext, input: { businessId: string; now?: Date }): Promise<number> {
   // A deployment without a scheduler's variables has nothing to reach.
@@ -209,9 +226,13 @@ export async function repairSchedulerConnections(context: DomainContext, input: 
     }
     return { connections, queued };
   });
-  for (const connection of due.connections) {
-    if (connection.webhookId || !isSchedulerProviderName(connection.provider)) continue;
-    await ensureSchedulerWebhook(context, { businessId: input.businessId, connectionId: connection.id, provider: connection.provider }).catch(() => undefined);
+  for (const { id: connectionId, provider, webhookId } of due.connections) {
+    await refreshSchedulerLinks(context, { businessId: input.businessId, connectionId }).catch(() => undefined);
+    if (!isSchedulerProviderName(provider)) continue;
+    const target = { businessId: input.businessId, connectionId, provider };
+    // One that can't be read right now may well still deliver, so it stays.
+    if (webhookId && await withSchedulerToken(context, target, async (client, accessToken) => await client.isWebhookActive({ accessToken, webhookId })).catch(() => true)) continue;
+    await ensureSchedulerWebhook(context, target).catch(() => undefined);
   }
   return due.queued;
 }

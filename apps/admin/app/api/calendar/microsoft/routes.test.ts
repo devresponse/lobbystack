@@ -117,6 +117,8 @@ describe("connect", () => {
 });
 
 describe("callback", () => {
+  // Where a refusal at Microsoft ends as well. The address says nothing about the state.
+  const refused = "https://app.example.test/integrations?calendar=microsoft&status=error";
   const back = (state: string, query = "code=code") => callback(new Request(`https://app.example.test/api/calendar/microsoft/callback?state=${encodeURIComponent(state)}&${query}`));
 
   it("connects the Outlook account and opens the business", async () => {
@@ -135,15 +137,24 @@ describe("callback", () => {
 
   it("refuses a Google state before the session or the code exchange", async () => {
     const response = await back(createCalendarOAuthState({ userId: "user-1", businessId }));
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: "Microsoft OAuth state is invalid or expired." });
+    expect(response.headers.get("location")).toBe(refused);
     expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.exchange).not.toHaveBeenCalled();
+  });
+
+  it("sends a sign-in that took too long, or is finished twice, back to the integrations page", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 11 * 60_000);
+    const expired = createCalendarOAuthState({ userId: "user-1", businessId, provider: "microsoft" });
+    clock.mockRestore();
+    expect((await back(expired)).headers.get("location")).toBe(refused);
+    mocks.consume.mockResolvedValue(false);
+    expect((await back(createCalendarOAuthState({ userId: "user-1", businessId, provider: "microsoft" }))).headers.get("location")).toBe(refused);
     expect(mocks.exchange).not.toHaveBeenCalled();
   });
 
   it("consumes a denied sign-in without calling Microsoft", async () => {
     const response = await back(createCalendarOAuthState({ userId: "user-1", businessId, provider: "microsoft" }), "error=access_denied");
-    expect(response.headers.get("location")).toContain("status=error");
+    expect(response.headers.get("location")).toBe(refused);
     expect(mocks.consume).toHaveBeenCalledTimes(1);
     expect(mocks.exchange).not.toHaveBeenCalled();
   });

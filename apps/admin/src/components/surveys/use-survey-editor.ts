@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -69,14 +69,6 @@ export function useSurveyEditor({ businessId, survey }: { businessId: string; su
     },
     onError: refused,
   });
-
-  // A reload or a closed tab would lose what isn't saved, so the browser asks first.
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
 
   /** Saves what changed and gives the survey as saved; null when a field is wrong or the server refused. */
   const saveChanges = async (): Promise<SurveyDetail | null> => {

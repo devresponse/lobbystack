@@ -20,6 +20,8 @@ const keysByCode: Record<string, string> = {
   info_package_sent: "errors.sent",
   info_package_paused: "errors.sendingPaused",
   info_package_rate_limited: "errors.rateLimited",
+  info_package_recipient_limit: "errors.recipientLimit",
+  info_package_daily_limit: "errors.dailyLimit",
   info_package_not_ready: "errors.notReady",
   info_package_email_off: "errors.emailOff",
   info_package_unsubscribed: "errors.unsubscribed",

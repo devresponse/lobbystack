@@ -31,7 +31,7 @@ export function missingSettings(settings: SavedSettings): RequiredSetting[] {
   return settings.saved ? REQUIRED_SETTINGS.filter((name) => !settings[name].trim()) : [...REQUIRED_SETTINGS];
 }
 
-type DraftLike = { emailSubject: string; items: readonly unknown[]; audience: InfoPackageAudience; receptionistIds: readonly string[] };
+type DraftLike = { emailSubject: string; items: readonly unknown[]; link?: { url: string }; audience: InfoPackageAudience; receptionistIds: readonly string[] };
 
 const ORDER: readonly PackageIssue[] = ["no_items", "no_subject", "no_receptionists", "settings_incomplete"];
 
@@ -43,7 +43,7 @@ const ORDER: readonly PackageIssue[] = ["no_items", "no_subject", "no_receptioni
  */
 export function draftIssues(draft: DraftLike, settings: SavedSettings | undefined, savedIssues: readonly PackageIssue[]): PackageIssue[] {
   const found = new Set<PackageIssue>(savedIssues.filter((issue) => !ORDER.includes(issue)));
-  if (!draft.items.length) found.add("no_items");
+  if (!draft.items.length && !draft.link?.url.trim()) found.add("no_items");
   if (!draft.emailSubject.trim()) found.add("no_subject");
   if (draft.audience === "selected" && !draft.receptionistIds.length) found.add("no_receptionists");
   if (settings ? missingSettings(settings).length > 0 : savedIssues.includes("settings_incomplete")) found.add("settings_incomplete");
@@ -72,16 +72,20 @@ export function translationProblems(entry: { subject: string; body: string }): {
   };
 }
 
+/** Whether a typed link's address is one the server would refuse; an empty one is no link. */
+export const linkRefused = (url: string) => url.trim() !== "" && !/^https:\/\/\S+$/.test(url.trim());
+
 /** Whether a file or link's name is missing, which the server refuses. */
 export const itemNameMissing = (item: { displayName: string }) => !item.displayName.trim();
 
-type ProblemDraft = { name: string; linkDays: string; emailSubject: string; emailBody: string; items: readonly { displayName: string }[]; translations: readonly { subject: string; body: string }[] };
+type ProblemDraft = { name: string; linkDays: string; emailSubject: string; emailBody: string; items: readonly { displayName: string }[]; link: { url: string }; translations: readonly { subject: string; body: string }[] };
 
 /** What a save of the draft would be refused for, by field, as keys in the packages namespace (the server's checks in input.ts). */
 export function draftProblems(draft: ProblemDraft): Partial<Record<PackageField, string>> {
   const problems: Partial<Record<PackageField, string>> = {};
   if (!draft.name.trim()) problems.name = "fields.nameMissing";
-  if (draft.items.some(itemNameMissing)) problems.items = "fields.itemName";
+  if (linkRefused(draft.link.url)) problems.items = "errors.url";
+  else if (draft.items.some(itemNameMissing)) problems.items = "fields.itemName";
   if (unknownInfoPackageVariables(draft.emailSubject).length) problems.subject = "errors.variables";
   if (unknownInfoPackageVariables(draft.emailBody).length) problems.body = "errors.variables";
   if (draft.translations.some((entry) => [entry.subject, entry.body].some((text) => unknownInfoPackageVariables(text).length))) problems.translations = "errors.variables";

@@ -75,7 +75,7 @@ Nothing reads or writes a database:
 | `numero-mls` | French | asks whether `R0000001`, the condo's MLS® number, is still for sale | a reply in French names the condo and says it's for sale, without asking which listing |
 | `sold-sign` | English | texts an archived listing's code alone, `H4K9TW` | the reply says that listing isn't taking questions or is no longer available, and gives none of the condo's details |
 
-Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question.
+Every scenario also fails when a reply is in the wrong language, judged by its common words, a text gets no reply, or the receptionist saves an answer about texts the customer never gave. A booking in a scheduler, or of a customer who already answered, fails when a reply asks the question. One in the clinic's own calendar fails when the reply that booked doesn't, unless the question had no room beside its words (fork PR #382).
 
 ## Play them on WhatsApp
 
@@ -95,7 +95,7 @@ It plays 21 of the 25 above, which hold on both channels, and seven of its own (
 
 ## Read the results
 
-Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments, web addresses taken out, the answer about texts saved with it, passed to the team.
+Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments (6 with one package's link, 8 with more), web addresses taken out, the answer about texts saved with it, passed to the team.
 
 The summary gives each scenario's passes, then for all the replies: how many got the AI label because the model didn't say it was an AI, how many package links were texted, how many were cut, how many web addresses the model made up, how many answers about texts were saved, and the average time a text took. Since fork PR #361 the label is in the reply's language, so a French conversation's is French though the demo clinic is set up in English. A count above zero is still worth a look: it counts first replies in which the model didn't say it's an AI itself. The exit code is 1 when any run failed.
 

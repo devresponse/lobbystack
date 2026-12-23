@@ -264,15 +264,16 @@ export async function resolveNotificationDelivery(
     if (!row.relatedId || appointmentNotificationSkipReason({ ...row, senderPhone }) !== null || (row.channel !== "sms" && row.channel !== "email")) {
       return { kind: "skipped", notificationId: row.notificationId };
     }
+    const locale = localeFor(row.contactLocale ?? row.defaultLocale);
     const message = buildAppointmentNotification({
       kind: row.kind,
       channel: row.channel,
-      locale: localeFor(row.contactLocale ?? row.defaultLocale),
+      locale,
       businessName: row.businessName,
       serviceName: row.serviceName,
       startsAt: row.startsAt,
       timezone: row.timezone,
-      ...(row.channel === "sms" ? { identification: await loadSenderIdentificationInTransaction(tx, input.businessId) } : {}),
+      ...(row.channel === "sms" ? { identification: await loadSenderIdentificationInTransaction(tx, { businessId: input.businessId, locale }) } : {}),
     });
     return {
       kind: "ready",
@@ -454,8 +455,8 @@ const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   // One alert for a sign and a survey on a day (surveys/surveyBursts.ts).
   surveyBurst: "QR signs with many survey responses",
   webhookDisabled: "Webhook endpoints turned off",
-  // Package emails paused on bounces or complaints, or stopped by the plan's limit (infoPackages/pausing.ts).
-  infoPackages: "Info package email alerts",
+  // Package emails paused on bounces or complaints, stopped by the plan's limit, or that didn't arrive (infoPackages/pausing.ts).
+  infoPackages: "Package email alerts",
 };
 
 function assertDailySummaryTime(value: string | null | undefined): void {

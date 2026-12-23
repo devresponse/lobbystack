@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import type { DatabaseTransaction } from "@lobbystack/db";
-import { getBusinessPublicProfileSettings, hasMinimumRole, onlineWhatsAppNumberInTransaction, requireBusinessMembership, textReplyNumberInTransaction, updateBusinessPublicProfile, type PublicProfileSettingsView } from "@lobbystack/domain";
+import { appointmentTextsGivePageAddress, getBusinessPublicProfileSettings, hasMinimumRole, onlineWhatsAppNumberInTransaction, requireBusinessMembership, textReplyNumberInTransaction, updateBusinessPublicProfile, type PublicProfileSettingsView } from "@lobbystack/domain";
 import { publicProfileSettingsSchema } from "@lobbystack/shared";
 
 import { asApiResponse, readJson, withOperatorTransaction } from "@/lib/api-helpers";
@@ -17,11 +17,15 @@ export const dynamic = "force-dynamic";
 // QR code can print it on a sign (docs/features/public-profile-and-qr.md).
 // whatsappNumber is the same for WhatsApp (docs/features/whatsapp.md): the
 // business's number there while AI_WHATSAPP_REPLIES_ENABLED is on.
+// addressInTexts says whether appointment texts give the page's address as
+// the business's mailing address (docs/features/sms.md), for the note under
+// its fields.
 
 async function withUrl(tx: DatabaseTransaction, businessId: string, view: PublicProfileSettingsView, canEdit: boolean) {
   const textNumber = textRepliesEnabled() ? await textReplyNumberInTransaction(tx, { businessId }) : null;
   const whatsappNumber = whatsappRepliesEnabled() ? await onlineWhatsAppNumberInTransaction(tx, { businessId }) : null;
-  return { ...view, url: publicProfileUrl(view.slug), canEdit, textNumber, whatsappNumber };
+  const addressInTexts = await appointmentTextsGivePageAddress(tx, businessId);
+  return { ...view, url: publicProfileUrl(view.slug), canEdit, textNumber, whatsappNumber, addressInTexts };
 }
 
 export async function GET(request: Request) {

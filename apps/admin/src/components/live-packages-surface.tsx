@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { useActiveBusiness } from "@/hooks/use-active-business";
+import { intlLocale } from "@/lib/locale";
 import { requestJson } from "@/lib/request-json";
 import { TableCardSkeleton } from "./loading-skeletons";
 import { NewPackageDialog } from "./packages/new-package-dialog";
@@ -83,7 +84,7 @@ export function LivePackagesSurface({ textReplies = false }: { textReplies?: boo
       <div className="flex w-full flex-col gap-6">
         <PackagesNav current="library" />
         <p className="max-w-3xl text-sm text-muted-foreground">{t(textReplies ? "page.introWithTexts" : "page.intro")}</p>
-        {list.data ? <UsageLine usage={list.data.usage} /> : null}
+        {list.data ? <UsageLine canManage={canManage} usage={list.data.usage} /> : null}
         {settingsNeeded ? <SettingsNeeded /> : null}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
@@ -99,13 +100,13 @@ export function LivePackagesSurface({ textReplies = false }: { textReplies?: boo
           <PackagesTable
             busyId={act.isPending ? act.variables?.row.id ?? null : null}
             canManage={canManage}
+            empty={t(view === "archived" ? "table.emptyArchived" : notIncluded ? "table.emptyNotIncluded" : canManage ? "table.empty" : "table.emptyViewer")}
             onAction={(row, action) => {
               if (action === "archive" || action === "delete") setConfirming({ row, what: action, open: true });
               else act.mutate({ row, action });
             }}
             receptionists={choices.receptionists}
             rows={list.data.packages}
-            view={view}
           />
         )}
         <PackageSettingsCard businessId={business.businessId} canManage={canManage} />
@@ -138,23 +139,26 @@ function SettingsNeeded() {
   );
 }
 
-/** What the plan allows and what the business uses of it, in one line. */
-function UsageLine({ usage }: { usage: PackageUsage }) {
+/** What the plan allows and what the business uses of it, in one line; a plan without packages leads whoever can change it to the plans. */
+function UsageLine({ usage, canManage }: { usage: PackageUsage; canManage: boolean }) {
   const { i18n, t } = useTranslation("packages");
   const locale = i18n.resolvedLanguage ?? i18n.language;
-  if (usage.limits.packages === 0) return <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" data-testid="packages-not-included">{t("usage.notIncluded")}</p>;
+  if (usage.limits.packages === 0) return <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground" data-testid="packages-not-included">{t("usage.notIncluded")}{canManage ? <> <Link className="font-medium text-foreground underline underline-offset-4" href="/settings/plan">{t("usage.viewPlans")}</Link></> : null}</p>;
   const { limits } = usage;
+  const number = (value: number) => value.toLocaleString(intlLocale(locale));
+  const packages = { count: usage.packages, used: number(usage.packages) };
+  const emails = { count: usage.emailsThisMonth, used: number(usage.emailsThisMonth) };
   const parts = [
-    limits.packages === null ? t("usage.packagesUnlimited", { used: usage.packages }) : t("usage.packages", { used: usage.packages, limit: limits.packages }),
+    limits.packages === null ? t("usage.packagesUnlimited", packages) : t("usage.packages", { ...packages, limit: number(limits.packages) }),
     limits.storageBytes === null ? t("usage.storageUnlimited", { used: formatBytes(usage.storageBytes, locale) }) : t("usage.storage", { used: formatBytes(usage.storageBytes, locale), limit: formatBytes(limits.storageBytes, locale) }),
-    limits.emailsPerMonth === null ? t("usage.emailsUnlimited", { used: usage.emailsThisMonth }) : t("usage.emails", { used: usage.emailsThisMonth, limit: limits.emailsPerMonth }),
+    limits.emailsPerMonth === null ? t("usage.emailsUnlimited", emails) : t("usage.emails", { ...emails, limit: number(limits.emailsPerMonth) }),
   ];
   return <p className="text-sm text-muted-foreground" data-testid="packages-usage">{parts.join(" · ")}</p>;
 }
 
-type TableProps = { rows: PackageRow[]; receptionists: ReceptionistOption[]; view: PackageListView; canManage: boolean; busyId: string | null; onAction: (row: PackageRow, action: RowAction) => void };
+type TableProps = { rows: PackageRow[]; receptionists: ReceptionistOption[]; empty: string; canManage: boolean; busyId: string | null; onAction: (row: PackageRow, action: RowAction) => void };
 
-function PackagesTable({ rows, receptionists, view, canManage, busyId, onAction }: TableProps) {
+function PackagesTable({ rows, receptionists, empty, canManage, busyId, onAction }: TableProps) {
   const { t } = useTranslation("packages");
   return (
     <TableCard>
@@ -198,7 +202,7 @@ function PackagesTable({ rows, receptionists, view, canManage, busyId, onAction 
             </TableRow>
           )) : (
             <TableRow>
-              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canManage ? 6 : 5}>{t(view === "archived" ? "table.emptyArchived" : canManage ? "table.empty" : "table.emptyViewer")}</TableCell>
+              <TableCell className="h-24 text-center text-muted-foreground" colSpan={canManage ? 6 : 5}>{empty}</TableCell>
             </TableRow>
           )}
         </TableBody>

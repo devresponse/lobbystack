@@ -233,6 +233,8 @@ describe.skipIf(!testUrl)("prepaid pack events against PostgreSQL", () => {
       expect(await planInForce(tx, businessId)).toBe("prepaid");
       const topics = (await outbox(tx, businessId)).map((message) => message.topic);
       expect(topics).toContain("receptionists.enforceAllowance");
+      // A pack's plan sends info packages, which Free's doesn't, so receptionists offer them from now on.
+      expect(topics).toContain("snapshot.refresh");
       expect(topics).toContain("realtime.publish");
       const [purchased] = await tx.select({ properties: productEvents.properties }).from(productEvents).where(and(eq(productEvents.businessId, businessId), eq(productEvents.name, "billing.pack_purchased")));
       expect(purchased?.properties).toMatchObject({ pack: "pack_events_stripe", days: "90", provider: "stripe", previousPlan: "free_cloud" });

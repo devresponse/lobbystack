@@ -169,9 +169,9 @@ Up to `0146` they only add tables, columns, indexes, functions and triggers, and
 
 `0154` only adds, besides letting `billing_codes.plan` be null, and changes no existing function, policy or grant, so a release before it runs on the database too. That release reads none of it, though: top-ups stop counting, and the usage they paid for counts against its month's allowance again ([top-ups](../features/top-ups.md#set-it-up-on-a-deployment)).
 
-`0155` only adds columns with defaults or nulls, widens checks and makes the view again with one more column at its end, so a release before it runs on the database too.
+`0155` only adds columns with defaults or nulls, widens checks and makes the view again with one more column at its end, so a release before it runs on the database too. That release can't tell a top-up's catalog row from a pack's, though, so take the top-ups off sale before rolling back below it ([top-ups](../features/top-ups.md#set-it-up-on-a-deployment)).
 
-`0187` only adds columns with defaults or nulls, widens the pack draws' check, adds a check that every top-up's `ai_sms_seg` already passes, and makes the two views and the function again with the new columns at their end, so a release before it runs on the database too and reads none of it. That release can't tell a top-up's catalog row from a pack's, though, so take the top-ups off sale before rolling back below it ([top-ups](../features/top-ups.md#set-it-up-on-a-deployment)).
+`0187` only adds columns with defaults or nulls, widens the pack draws' check, adds a check that every top-up's `ai_sms_seg` already passes, and makes the two views and the function again with the new columns at their end, so a release before it runs on the database too and reads none of it. Once a file with reply numbers was applied, though, that release's daily check can't read the stored file, and stops each day until its own apply has run ([roll back a bad release](../deployment/guide/part-7-operations.md#75-roll-back-a-bad-release)).
 
 ### Before `0147` on a database with data
 

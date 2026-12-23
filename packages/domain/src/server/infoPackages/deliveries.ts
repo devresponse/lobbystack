@@ -1,9 +1,11 @@
 import { and, asc, desc, eq, gte, isNull, lt, ne, or, sql } from "drizzle-orm";
 
+import { allowedUploadContentType } from "@lobbystack/contracts";
 import { auditLogs, businesses, emailSuppressions, infoPackageDeliveries, infoPackageItems, infoPackageSettings, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
-import { isUuid, type InfoPackageDeliveryChannel, type InfoPackageDeliveryRequest, type InfoPackageDeliveryStatus, type InfoPackageLinkState } from "@lobbystack/shared";
+import { infoPackageFileName, isUuid, type InfoPackageDeliveryChannel, type InfoPackageDeliveryRequest, type InfoPackageDeliveryStatus, type InfoPackageLinkState } from "@lobbystack/shared";
 
 import { failure } from "../requestHelpers";
+import { alertInfoPackageNotDeliveredInTransaction } from "./pausing";
 import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from "./sending";
 import type { InfoPackageLinkToken, InfoPackageUnsubscribeToken } from "./tokens";
 
@@ -220,17 +222,23 @@ export async function openInfoPackageLinkInTransaction(tx: DatabaseTransaction, 
   return { state: "open", packageName: delivery.packageName, senderName: sender.name, locale: delivery.locale, expiresAt: delivery.linkExpiresAt, timeZone: sender.timeZone, items, via };
 }
 
-export type InfoPackageDownloadTarget = { kind: "file"; objectKey: string } | { kind: "link"; url: string };
+export type InfoPackageDownloadTarget = { kind: "file"; objectKey: string; fileName: string; contentType: string } | { kind: "link"; url: string };
+
+/** The file a download gives, with the name it is saved under and its type as the upload list has it. */
+function downloadedFile(item: { name: string; objectKey: string; contentType: string | null }): InfoPackageDownloadTarget {
+  const contentType = allowedUploadContentType("package", item.contentType ?? "") ?? "application/octet-stream";
+  return { kind: "file", objectKey: item.objectKey, fileName: infoPackageFileName({ ...item, contentType }), contentType };
+}
 
 /** Says where to send the browser for one item, the file's storage key or the link's address, and counts the download unless `count` is false. Null when the link doesn't open it. */
 export async function recordInfoPackageDownloadInTransaction(tx: DatabaseTransaction, input: InfoPackageLinkToken & { itemId: string; count?: boolean }, now: Date = new Date()): Promise<InfoPackageDownloadTarget | null> {
   const delivery = await linkDelivery(tx, input);
   if (!delivery || delivery.linkDisabledAt || delivery.linkVersion !== input.linkVersion || delivery.linkExpiresAt.getTime() <= now.getTime()) return null;
-  const [item] = await tx.select({ url: infoPackageItems.url, objectKey: storageObjects.objectKey })
+  const [item] = await tx.select({ name: infoPackageItems.displayName, url: infoPackageItems.url, objectKey: storageObjects.objectKey, contentType: storageObjects.contentType })
     .from(infoPackageItems)
     .leftJoin(storageObjects, and(eq(storageObjects.id, infoPackageItems.storageObjectId), eq(storageObjects.businessId, infoPackageItems.businessId), eq(storageObjects.status, "ready"), or(isNull(storageObjects.retentionUntil), gte(storageObjects.retentionUntil, now))))
     .where(and(eq(infoPackageItems.businessId, input.businessId), eq(infoPackageItems.packageId, delivery.packageId), eq(infoPackageItems.id, input.itemId))).limit(1);
-  const target: InfoPackageDownloadTarget | null = item?.url ? { kind: "link", url: item.url } : item?.objectKey ? { kind: "file", objectKey: item.objectKey } : null;
+  const target: InfoPackageDownloadTarget | null = item?.url ? { kind: "link", url: item.url } : item?.objectKey ? downloadedFile({ ...item, objectKey: item.objectKey }) : null;
   if (target && input.count !== false) await tx.update(infoPackageDeliveries).set({ downloads: sql`${infoPackageDeliveries.downloads} + 1`, lastDownloadedAt: now }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, delivery.id)));
   return target;
 }
@@ -258,13 +266,15 @@ export const INFO_PACKAGE_SEND_DEADLINE_MS = 24 * 60 * 60 * 1000;
  * Marks failed, as `not_sent_in_time`, the business's package emails still
  * queued a day after they were asked for. Their job is gone, as when the
  * database was down for its last try, so nothing would send them, and a
- * queued email counts toward the limits. The hourly privacy sweep calls it.
+ * queued email counts toward the limits. The team is told, as of any email
+ * that didn't arrive. The hourly privacy sweep calls it.
  */
 export async function stopStaleInfoPackageDeliveriesInTransaction(tx: DatabaseTransaction, input: { businessId: string; now: Date }): Promise<number> {
   const stopped = await tx.update(infoPackageDeliveries)
     .set({ status: "failed", statusReason: "not_sent_in_time", updatedAt: input.now })
     .where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.status, "queued"), lt(infoPackageDeliveries.createdAt, new Date(input.now.getTime() - INFO_PACKAGE_SEND_DEADLINE_MS))))
-    .returning({ id: infoPackageDeliveries.id });
+    .returning({ request: infoPackageDeliveries.request, erasedAt: infoPackageDeliveries.erasedAt });
+  await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: stopped, now: input.now });
   return stopped.length;
 }
 

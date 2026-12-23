@@ -1,6 +1,6 @@
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 
-import { billingAccounts, businesses, phoneNumbers, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts, businesses, messages, phoneNumbers, providerEvents, type DatabaseTransaction } from "@lobbystack/db";
 
 /**
  * LobbyStack's own verified number, which texts for every cloud business
@@ -20,13 +20,28 @@ export function isSharedSmsSender(phone: string | null | undefined): boolean {
 /**
  * A business's own number for texts: its newest active SMS-enabled number.
  * A replaced number stays active until its release, so one that isn't being
- * released comes first. Null when the business has none.
+ * released comes first, after `texted` while that is one of them. Null when
+ * the business has none.
  */
-export async function businessSmsNumber(tx: DatabaseTransaction, businessId: string): Promise<string | null> {
+export async function businessSmsNumber(tx: DatabaseTransaction, businessId: string, texted?: string | null): Promise<string | null> {
   return (await tx.select({ e164: phoneNumbers.e164 }).from(phoneNumbers)
     .where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.smsEnabled, true)))
-    .orderBy(sql`${phoneNumbers.reclaimScheduledAt} is not null`, desc(phoneNumbers.createdAt), asc(phoneNumbers.id))
+    .orderBy(...(texted ? [desc(eq(phoneNumbers.e164, texted))] : []), sql`${phoneNumbers.reclaimScheduledAt} is not null`, desc(phoneNumbers.createdAt), asc(phoneNumbers.id))
     .limit(1))[0]?.e164 ?? null;
+}
+
+/**
+ * The number a reply in a text conversation leaves from, the receptionist's
+ * or the team's: the one the customer last texted, so it lands in the thread
+ * they wrote in, while the business still texts from it; else
+ * businessSmsNumber.
+ */
+export async function replySmsNumber(tx: DatabaseTransaction, input: { businessId: string; conversationId: string }): Promise<string | null> {
+  const [last] = await tx.select({ to: sql<string | null>`${providerEvents.payload}->>'To'` }).from(messages)
+    .leftJoin(providerEvents, and(eq(providerEvents.provider, "twilio"), eq(providerEvents.providerEventId, messages.providerMessageId)))
+    .where(and(eq(messages.businessId, input.businessId), eq(messages.conversationId, input.conversationId), eq(messages.direction, "inbound"), eq(messages.channel, "sms")))
+    .orderBy(desc(messages.createdAt)).limit(1);
+  return await businessSmsNumber(tx, input.businessId, last?.to);
 }
 
 /**

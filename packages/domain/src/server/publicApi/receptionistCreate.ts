@@ -15,8 +15,10 @@ import { locationApiError } from "./receptionistLocations";
  * does, with its own location when the body sends one. A location that can't
  * be saved is a 400 naming its field as location.<field>, and adds nothing.
  * Where receptionists are listings (`listings`, the brand's by default), a
- * body without an address, or with a country alone, is that 400 too, coded
- * listing_address.
+ * location without an address, such as a country alone, is that 400 too,
+ * coded listing_address. A body without a location adds one without it, as
+ * programs from before listings had addresses send: v1 makes no field
+ * required. The dashboard asks for the address.
  */
 export async function createReceptionistForApi(context: DomainContext, caller: ApiCaller, input: ApiReceptionistCreate, options: { listings?: boolean } = {}): Promise<ApiReceptionistProfile> {
   return await inBusiness(context, caller, async (tx) => {
@@ -32,7 +34,7 @@ export async function createReceptionistForApi(context: DomainContext, caller: A
     };
     let created: { id: string };
     try {
-      created = await createReceptionistInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, receptionist, ...options });
+      created = await createReceptionistInTransaction(tx, { businessId: caller.businessId, actorUserId: callerAudit(caller).actorUserId, receptionist, ...options, ...(input.location === undefined ? { listings: false } : {}) });
     } catch (error) {
       throw locationApiError(error, "location.") ?? apiErrorOf(error);
     }

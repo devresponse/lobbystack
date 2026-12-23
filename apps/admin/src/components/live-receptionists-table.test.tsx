@@ -435,6 +435,15 @@ describe("adding and changing receptionists", () => {
     expect(requests("POST", `/api/receptionists/${SALES.id}`).map((request) => request.body)).toEqual([{ action: "make_default" }]);
   });
 
+  // A listing keeps the articles it had, so another home's never reach its buyers.
+  it("doesn't promise a listing every article when it becomes the default", async () => {
+    await setup({ listings: true });
+    await choose("Sales", "Make default");
+    const confirm = await screen.findByRole("alertdialog");
+    expect(within(confirm).getByText(/ in the business's language and from the articles it uses now\. Front desk keeps its phone numbers, widgets and QR links, and gets a page of its own\.$/)).toBeTruthy();
+    expect(within(confirm).queryByText(/every article/)).toBeNull();
+  });
+
   it("explains a refused change in the dashboard's language", async () => {
     await setup({ refuse: { status: 409, body: { error: "Plan limit reached.", code: "receptionist_limit" } } });
     await choose("Repairs", "Resume");

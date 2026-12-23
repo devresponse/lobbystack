@@ -12,7 +12,7 @@ Also asked as: get a number, phone line, local number, area code, toll-free, cho
 
 ## Does each listing get its own number?
 
-No. Your account has one RealInfoBot number, included in your pack. Each listing has its own AI agent, page and QR codes, and you choose which agent answers the number on the **Phone Number** screen. With several listings, your default agent can answer it from every listing's facts, and callers say which home they mean.
+No. Your account has one RealInfoBot number, included in your pack. Each listing has its own AI agent, page and QR codes, and you choose which agent answers the number on the **Phone Number** screen. That agent answers for its own listing, and takes a message when a caller asks about another of your homes. Buyers reach every other home's agent from its QR code or page, where they can also call it from the browser.
 
 ## Can I change my phone number?
 

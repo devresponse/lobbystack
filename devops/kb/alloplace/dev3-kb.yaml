@@ -134,7 +134,7 @@ knowledge:
     - path: screens/info-packages.md
       title: "Screen guide: Autoresponders"
     - path: screens/info-package-editor.md
-      title: "Screen guide: Info package editor"
+      title: "Screen guide: Package editor"
     - path: screens/qr-code.md
       title: "Screen guide: QR code"
     - path: screens/website-widget.md

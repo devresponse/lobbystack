@@ -45,7 +45,9 @@ Articles left for **Everyone** are used by every listing, which suits facts abou
 
 ## What happens to calls when I have several listings?
 
-Your account has one phone number, and you choose the AI agent that answers it on the **Phone Number** screen. With several listings, let your default agent answer it: it knows every listing's facts, so callers just say which home they're calling about. With only one listing active, you can have that listing's agent answer the number.
+Your account has one phone number, and you choose the AI agent that answers it on the **Phone Number** screen. That agent answers for its own listing. When a caller asks about another of your homes, it says which agent handles that one and offers to take a message for you. So put the number on the sign of the listing whose agent answers it, and let every home's QR code and page bring its buyers to that home's own agent, by chat or by a call from the browser.
+
+A default agent that has no address yet, as one set up before listings had addresses may not, still answers about any of your listings from the articles it uses. Once you give it an address, it answers for that home.
 
 QR codes and listing pages always reach the right listing, because each QR link names the agent that answers. Agents can't pass a call or a chat to each other: when a buyer asks about another of your listings, the agent names it and, in a chat, gives a link to its page.
 

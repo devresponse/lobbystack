@@ -54,6 +54,7 @@ describe("a package email's download page", () => {
     expect(html).toContain(">Télécharger</a>");
     expect(html).toContain(">Ouvrir</a>");
     expect(html).toMatch(/PDF · 1,2\s?Mo/);
+    expect(html).toContain(">Page web</p>");
     expect(html).toContain("15 janvier 2027");
     expect(html).toContain("Partagé par Maple &#38; Co Strata avec AlloPlace.");
   });

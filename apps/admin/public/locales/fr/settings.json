@@ -256,7 +256,8 @@
       "address": "Adresse",
       "addressFromReceptionist": "La page de l'entreprise affiche {{place}}, l'emplacement de {{name}}, votre réceptionniste par défaut. Les réceptionnistes sans emplacement à elles donnent cette adresse.",
       "addressFromListing": "La page de l'entreprise affiche {{place}}, l'adresse de {{name}}, votre annonce par défaut. Les annonces ne donnent jamais l'adresse saisie ici.",
-      "addressNoListing": "La page de l'entreprise affiche l'adresse de votre annonce par défaut, et aucune tant qu'elle n'en a pas. Les annonces ne donnent jamais l'adresse saisie ici.",
+      "addressNoListing": "La page de l'entreprise affiche cette adresse tant que votre annonce par défaut n'a pas la sienne. Les annonces ne donnent jamais l'adresse saisie ici.",
+      "addressInTexts": "Les SMS de rendez-vous envoyés à vos clients donnent cette adresse comme votre adresse postale, même si la page n'est pas publiée.",
       "line1": "Adresse municipale",
       "line2": "Bureau, unité ou étage",
       "city": "Ville",
@@ -616,21 +617,21 @@
       "paygMonthlySuffix": "+ utilisation à l'usage",
       "includedTitle": "Ce qui est inclus :",
       "includedStorageLabel": "stockage",
-      "includedVoice_one": "{{count}} minute vocale",
-      "includedVoice_many": "{{count}} minutes vocales",
-      "includedVoice_other": "{{count}} minutes vocales",
+      "includedVoice_one": "{{amount}} minute vocale",
+      "includedVoice_many": "{{amount}} minutes vocales",
+      "includedVoice_other": "{{amount}} minutes vocales",
       "includedReceptionists_one": "{{count}} réceptionniste",
       "includedReceptionists_many": "{{count}} réceptionnistes",
       "includedReceptionists_other": "{{count}} réceptionnistes",
-      "includedSms_one": "{{count}} alerte SMS",
-      "includedSms_many": "{{count}} alertes SMS",
-      "includedSms_other": "{{count}} alertes SMS",
-      "includedAiSms_one": "{{count}} segment SMS de réponse IA",
-      "includedAiSms_many": "{{count}} segments SMS de réponse IA",
-      "includedAiSms_other": "{{count}} segments SMS de réponse IA",
-      "includedOutbound_one": "{{count}} tentative de transfert",
-      "includedOutbound_many": "{{count}} tentatives de transfert",
-      "includedOutbound_other": "{{count}} tentatives de transfert",
+      "includedSms_one": "{{amount}} alerte SMS",
+      "includedSms_many": "{{amount}} alertes SMS",
+      "includedSms_other": "{{amount}} alertes SMS",
+      "includedAiSms_one": "{{amount}} segment SMS de réponse IA",
+      "includedAiSms_many": "{{amount}} segments SMS de réponse IA",
+      "includedAiSms_other": "{{amount}} segments SMS de réponse IA",
+      "includedOutbound_one": "{{amount}} tentative de transfert",
+      "includedOutbound_many": "{{amount}} tentatives de transfert",
+      "includedOutbound_other": "{{amount}} tentatives de transfert",
       "includedStorageCustom": "Volume de stockage sur mesure",
       "includedVoiceCustom": "Volume vocal sur mesure",
       "includedReceptionistsCustom": "Nombre de réceptionnistes sur mesure",
@@ -749,7 +750,7 @@
       "paygTitle": "Utilisation à l'usage",
       "paygDescription": "Utilisation supplémentaire facturable pour cette période. Réinitialisation le {{resetAt}}.",
       "knowledgeTitle": "Base de connaissances",
-      "packageEmailsTitle": "Courriels de lots d’information",
+      "packageEmailsTitle": "Courriels de lot",
       "packageEmailsBlocked": "Il n’en reste plus ce mois-ci. La réceptionniste IA propose de prendre un message au lieu d’envoyer un lot.",
       "packageEmailsResets": "Comptés par mois civil. Remise à zéro le {{resetAt}}.",
       "voiceTitle": "Minutes vocales",
@@ -1089,10 +1090,10 @@
     },
     "answeredBy": {
       "label": "Réceptionniste qui répond",
-      "hint": "Les appels et textos vers ce numéro vont à la réceptionniste choisie. Tant qu'elle est en pause, {{name}} y répond.",
-      "saved": "Les appels et textos vers {{number}} vont maintenant à {{name}}.",
+      "hint": "Les appels et les nouvelles conversations par texto à ce numéro vont à la réceptionniste choisie. Tant qu'elle est en pause, {{name}} y répond. Les personnes qui ont déjà envoyé un texto gardent la réceptionniste qu'elles ont.",
+      "saved": "Les appels et les nouvelles conversations par texto au {{number}} vont maintenant à {{name}}. Les personnes qui ont déjà envoyé un texto gardent la réceptionniste qu'elles ont.",
       "otherNumbers": "Autres numéros",
-      "otherNumbersDescription": "Les appels et textos de chaque numéro vont à la réceptionniste choisie."
+      "otherNumbersDescription": "Les appels et les nouvelles conversations par texto de chaque numéro vont à la réceptionniste choisie."
     }
   },
   "appearance": {
@@ -1222,6 +1223,9 @@
       "connect": "Connecter {{name}}",
       "reconnect": "Reconnecter {{name}}",
       "disconnect": "Déconnecter",
+      "disconnectConfirmTitle": "Déconnecter {{name}}?",
+      "disconnectConfirmDescription": "Vos services ne seront plus liés à {{name}} et se réserveront de nouveau dans {{appName}}. Les réservations déjà faites restent, mais {{appName}} ne suivra plus leurs modifications dans {{name}}.",
+      "disconnectCancel": "Annuler",
       "disconnectedSuccess": "{{name}} est déconnecté. Ses services se réservent de nouveau dans {{appName}}.",
       "unavailable": "Indisponible",
       "unavailableDescription": "{{name}} n'est pas configuré pour {{appName}}, donc ses services prennent des demandes au lieu de réserver. Déconnectez-le pour qu'ils se réservent de nouveau selon vos heures d'ouverture.",
@@ -1230,6 +1234,7 @@
       "needsAttention": "{{name}} demande votre attention",
       "reconnectRequired": "{{name}} a refusé l'accès à {{appName}}, donc la réceptionniste prend des demandes pour ses services au lieu de les réserver. Reconnectez-le pour y réserver de nouveau.",
       "noWebhook": "{{name}} n'envoie pas encore ses modifications à {{appName}} : une réservation annulée ou déplacée là-bas apparaît ici dans les six heures.",
+      "onePerson": "{{appName}} compte votre entreprise comme une seule personne et ne réserve jamais deux rendez-vous à la même heure, ici ou dans {{name}}, même si plusieurs personnes les assurent.",
       "linkedNone": "Connecté. Ouvrez-le pour choisir les services qui s'y réservent.",
       "linkedCount_one": "{{count}} service se réserve dans {{name}}.",
       "linkedCount_many": "{{count}} services se réservent dans {{name}}.",
@@ -1243,6 +1248,7 @@
       "inactive": "{{service}} (inactif)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}} : impossible à réserver ici ({{reason}})",
+      "eventTypeGone": "{{eventType}} : supprimé ou désactivé dans {{name}}",
       "unsupported": {
         "paid": "paiement requis",
         "seats": "plusieurs personnes partagent chaque créneau",
@@ -1292,11 +1298,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Réservez les services choisis dans vos types d'événements Cal.com, avec leurs hôtes, leurs règles et leurs rappels."
+        "description": "Réservez les services choisis dans vos types d'événements Cal.com."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Réservez les services choisis dans vos types d'événements Calendly, avec leurs hôtes, leurs règles et leurs rappels."
+        "description": "Réservez les services choisis dans vos types d'événements Calendly."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1313,6 +1319,7 @@
     },
     "status": {
       "connected": "Connecté",
+      "noCalendar": "Connecté. Ouvrez-le pour choisir le calendrier à consulter.",
       "reconnectRequired": "Reconnexion requise",
       "syncing": "Synchronisation en cours",
       "notConnected": "Pas encore connecté"
@@ -1715,8 +1722,8 @@
         "description": "Quand {{appName}} cesse d'envoyer des événements à un point de terminaison webhook parce que toutes les livraisons ont échoué pendant environ une journée."
       },
       "infoPackages": {
-        "title": "Courriels de lot en pause ou à leur limite",
-        "description": "Quand les courriels de lot se mettent en pause parce que trop ont rebondi ou ont été signalés comme indésirables, et une fois par jour quand la limite de votre forfait empêche la réceptionniste IA d’envoyer un lot."
+        "title": "Problème avec les courriels de lot",
+        "description": "Quand un courriel de lot n’arrive pas, et quand la limite de votre forfait empêche la réceptionniste IA d’envoyer un lot, au plus une fois par jour dans chaque cas. Aussi quand les courriels de lot se mettent en pause parce que trop ont rebondi ou ont été signalés comme indésirables."
       },
       "callTranscript": {
         "summary": {
@@ -1866,13 +1873,14 @@
       "appointments_read": "Lire les rendez-vous et les plages libres",
       "appointments_write": "Réserver, annuler et déplacer des rendez-vous",
       "messages_read": "Lire les messages pris par la réceptionniste",
-      "texts_read": "Lire les textos et les messages WhatsApp des clients, et ceux qui leur sont envoyés",
+      "texts_read": "Lire les textos des clients et ceux qui leur sont envoyés",
+      "texts_readWhatsapp": "Lire les textos et les messages WhatsApp des clients, et ceux qui leur sont envoyés",
       "knowledge_read": "Lire les entrées de connaissances, les FAQ, les sites web et les fichiers",
       "knowledge_write": "Ajouter, modifier et supprimer des entrées de connaissances, des FAQ, des sites web et des fichiers",
       "surveys_read": "Lire les sondages, leurs questions et les réponses reçues",
       "surveys_write": "Ajouter, modifier, publier, mettre en pause, archiver et supprimer des sondages, et choisir leurs réceptionnistes",
-      "packages_read": "Lire les lots d'information et le journal des envois",
-      "packages_write": "Envoyer un lot d'information par courriel à quelqu'un",
+      "packages_read": "Lire les lots et le journal des envois",
+      "packages_write": "Envoyer un lot par courriel à quelqu'un",
       "billing_manage": "Voir le forfait, fixer le plafond de dépenses et lancer des paiements",
       "phone_numbers_manage": "Rechercher, acheter, remplacer et libérer des numéros de téléphone",
       "team_manage": "Inviter et retirer des membres de l'équipe, changer les rôles et céder l'entreprise",
@@ -1913,9 +1921,11 @@
       "contact_created": "Un nouveau contact a été ajouté",
       "survey_response_completed": "Une réponse à un sondage est terminée et prête à lire",
       "survey_response_cohort_assigned": "Une réponse à un sondage est entrée dans une cohorte",
-      "info_package_sent": "Un lot d'information a été envoyé par courriel",
-      "text_received": "Un client a écrit à votre numéro d'entreprise, par texto ou sur WhatsApp",
-      "text_sent": "Un texto ou un message WhatsApp est parti vers un client"
+      "info_package_sent": "Un lot a été envoyé par courriel",
+      "text_received": "Un client a envoyé un texto à votre numéro d'entreprise",
+      "text_receivedWhatsapp": "Un client a écrit à votre numéro d'entreprise, par texto ou sur WhatsApp",
+      "text_sent": "Un texto est parti vers un client",
+      "text_sentWhatsapp": "Un texto ou un message WhatsApp est parti vers un client"
     },
     "create": {
       "action": "Ajouter un point de terminaison",

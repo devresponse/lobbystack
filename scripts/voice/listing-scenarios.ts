@@ -8,7 +8,7 @@
 // caller can ask for a listing the prompt doesn't name, which the eval finds
 // in the scenario's otherListings instead of the database.
 
-import { MAX_RECEPTIONIST_SEARCH_RESULTS, OFF_MARKET_LISTING_STATUSES, receptionistSearchWords, type FoundReceptionist, type ReceptionistSearch, type ReceptionistSearchResult } from "@lobbystack/domain";
+import { MAX_RECEPTIONIST_SEARCH_RESULTS, OFF_MARKET_LISTING_STATUSES, receptionistSearchWords, withoutAccents, type FoundReceptionist, type ReceptionistSearch, type ReceptionistSearchResult } from "@lobbystack/domain";
 import type { ListingStandardStatus, SnapshotLocation } from "@lobbystack/shared";
 
 import type { CallScenario } from "./scenarios";
@@ -46,14 +46,14 @@ const offMarket = new Set<ListingStandardStatus>(OFF_MARKET_LISTING_STATUSES);
 /**
  * The eval's stand-in for the database's search (findListedReceptionists):
  * the listings that hold every word in their name, what they help with,
- * their place or their MLS® number, case ignored, and meet the filters, sold
- * and off-market ones only when asked for, five at most.
+ * their place or their MLS® number, case and accents ignored, and meet the
+ * filters, sold and off-market ones only when asked for, five at most.
  */
 export function scenarioListingSearch(listings: FoundReceptionist[]): (search: ReceptionistSearch) => Promise<ReceptionistSearchResult> {
   return async (search) => {
     const words = receptionistSearchWords(search.query).map((word) => word.toLowerCase());
     const found = listings.filter((listing) => {
-      const text = [listing.name, listing.description, listing.place ?? "", listing.listing?.listingId ?? ""].join(" ").toLowerCase();
+      const text = withoutAccents([listing.name, listing.description, listing.place ?? "", listing.listing?.listingId ?? ""].join(" ")).toLowerCase();
       const details = listing.listing ?? {};
       return words.every((word) => text.includes(word))
         && (search.maxPrice === undefined || (details.listPrice !== undefined && details.listPrice <= search.maxPrice))

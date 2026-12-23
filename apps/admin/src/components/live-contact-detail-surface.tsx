@@ -125,8 +125,11 @@ function smsConsentStatusLabel(status: string, t: ReturnType<typeof useTranslati
   return key ? t(`detail.details.smsConsentStatusValues.${key}`) : humanize(status);
 }
 
-/** `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; Send a package shows only then. */
-export function LiveContactDetailSurface({ contactId, packages = false }: { contactId: string; packages?: boolean }) {
+/**
+ * `packages`: whether PACKAGES_ENABLED is on, which the page reads on the server; Send a package shows only then.
+ * `whatsapp`: whether AI_WHATSAPP_REPLIES_ENABLED is, and blocking names WhatsApp only then.
+ */
+export function LiveContactDetailSurface({ contactId, packages = false, whatsapp = false }: { contactId: string; packages?: boolean; whatsapp?: boolean }) {
   const { i18n, t } = useTranslation("contacts");
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -202,7 +205,7 @@ export function LiveContactDetailSurface({ contactId, packages = false }: { cont
         <TabsContent value="details"><DetailsTab businessId={business!.businessId} canMutate={canMutate} contact={contact} copiedField={copiedField} locale={i18n.language} onCopy={copy} passcode={data.passcode} /></TabsContent>
       </Tabs>
 
-      <ConfirmActionDialog cancelLabel={t("detail.blocking.cancel")} confirmLabel={contact.operatorBlockedAt ? t("detail.blocking.unblockConfirm") : t("detail.blocking.blockConfirm")} confirmVariant={contact.operatorBlockedAt ? "default" : "destructive"} description={contact.operatorBlockedAt ? t("detail.blocking.unblockDescription") : t("detail.blocking.blockDescription")} onConfirm={async () => { await updateBlock.mutateAsync(!contact.operatorBlockedAt); }} onOpenChange={(open) => { if (!updateBlock.isPending) setBlockDialogOpen(open); }} open={blockDialogOpen} pending={updateBlock.isPending} title={contact.operatorBlockedAt ? t("detail.blocking.unblockTitle") : t("detail.blocking.blockTitle")} />
+      <ConfirmActionDialog cancelLabel={t("detail.blocking.cancel")} confirmLabel={contact.operatorBlockedAt ? t("detail.blocking.unblockConfirm") : t("detail.blocking.blockConfirm")} confirmVariant={contact.operatorBlockedAt ? "default" : "destructive"} description={contact.operatorBlockedAt ? t(whatsapp ? "detail.blocking.unblockDescriptionWhatsapp" : "detail.blocking.unblockDescription") : t(whatsapp ? "detail.blocking.blockDescriptionWhatsapp" : "detail.blocking.blockDescription")} onConfirm={async () => { await updateBlock.mutateAsync(!contact.operatorBlockedAt); }} onOpenChange={(open) => { if (!updateBlock.isPending) setBlockDialogOpen(open); }} open={blockDialogOpen} pending={updateBlock.isPending} title={contact.operatorBlockedAt ? t("detail.blocking.unblockTitle") : t("detail.blocking.blockTitle")} />
       {business ? <ContactDeleteDialog businessId={business.businessId} onClose={() => setDeleteTarget(null)} onDeleted={() => router.push("/contacts")} target={deleteTarget} /> : null}
     </div>
   );

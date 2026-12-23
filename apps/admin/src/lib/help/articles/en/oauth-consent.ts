@@ -39,7 +39,7 @@ const article: HelpArticle = {
       description: "What each permission in the list lets the app do. The list shows only the ones this app asked for.",
       fields: [
         { name: "Read business details, hours, services and staff", description: "Shown as `business:read`. The app can look up the business's details, opening hours, services, staff and receptionists." },
-        { name: "Update business details and hours", description: "Shown as `business:write`. The app can replace the business's weekly opening hours. A connected app can't change the business's other details." },
+        { name: "Update business details and hours", description: "Shown as `business:write`. The app can replace the business's weekly opening hours, and change a receptionist's own address, listing details and opening hours. Where your receptionists can answer texts, the app can turn that on or off. A connected app can't change the business's other details." },
         { name: "Read calls, summaries and transcripts", description: "Shown as `calls:read`. The app can read the calls the receptionist handled, with their summaries and transcripts." },
         { name: "Read contacts", description: "Shown as `contacts:read`. The app can look up your contacts." },
         { name: "Create and update contacts", description: "Shown as `contacts:write`. The app can add contacts and change their details." },

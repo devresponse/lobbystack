@@ -9,7 +9,7 @@ import { appointmentChangeVerificationModes, bookingModes, transferModes } from 
 import type { KnowledgeAudience, ReceptionistKnowledgeScope, ReceptionistStatus } from "./receptionists";
 import type { SnapshotInfoPackage } from "./infoPackages";
 import type { PublicProfileAddress } from "./publicProfile";
-import type { SnapshotLocation } from "./receptionistLocations";
+import type { ListingStandardStatus, SnapshotLocation } from "./receptionistLocations";
 import type { SurveyDefinition } from "./surveys";
 import { WIDGET_CHAT_MESSAGE_MAX_LENGTH, WIDGET_LEAD_MAX_LENGTHS, widgetPositions, type WidgetPosition } from "./widget";
 export * from "./receptionist";
@@ -216,8 +216,8 @@ export type SnapshotSurvey = {
   definition: SurveyDefinition;
 };
 
-/** Another listed receptionist the agent can send a visitor to, with where it is when it has a location of its own. */
-export type OtherReceptionist = { name: string; description: string; pageUrl?: string; place?: string };
+/** Another listed receptionist the agent can send a visitor to, with where it is when it has a location of its own, and its property's status when it isn't simply for sale. */
+export type OtherReceptionist = { name: string; description: string; pageUrl?: string; place?: string; standardStatus?: ListingStandardStatus };
 
 export type AgentRuleSummary = {
   id: string;

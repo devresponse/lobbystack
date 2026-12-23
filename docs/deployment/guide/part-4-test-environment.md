@@ -213,7 +213,7 @@ The migrate service builds the database's tables and access rules, gives the fou
    4. a line that starts with `{"ok":true` and ends with `"role":"lobbystack_migrator"}`. It names that role although it signed in as `postgres`, which is expected;
    5. `RLS enabled and forced on <n> tables.`
 
-   The deployment then shows that it finished *(as **Completed** or **Success**; not confirmed which)*. A failure ends the log with an error, and the deployment shows **Failed**. When a migration fails, the log ends with `Failed query:`, that file's SQL and `params: `, and the reason is only in the `Postgres` service's log ([7.3](part-7-operations.md#73-database-migrations)). Fix the cause, then deploy migrate again: open its newest deployment's menu (the three dots) and choose **Redeploy**.
+   The deployment then shows that it finished *(as **Completed** or **Success**; not confirmed which)*. A failure ends the log with an error, and the deployment shows **Failed**. When a migration fails, the log ends with `Failed query:`, that file's SQL, `params: ` and a last line, `Reason: `, with what PostgreSQL said ([7.3](part-7-operations.md#73-database-migrations)). Fix the cause, then deploy migrate again: open its newest deployment's menu (the three dots) and choose **Redeploy**.
 
 Later runs print `Skipping already-applied migration <file>.` for each file already applied, set the passwords again and repeat the checks, so running migrate again is always safe.
 

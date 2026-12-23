@@ -10,7 +10,7 @@ import type { DomainContext } from "./context";
 import { candidateStartTimes } from "./receptionistActions";
 import { loadReceptionistHoursInTransaction } from "./receptionistHours";
 import { loadReceptionistLocationInTransaction, loadReceptionistLocationsInTransaction } from "./receptionistLocations";
-import { schedulerRoute } from "./schedulers/access";
+import { schedulerRoute, schedulerServiceProvidersInTransaction } from "./schedulers/access";
 import { schedulerOpenings } from "./schedulers/booking";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { pageTextInviteInTransaction, type PageTextInvite } from "./textReplies/pageInvite";
@@ -184,8 +184,10 @@ export type PublicProfileRows = {
 /**
  * The page's public shape from its rows. Sections the owner switched off come
  * back null, and only an active widget key with a stored key is shown. Where
- * receptionists are listings (`listings`, the brand's by default), a page
- * shows its listing's own address or none, never the business page's.
+ * receptionists are listings (`listings`, the brand's by default), a
+ * listing's page shows its own address or none, never the business page's,
+ * and the business page its default listing's, or its own until that one has
+ * one: a page published before listings had addresses keeps what it showed.
  */
 export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: Date; nextOpening?: PublicProfileOpening | null; listings?: boolean }): PublicBusinessProfile {
   const { profile } = rows;
@@ -194,8 +196,9 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
   const named = (row: PublicProfileReceptionistRow): PublicProfileReceptionist => ({ name: row.name, description: row.description, handle: row.isDefault ? null : row.handle, isDefault: row.isDefault, place: row.location ? locationPlace(locationAddress(row.location)) : null });
   const answering = rows.receptionists.find((row) => (rows.pageReceptionistId ? row.id === rows.pageReceptionistId : row.isDefault));
   // The page's receptionist's own location, else the business page's address: the business page is the default receptionist's.
-  // A listing borrows no address: another place's would be wrong for it.
+  // Another listing borrows no address: the business page's would be another place's.
   const own = answering?.location ?? null;
+  const showsPageAddress = !listings || !answering || answering.isDefault;
   // The default receptionist is always a choice; others when they are listed, active and have a page.
   const choices = rows.receptionists.filter((row) => row.isDefault || (row.listed && row.status === "active" && row.handle));
   const lookahead = input.now.getTime() + CLOSURE_LOOKAHEAD_DAYS * 86_400_000;
@@ -207,7 +210,7 @@ export function toPublicBusinessProfile(rows: PublicProfileRows, input: { now: D
     description: profile.description,
     timezone: rows.business.timezone,
     defaultLocale: normalizeInterfaceLocale(rows.business.defaultLocale) ?? "en",
-    address: own ? locationAddress(own) : !listings && Object.values(address).some(Boolean) ? address : null,
+    address: own ? locationAddress(own) : showsPageAddress && Object.values(address).some(Boolean) ? address : null,
     addressUnit: own?.streetName && own.unitNumber ? own.unitNumber : null,
     showMap: profile.showMap,
     listing: own ? listingDetailsOf(own) ?? null : null,
@@ -283,6 +286,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
   const hours = ownHours ?? await tx.select({ dayOfWeek: businessHours.dayOfWeek, openMinutes: businessHours.openMinutes, closeMinutes: businessHours.closeMinutes }).from(businessHours).where(eq(businessHours.businessId, businessId)).orderBy(asc(businessHours.dayOfWeek), asc(businessHours.openMinutes));
   const closureRows = await tx.select({ startsAt: closures.startsAt, endsAt: closures.endsAt, reason: closures.reason }).from(closures).where(and(eq(closures.businessId, businessId), gt(closures.endsAt, sql`now()`), lt(closures.startsAt, sql`now() + make_interval(days => ${CLOSURE_LOOKAHEAD_DAYS})`))).orderBy(asc(closures.startsAt)).limit(MAX_CLOSURES);
   const serviceRows = await tx.select({ id: services.id, name: services.name, localizedNames: services.localizedNames, description: services.description, durationMinutes: services.durationMinutes }).from(services).where(and(eq(services.businessId, businessId), eq(services.active, true), isNull(services.deletedAt))).orderBy(asc(services.name), asc(services.id)).limit(MAX_SERVICES);
+  const bookedIn = await schedulerServiceProvidersInTransaction(tx, businessId);
   // The receptionist's own number, newest first as the business snapshot chooses it.
   const numbers = await tx.select({ e164: phoneNumbers.e164, receptionistId: phoneNumbers.receptionistId }).from(phoneNumbers).where(and(eq(phoneNumbers.businessId, businessId), eq(phoneNumbers.status, "active"), eq(phoneNumbers.voiceEnabled, true))).orderBy(desc(phoneNumbers.createdAt), asc(phoneNumbers.id));
   const phone = pageNumber(numbers, receptionists, pageReceptionistId);
@@ -296,7 +300,7 @@ async function loadPublicProfileRows(tx: DatabaseTransaction, businessId: string
     ? (await tx.select({ keyValue: widgetKeys.keyValue, status: widgetKeys.status }).from(widgetKeys).where(and(eq(widgetKeys.id, profileRow.widgetKeyId), eq(widgetKeys.businessId, businessId))).limit(1))[0] ?? null
     : null;
   const { summary: _summary, summarySource: _summarySource, ...businessRow } = business;
-  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows, phone, text, whatsapp, widgetKey };
+  return { business: businessRow, profile: profileRow, receptionist, receptionists, pageReceptionistId, hours, closures: closureRows, services: serviceRows.map((row) => ({ ...row, durationMinutes: bookedIn.get(row.id)?.durationMinutes ?? row.durationMinutes })), phone, text, whatsapp, widgetKey };
 }
 
 /** The business behind a published page's slug, or null for every other slug. */
@@ -428,6 +432,7 @@ export async function getPublicBusinessProfile(context: DomainContext, input: { 
 const NEXT_OPENING_DAYS = 14;
 const NEXT_OPENING_BATCH = 6;
 const NEXT_OPENING_TTL_MS = 5 * 60_000;
+const NEXT_OPENING_RETRY_MS = 60_000;
 const NEXT_OPENING_CACHE_LIMIT = 2_000;
 
 /**
@@ -476,9 +481,9 @@ export async function cachedNextOpening(context: DomainContext, input: Parameter
     for (const [entryKey, entry] of nextOpenings) if (entry.expiresAt <= nowMs) nextOpenings.delete(entryKey);
     if (nextOpenings.size >= NEXT_OPENING_CACHE_LIMIT) nextOpenings.delete(nextOpenings.keys().next().value!);
   }
-  // A failed search shows no next opening and is retried on the next view.
+  // A failed search shows no next opening for a minute: a scheduler that doesn't answer would hold up every view.
   const startsAt = findNextOpening(context, input).catch(() => {
-    nextOpenings.delete(key);
+    nextOpenings.set(key, { expiresAt: Date.now() + NEXT_OPENING_RETRY_MS, startsAt: Promise.resolve(null) });
     return null;
   });
   nextOpenings.set(key, { expiresAt: nowMs + NEXT_OPENING_TTL_MS, startsAt });

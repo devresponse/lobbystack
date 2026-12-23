@@ -117,6 +117,7 @@
   "makeDefault": {
     "title": "Faire de {{name}} la réceptionniste par défaut ?",
     "description": "Elle répondra sur la page de l'entreprise et à tout ce qui ne nomme aucune réceptionniste, dans la langue de l'entreprise et à partir de tous les articles. {{current}} garde ses numéros de téléphone, widgets et liens QR, et reçoit sa propre page.",
+    "listingDescription": "Elle répondra sur la page de l'entreprise et à tout ce qui ne nomme aucune réceptionniste, dans la langue de l'entreprise et à partir des articles qu'elle utilise déjà. {{current}} garde ses numéros de téléphone, widgets et liens QR, et reçoit sa propre page.",
     "confirm": "Définir par défaut"
   },
   "sort": {
@@ -171,9 +172,11 @@
     "addDescription": "Une nouvelle réceptionniste reprend l'accueil, la réservation, le transfert et les instructions d'une autre. Les paramètres IA permettent de les modifier.",
     "name": "Nom",
     "nameHint": "Les visiteurs le voient quand ils choisissent à qui parler, par exemple Clinique Kitsilano ou Facturation.",
+    "listingNameHint": "Les visiteurs le voient quand ils choisissent à qui parler, par exemple 42 Aspen Crescent.",
     "nameRequired": "Donnez un nom à la réceptionniste.",
     "description": "Sujets traités",
     "descriptionHint": "Une ligne sous son nom, par exemple Rendez-vous à notre clinique de West 4th.",
+    "listingDescriptionHint": "Une ligne sous son nom, par exemple Maison familiale de 4 chambres, visite libre samedi de 14 h à 16 h.",
     "optional": "(facultatif)",
     "required": "(obligatoire)",
     "location": {

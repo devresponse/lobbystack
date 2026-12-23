@@ -194,14 +194,12 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
     return { subject: input.title, body: { contentType: "text", content: input.description ?? "" }, start: graphDateTime(input.startsAt), end: graphDateTime(input.endsAt), showAs: "busy" };
   }
 
-  private async createEvent(input: { accessToken: string; calendarId: string; clientEventId?: string; title: string; startsAt: string; endsAt: string; description?: string }, transaction: boolean): Promise<{ externalEventId: string }> {
+  private async createEvent(input: { accessToken: string; calendarId: string; clientEventId?: string; title: string; startsAt: string; endsAt: string; description?: string }): Promise<{ externalEventId: string }> {
     const response = await fetchWithTimeout(`${GRAPH}/me/calendars/${encodeURIComponent(input.calendarId)}/events`, {
       method: "POST",
       headers: { authorization: `Bearer ${input.accessToken}`, "content-type": "application/json", prefer: PREFER },
       body: JSON.stringify({
         ...this.eventBody(input),
-        // Graph doesn't let LobbyStack choose the id, so a retried first write names the same transaction instead.
-        ...(input.clientEventId && transaction ? { transactionId: input.clientEventId } : {}),
         ...(input.clientEventId ? { singleValueExtendedProperties: [{ id: APPOINTMENT_PROPERTY, value: input.clientEventId }] } : {}),
       }),
     });
@@ -231,14 +229,16 @@ export class MicrosoftCalendarProvider implements CalendarProvider {
 
   async upsertEvent(input: { accessToken: string; calendarId: string; eventId?: string; clientEventId?: string; title: string; startsAt: string; endsAt: string; description?: string }): Promise<{ externalEventId: string }> {
     assertCertificationCalendar(input.calendarId);
-    if (!input.eventId) return await this.createEvent(input, true);
-    const patched = await this.patchEvent(input, input.eventId);
+    const patched = input.eventId ? await this.patchEvent(input, input.eventId) : null;
     if (patched) return patched;
-    // The stored event is gone, as when someone deleted it in Outlook while the
-    // appointment stands: change the event carrying its tag, or write it again, once.
+    // Either no id is stored, though the calendar can have the event already: from a write whose
+    // answer was lost, or from before the business used another calendar. Or the stored event is
+    // gone, as when someone deleted it in Outlook while the appointment stands. Change the event
+    // carrying the appointment's tag, or write one. Graph's transactionId would keep a retry from
+    // writing a second one as well, but it refuses the same id later, when the first is gone.
     const tagged = input.clientEventId ? (await this.taggedEvents({ ...input, clientEventId: input.clientEventId })).filter((id) => id !== input.eventId) : [];
     const retagged = tagged[0] ? await this.patchEvent(input, tagged[0]) : null;
-    return retagged ?? await this.createEvent(input, false);
+    return retagged ?? await this.createEvent(input);
   }
 
   async deleteEvent(input: { accessToken: string; calendarId: string; eventId: string; clientEventId?: string }): Promise<void> {

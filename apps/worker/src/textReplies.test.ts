@@ -73,6 +73,7 @@ function work(change: Partial<TextReplyWork["decision"]> = {}): TextReplyWork {
     history: [{ role: "user", content: "Are you open Saturday?" }],
     firstReply: true,
     textConsent: "not_asked",
+    bookedByText: false,
     textCode: null,
     pictures: [],
     unansweredFiles: 0,
@@ -268,6 +269,13 @@ describe("sms.answer", () => {
     expect(agreed.write).toHaveBeenCalledWith(expect.objectContaining({ textConsent: "declined" }));
     expect(saveTextReply).toHaveBeenCalledExactlyOnceWith(domain, { ...keys, body: "Done: you'll get a reminder the day before.", segments: 1, passToTeam: undefined, textPreference: "agreed" });
     expect(lines(info)).toEqual([expect.objectContaining({ message: "text_reply.answered", textPreference: "agreed", tools: ["recordTextPreference"] })]);
+  });
+
+  it("tells the reply writer of a visit to come that was booked by text, whose reply may not have asked about texts", async () => {
+    vi.mocked(loadTextReplyWork).mockResolvedValue({ ...work(), bookedByText: true });
+    const textReplyWriter = writer();
+    await handleJob(job(), { domain, textReplyWriter });
+    expect(textReplyWriter.write).toHaveBeenCalledWith(expect.objectContaining({ textConsent: "not_asked", bookedByText: true }));
   });
 
   it("passes the conversation to the team with the reply when the customer asked for a person", async () => {

@@ -111,6 +111,7 @@
   "makeDefault": {
     "title": "Make {{name}} the default receptionist?",
     "description": "It will answer the business page and anything that names no receptionist, in the business's language and from every article. {{current}} keeps its phone numbers, widgets and QR links, and gets a page of its own.",
+    "listingDescription": "It will answer the business page and anything that names no receptionist, in the business's language and from the articles it uses now. {{current}} keeps its phone numbers, widgets and QR links, and gets a page of its own.",
     "confirm": "Make default"
   },
   "sort": {
@@ -165,9 +166,11 @@
     "addDescription": "A new receptionist starts with another one's greeting, booking, transfer and instructions. AI settings changes them.",
     "name": "Name",
     "nameHint": "Visitors see it when they choose who to talk to, such as Kitsilano clinic or Billing.",
+    "listingNameHint": "Visitors see it when they choose who to talk to, such as 42 Aspen Crescent.",
     "nameRequired": "Give the receptionist a name.",
     "description": "What it helps with",
     "descriptionHint": "One line under its name, such as Bookings at our West 4th clinic.",
+    "listingDescriptionHint": "One line under its name, such as 4-bedroom family home, open house Saturday 2 to 4.",
     "optional": "(optional)",
     "required": "(required)",
     "location": {

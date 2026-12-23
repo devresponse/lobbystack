@@ -55,7 +55,7 @@ type Copy = {
 const COPY: Record<InterfaceLocale, Copy> = {
   en: {
     button: "Open the documents",
-    kinds: { pdf: "PDF", word: "Word document", image: "Image", file: "File", link: "Link" },
+    kinds: { pdf: "PDF", word: "Word document", image: "Image", file: "File", link: "Web page" },
     expires: (date) => `The link works until ${date}.`,
     attached: "The files are attached to this email as well.",
     testEyebrow: "Test email",
@@ -75,7 +75,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
   },
   fr: {
     button: "Ouvrir les documents",
-    kinds: { pdf: "PDF", word: "Document Word", image: "Image", file: "Fichier", link: "Lien" },
+    kinds: { pdf: "PDF", word: "Document Word", image: "Image", file: "Fichier", link: "Page web" },
     expires: (date) => `Le lien fonctionne jusqu'au ${date}.`,
     attached: "Les fichiers sont aussi joints à ce courriel.",
     testEyebrow: "Courriel de test",
@@ -95,7 +95,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
   },
   es: {
     button: "Abrir los documentos",
-    kinds: { pdf: "PDF", word: "Documento de Word", image: "Imagen", file: "Archivo", link: "Enlace" },
+    kinds: { pdf: "PDF", word: "Documento de Word", image: "Imagen", file: "Archivo", link: "Página web" },
     expires: (date) => `El enlace funciona hasta el ${date}.`,
     attached: "Los archivos también van adjuntos a este correo.",
     testEyebrow: "Correo de prueba",
@@ -115,7 +115,7 @@ const COPY: Record<InterfaceLocale, Copy> = {
   },
   sr: {
     button: "Otvorite dokumente",
-    kinds: { pdf: "PDF", word: "Word dokument", image: "Slika", file: "Datoteka", link: "Link" },
+    kinds: { pdf: "PDF", word: "Word dokument", image: "Slika", file: "Datoteka", link: "Veb-stranica" },
     expires: (date) => `Link radi do ${date}.`,
     attached: "Datoteke su priložene i uz ovaj imejl.",
     testEyebrow: "Probni imejl",

@@ -56,14 +56,20 @@ export type FoundReceptionist = {
 
 export type ReceptionistSearchResult = { receptionists: FoundReceptionist[]; more: boolean };
 
+/** A text as a search compares it, without accents, so "Montreal" and "Montréal" find each other. */
+export function withoutAccents(text: string): string {
+  return text.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 /**
- * The words a search matches: split at spaces, each without the punctuation
+ * The words a search matches: split at spaces, and at the dash between a unit
+ * and a street number ("1504-100"), each without accents or the punctuation
  * around it ("#1504," is 1504), the same word once, eight at most and each
  * cut at 60 characters.
  */
 export function receptionistSearchWords(query: string | undefined): string[] {
   const words = new Map<string, string>();
-  for (const part of (query ?? "").split(/\s+/)) {
+  for (const part of withoutAccents(query ?? "").split(/\s+|(?<=\d\w*)\p{Pd}(?=\d)/u)) {
     const word = part.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").slice(0, MAX_RECEPTIONIST_SEARCH_WORD_LENGTH);
     if (word && !words.has(word.toLowerCase())) words.set(word.toLowerCase(), word);
     if (words.size === MAX_RECEPTIONIST_SEARCH_WORDS) break;
@@ -71,20 +77,13 @@ export function receptionistSearchWords(query: string | undefined): string[] {
   return [...words.values()];
 }
 
-/** One word, found in any of a receptionist's fields: a postal code matches with or without its space. */
-function holdsWord(word: string): SQL {
-  const pattern = searchPattern(word);
-  return or(
-    ilike(receptionistProfiles.name, pattern),
-    ilike(receptionistProfiles.description, pattern),
-    ilike(receptionistLocations.unitNumber, pattern),
-    ilike(receptionistLocations.streetNumber, pattern),
-    ilike(receptionistLocations.streetName, pattern),
-    ilike(receptionistLocations.city, pattern),
-    ilike(receptionistLocations.stateOrProvince, pattern),
-    ilike(sql`replace(${receptionistLocations.postalCode}, ' ', '')`, searchPattern(word.replaceAll(" ", ""))),
-    ilike(receptionistLocations.listingId, pattern),
-  )!;
+/** Every field a word may be in, without accents, and with spaces between, which no word holds; the postal code without its own, so it matches with or without it. */
+const searchedText = sql`regexp_replace(normalize(concat_ws(' ', ${receptionistProfiles.name}, ${receptionistProfiles.description}, ${receptionistLocations.unitNumber}, ${receptionistLocations.streetNumber}, ${receptionistLocations.streetName}, ${receptionistLocations.city}, ${receptionistLocations.stateOrProvince}, replace(${receptionistLocations.postalCode}, ' ', ''), ${receptionistLocations.listingId}), NFD), '[\\u0300-\\u036f]', '', 'g')`;
+
+/** The order by how many of the words with a number in them the text holds whole, so 100 Main Street comes before 1100, whichever field has the address. */
+function exactNumbersFirst(words: string[]): SQL[] {
+  const exact = words.filter((word) => /\d/.test(word)).map((word) => sql`case when ${searchedText} ~* ${`\\m${word.replace(/[^\p{L}\p{N}]/gu, "\\$&")}\\M`} then 1 else 0 end`);
+  return exact.length ? [desc(sql.join(exact, sql` + `))] : [];
 }
 
 /** A listing search's filters: a detail asked for leaves out the listings without it. */
@@ -101,10 +100,10 @@ function listingFilters(input: ReceptionistSearch): SQL[] {
  * The business's listed, active receptionists that hold every word of the
  * query (none without a word, except where receptionists are listings, which
  * search by their filters alone too) and, where receptionists are listings,
- * meet its filters: five at most
- * in the Receptionists page's order (the default first), and whether more
- * match. Runs in the business's own RLS context as the worker, so another
- * business's receptionists are never found.
+ * meet its filters: five at most, the very street or unit number asked for
+ * first, then in the Receptionists page's order (the default first), and
+ * whether more match. Runs in the business's own RLS context as the worker,
+ * so another business's receptionists are never found.
  */
 export async function findListedReceptionists(context: DomainContext, input: ReceptionistSearch): Promise<ReceptionistSearchResult> {
   const listings = input.listings ?? receptionistsAreListings();
@@ -129,10 +128,10 @@ export async function findListedReceptionists(context: DomainContext, input: Rec
         // The default receptionist is always listed and active.
         or(eq(receptionistProfiles.isDefault, true), and(eq(receptionistProfiles.listed, true), eq(receptionistProfiles.status, "active"))),
         ...(answering ? [ne(receptionistProfiles.id, answering)] : []),
-        ...words.map(holdsWord),
+        ...words.map((word) => ilike(searchedText, searchPattern(word))),
         ...(listings ? listingFilters(input) : []),
       ))
-      .orderBy(desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id))
+      .orderBy(...exactNumbersFirst(words), desc(receptionistProfiles.isDefault), asc(receptionistProfiles.sortOrder), sql`lower(${receptionistProfiles.name})`, asc(receptionistProfiles.id))
       .limit(MAX_RECEPTIONIST_SEARCH_RESULTS + 1);
     const found = rows.slice(0, MAX_RECEPTIONIST_SEARCH_RESULTS);
     const locations = found.length ? await loadReceptionistLocationsInTransaction(tx, { businessId, receptionistIds: found.map((row) => row.id) }) : new Map();

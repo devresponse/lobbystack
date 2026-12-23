@@ -2,9 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
-import { auditLogs, infoPackageItems, infoPackages, outboxMessages, storageObjects } from "@lobbystack/db";
+import { auditLogs, businessPublicProfiles, infoPackageItems, infoPackages, knowledgeDocuments, outboxMessages, storageObjects, type Database } from "@lobbystack/db";
 
-import { completeUploadInTransaction } from "../storage";
+import { completeUploadInTransaction, createObjectDownload, createUpload, finalizeUpload, type StorageProvider } from "../storage";
 import { activePackage, as, asOwner, failure, infoPackageTestClient, owner, rollbackTest as rollback, seedBusiness, settings, upload } from "./fixtures.testing";
 import { readInfoPackagePatch } from "./input";
 import {
@@ -197,6 +197,47 @@ describe.skipIf(!client)("the info package library", () => {
     });
   });
 
+  it("keeps an upload under its type on the list alone, whatever the browser sent with it, and serves one already stored that way too", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const context = { db: tx as unknown as Database };
+      const checksum = "c3VtLWZpbGU=";
+      // Storage that keeps the type it was sent, as S3 and the local disk do.
+      const stored = new Map<string, { length: number; contentType: string; checksum: string }>();
+      const served: Array<{ contentType?: string }> = [];
+      const storage: StorageProvider = {
+        createUpload: async ({ key, contentType, length }) => { stored.set(key, { length, contentType, checksum }); return { url: "https://storage.invalid/upload" }; },
+        headObject: async ({ key }) => stored.get(key) ?? null,
+        deleteObject: async () => undefined,
+        createDownloadUrl: async (input) => { served.push(input); return "https://storage.invalid/download"; },
+      };
+      const typeOf = async (objectId: string) => (await tx.select({ status: storageObjects.status, contentType: storageObjects.contentType }).from(storageObjects).where(eq(storageObjects.id, objectId)))[0];
+      const file = { businessId: maple.businessId, userId: maple.userId, length: 10, checksum };
+      const add = async (purpose: string, fileName: string, contentType: string) => {
+        const { objectId } = await owner(tx, maple, () => createUpload(context, { ...file, purpose, fileName, contentType }, storage));
+        const planned = await typeOf(objectId);
+        await owner(tx, maple, () => finalizeUpload(context, { ...file, objectId, contentType }, storage));
+        return { objectId, planned, ready: await typeOf(objectId) };
+      };
+
+      const guide = await add("package", "guide.pdf", "application/pdf;,text/html");
+      expect([guide.planned, guide.ready]).toEqual([{ status: "pending", contentType: "application/pdf" }, { status: "ready", contentType: "application/pdf" }]);
+      const notes = await add("knowledge", "notes.txt", "text/plain; charset=utf-8");
+      expect(notes.ready).toEqual({ status: "ready", contentType: "text/plain" });
+      expect(await tx.select({ mimeType: knowledgeDocuments.mimeType }).from(knowledgeDocuments).where(eq(knowledgeDocuments.storageObjectId, notes.objectId))).toEqual([{ mimeType: "text/plain" }]);
+
+      // An upload that began before the deployment took this change finishes, and one it had already stored is served as its type alone.
+      const old = { objectId: randomUUID(), key: `${maple.businessId}/package/old/old.pdf`, contentType: "application/pdf;,text/html" };
+      await tx.insert(storageObjects).values({ id: old.objectId, businessId: maple.businessId, objectKey: old.key, purpose: "package", fileName: "old.pdf", contentType: old.contentType, contentLength: 10, checksum, status: "pending", expiresAt: new Date(Date.now() + HOUR_MS) });
+      stored.set(old.key, { length: 10, contentType: old.contentType, checksum });
+      await owner(tx, maple, () => finalizeUpload(context, { ...file, objectId: old.objectId, contentType: old.contentType }, storage));
+      expect(await typeOf(old.objectId)).toEqual({ status: "ready", contentType: "application/pdf" });
+      await tx.update(storageObjects).set({ contentType: old.contentType }).where(eq(storageObjects.id, old.objectId));
+      expect(await owner(tx, maple, () => createObjectDownload(context, { ...file, objectId: old.objectId }, storage))).toMatchObject({ contentType: "application/pdf" });
+      expect(served).toEqual([expect.objectContaining({ key: old.key, contentType: "application/pdf" })]);
+    });
+  });
+
   it("keeps an upload no package holds for a day, keeps a saved file, and stops counting a removed one until it is added again", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
@@ -223,6 +264,15 @@ describe.skipIf(!client)("the info package library", () => {
       await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: removed.revision, items: [{ storageObjectId: fileId, displayName: "Prices" }] } }));
       expect(await keptUntil()).toBeNull();
       expect(await used()).toBe(2000);
+
+      // Archived, its files count still, as their links open them. The way out that the pages name: restore it, take them out, archive it again.
+      const act = (action: "archive" | "restore") => owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId: created.id, action }));
+      await act("archive");
+      expect(await used()).toBe(2000);
+      const restored = await act("restore");
+      await owner(tx, maple, (actor) => updateInfoPackageInTransaction(tx, { ...actor, packageId: created.id, patch: { revision: restored.revision, items: [] } }));
+      await act("archive");
+      expect(await used()).toBe(0);
     });
   });
 
@@ -230,7 +280,11 @@ describe.skipIf(!client)("the info package library", () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const empty = await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, actor));
-      expect(empty).toMatchObject({ saved: false, senderName: "", suggested: { senderName: "Maple Strata" } });
+      expect(empty).toMatchObject({ saved: false, senderName: "", suggested: { senderName: "Maple Strata", mailingAddress: "" } });
+      await tx.insert(businessPublicProfiles).values({ businessId: maple.businessId, addressLine1: "123 Main St", city: "Vancouver", region: "BC", postalCode: "V6B 1A1", countryCode: "CA" });
+      expect(await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, actor))).toMatchObject({ suggested: { mailingAddress: "123 Main St, Vancouver, BC V6B 1A1" } });
+      // Where receptionists are listings, the page's address is a home for sale, not the sender's.
+      expect(await owner(tx, maple, (actor) => loadInfoPackageSettingsInTransaction(tx, { ...actor, listings: true }))).toMatchObject({ suggested: { senderName: "Maple Strata", mailingAddress: "" } });
       const saved = await owner(tx, maple, (actor) => saveInfoPackageSettingsInTransaction(tx, { ...actor, settings }));
       expect(saved).toMatchObject({ saved: true, ...settings, pausedAt: null });
     });

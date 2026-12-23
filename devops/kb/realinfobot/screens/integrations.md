@@ -23,7 +23,7 @@ The **Webhooks** card leads to the screen that sends events to your own systems.
 ## What you see on the Integrations screen
 
 - **Needs attention**: A red banner at the top, shown to owners and admins, when the app can't confirm it still has access to your Google calendar or the last sync failed. It asks you to retry the sync or reconnect your Google account.
-- **Google Calendar**: Shown only when Google Calendar is set up for your app, or when your business connected a calendar before. The card's button shows the state of the connection: **Connect** when no Google account is connected, **Synchronizing** while the app reads a calendar you just chose, **Connected** while an account is connected and its last sync didn't fail, **Reconnect Google** when the last sync failed and the connection needs fixing, and **Unavailable** when your business connected a calendar but Google Calendar isn't set up for your app any more, so it can't sync. **Connected** shows as soon as you connect an account, but nothing syncs until you choose a calendar. **Connect** takes you to Google to sign in. The others open the **Google Calendar** dialog.
+- **Google Calendar**: Shown only when Google Calendar is set up for your app, or when your business connected a calendar before. The card's button shows the state of the connection: **Connect** when no Google account is connected, **Synchronizing** while the app reads a calendar you just chose, **Connected** while an account is connected and its last sync didn't fail, **Reconnect Google** when the last sync failed and the connection needs fixing, and **Unavailable** when your business connected a calendar but Google Calendar isn't set up for your app any more, so it can't sync. **Connected** shows as soon as you connect an account, but your receptionist checks no calendar and nothing syncs until you choose one. Until then, the card says to open it and choose the calendar. **Connect** takes you to Google to sign in. The others open the **Google Calendar** dialog.
 - **Outlook Calendar**: Shown only when Outlook is set up for your app, or when your business connected an Outlook calendar before. Its button works like the Google Calendar card's, with **Reconnect Microsoft** when the last sync failed. **Connect** takes you to Microsoft to sign in, and the others open the **Outlook Calendar** dialog.
 
 ## What you see on the Integrations screen (continued)
@@ -37,7 +37,7 @@ The **Webhooks** card leads to the screen that sends events to your own systems.
 
 - **Google Calendar dialog**: Shows a warning when the connection needs attention, titled **Needs attention** or **Reconnect required**, with **Refresh** to try the sync again while the account is still connected. Below it you choose the **Google calendar**. At the bottom, **Disconnect** removes the connection and **Reconnect Google** signs in to Google again. If no account is connected yet, the dialog shows **Connect Google** instead. When the card says **Unavailable**, the dialog only says why the connection can't sync and offers **Disconnect**.
 - **Outlook Calendar dialog**: The same as the Google Calendar dialog, for the connected Microsoft account: a warning when the connection needs attention, the **Outlook calendar** to receive bookings, **Disconnect** and **Reconnect Microsoft**, or **Connect Microsoft** when no account is connected.
-- **Cal.com and Calendly dialogs**: Show the account that is connected and, under **Services**, each of your services with a list to choose where it books: in the app, or in one of the account's event types, with its length. Event types the app can't book are listed, greyed out, with the reason. **Save** keeps the choices you changed. At the bottom, **Disconnect** removes the connection and **Reconnect Cal.com** or **Reconnect Calendly** signs in again. When the card says **Unavailable**, the dialog only says why and offers **Disconnect**.
+- **Cal.com and Calendly dialogs**: Show the account that is connected and, under **Services**, each of your services with a list to choose where it books: in the app, or in one of the account's event types, with its length. Event types the app can't book are listed, greyed out, with the reason. **Save** keeps the choices you changed. At the bottom, **Disconnect** removes the connection once you confirm it, and **Reconnect Cal.com** or **Reconnect Calendly** signs in again. When the card says **Unavailable**, the dialog only says why and offers **Disconnect**.
 
 ## What you see on the Integrations screen (continued)
 
@@ -111,8 +111,9 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 ## How to disconnect Cal.com or Calendly, on the Integrations screen
 
 1. Select the button on the card to open the dialog.
-2. Select **Disconnect**. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.
+2. Select **Disconnect**, then **Disconnect** again in the question that opens. Every service linked to it books in the app again, from your **Opening hours**. Bookings already made there stay there, and the app stops following their changes.
 3. If you later cancel one of those bookings in the app, cancel it in Cal.com or Calendly too: the app can't reach it there any more, so its **Calendar** column on the **Appointments** screen shows **Failed**.
+4. If one of them is cancelled in Cal.com or Calendly later, cancel it on the **Appointments** screen too, so its time opens again.
 
 ## How to connect Zapier, on the Integrations screen
 
@@ -141,23 +142,29 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 - Any event on the chosen calendar that shows as busy blocks its time, so an all-day event set to busy blocks the whole day. Events marked as free, cancelled events and events you declined don't block any time.
 - After a failed sync, the app keeps trying at each sync, and the card goes back to **Connected** once one works. If it stays on **Reconnect Google**, reconnect the account.
 - Each appointment appears on the chosen calendar under the service's name, with the customer's name in the description when it is known. Moving an appointment moves the event, and cancelling it removes the event.
-- Upcoming appointments booked before you chose a calendar are added to it at the next sync.
+- Upcoming appointments booked before you chose a calendar are added to it at the next sync. So are the ones on your Outlook calendar when you disconnect it and connect Google Calendar, or the other way round.
 - Once a calendar is chosen, the receptionist confirms a time only when the calendar has synced in the last 20 minutes, and only up to about 90 days ahead. Otherwise it offers to take the customer's name, number and preferred time so your team can book it.
 - Connecting a different Google account replaces the one connected before, so choose a calendar again afterwards. Reconnecting the same account keeps the calendar you chose.
-- Disconnecting stops the receptionist from checking Google Calendar and adding bookings to it. Events already on the calendar stay there, and they no longer change when those bookings are moved or cancelled.
 
 ## Good to know about the Integrations screen (continued)
 
-- When a business is handed over to a new owner, a Google Calendar connected by the person who handed it over is disconnected, and the webhooks they or a partner set up are turned off. The new owner can connect their own calendar here and turn the webhooks back on from the **Webhooks** screen.
+- Disconnecting stops the receptionist from checking Google Calendar and adding bookings to it. Events already on the calendar stay there, and they no longer change when those bookings are moved or cancelled.
+- When a business is handed over to a new owner, each Google Calendar, Outlook Calendar, Cal.com and Calendly connection made by the person who handed it over is disconnected, and the webhooks they or a partner set up are turned off. Services linked to Cal.com or Calendly then book in the app again. The new owner can connect their own accounts here and turn the webhooks back on from the **Webhooks** screen.
 - When the calendar or a booking can't sync, everyone on the team who has **Calendar sync issue** turned on in **Notifications** gets an alert. The **Calendar** column on the **Appointments** screen shows whether each booking reached the calendar.
 - A service linked to Cal.com or Calendly offers the open times of its event type there, whatever your **Opening hours** say, so it can be booked even before you set them. Cal.com or Calendly picks the host.
-- Cal.com and Calendly email the confirmation and reminders, so the app sends no text about these bookings, and the receptionist doesn't ask about texts for these services. Calendly always needs the customer's email address, and Cal.com does when the event type asks for it, so the receptionist asks for it and spells it back.
-- The app can't book event types that take a payment, that several people share, that book a series, that the host must confirm, that ask a required question it can't answer, where the customer picks the place, or that are meeting polls. Change the event type, or link another.
+- The app counts your business as one person, so it never books two appointments at the same time, here or in Cal.com or Calendly, even if several people on your team take them. While one of them is booked, that time isn't offered for the others.
 
 ## Good to know about the Integrations screen (continued)
 
-- A booking cancelled or moved in Cal.com or Calendly is usually updated here within a minute. If the dialog says changes aren't being sent yet, it can take up to six hours.
+- Cal.com and Calendly email the confirmation and reminders, so the app sends no text about these bookings, and the receptionist doesn't ask about texts for these services. Calendly always needs the customer's email address, and Cal.com does when the event type asks for it, so the receptionist asks for it and spells it back.
+- The app can't book event types that take a payment, that several people share, that book a series, that the host must confirm, that ask a required question it can't answer, where the customer picks the place, or that are meeting polls. Change the event type, or link another.
+- A change to a linked event type, such as its length, reaches the app within six hours. If you delete it, turn it off or change it to one the app can't book, everyone on the team who has **Calendar sync issue** turned on in **Notifications** gets an alert that names it. Until you put it right in Cal.com or Calendly, or link another event type, customers may have to leave a request for that service.
+- A booking cancelled or moved in Cal.com or Calendly is usually updated here within a minute. It can take up to six hours when the dialog says changes aren't being sent yet, or when the booking's host isn't the person whose account you connected.
 - Cancelling a Cal.com or Calendly booking on the **Appointments** screen cancels it there too. Its staff member shows as Cal.com or Calendly.
+
+## Good to know about the Integrations screen (continued)
+
+- Appointments booked in the app before you linked their service stay in the app. The receptionist can still cancel one, but not move it, so it takes the new time as a request: cancel the appointment on the **Appointments** screen and book the new time in Cal.com or Calendly.
 - If Cal.com or Calendly doesn't answer, or refuses a booking for a reason other than the time being taken, the receptionist takes the customer's details and preferred time for your team instead of booking.
 - Zaps can start when a call ends, an appointment is booked, moved or cancelled, a message is taken or a contact is added. They can also add and update contacts, book, move and cancel appointments, and add knowledge for the receptionist. Make scenarios can do the same and can also look up calls, appointments and contacts.
 - Zaps and scenarios can book appointments only while **Appointments** on the **AI settings** screen is set to **Books appointments**. With several AI agents, the default receptionist's setting counts.
@@ -165,11 +172,7 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 
 ## I see "Unable to complete the Google Calendar connection." What went wrong? (Integrations screen)
 
-The Google sign-in was cancelled or couldn't be finished. Select **Connect** or **Reconnect Google** to try again, and allow every permission Google asks for.
-
-## After the Google sign-in, a page says "Google OAuth state is invalid or expired." What happened? (Integrations screen)
-
-Each Google sign-in started from this screen works once, for 10 minutes, and only for the person who started it. Go back to **Integrations**, select **Connect** or **Reconnect Google** again, and finish the Google sign-in within 10 minutes while signed in to the dashboard as the same person. The same applies when the page says the state has already been used or belongs to another user.
+The Google sign-in was cancelled, took too long or couldn't be finished. Each sign-in started from this screen works once, for 10 minutes, and only for the person who started it. Select **Connect** or **Reconnect Google** to start again, finish within 10 minutes, and allow every permission Google asks for. The same goes for Outlook Calendar, Cal.com and Calendly.
 
 ## I see "Request failed." when I connect, refresh, choose a calendar or disconnect. What can I do? (Integrations screen)
 

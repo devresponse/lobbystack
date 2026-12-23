@@ -917,9 +917,9 @@ export async function refreshBusinessSnapshot(
       hours: hours.map((row) => ({ dayOfWeek: row.dayOfWeek, openMinutes: row.openMinutes, closeMinutes: row.closeMinutes })),
       closures: closureRows.map((row) => ({ startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString(), reason: row.reason })),
       services: serviceRows.map((row) => ({
-        id: row.id, name: row.name, durationMinutes: row.durationMinutes,
+        id: row.id, name: row.name, durationMinutes: bookedIn.get(row.id)?.durationMinutes ?? row.durationMinutes,
         ...(row.description ? { description: row.description } : {}),
-        ...(bookedIn.has(row.id) ? { bookedIn: bookedIn.get(row.id)! } : {}),
+        ...(bookedIn.has(row.id) ? { bookedIn: bookedIn.get(row.id)!.provider } : {}),
         ...(row.localizedNames ? { localizedNames: {
           ...(typeof row.localizedNames.en === "string" ? { en: row.localizedNames.en } : {}),
           ...(typeof row.localizedNames.fr === "string" ? { fr: row.localizedNames.fr } : {}),

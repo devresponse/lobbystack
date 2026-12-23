@@ -48,7 +48,8 @@ type Contact = {
 };
 type PendingBlock = { contact: Contact; nextBlocked: boolean };
 
-export function LiveContactsSurface() {
+/** `whatsapp`: whether AI_WHATSAPP_REPLIES_ENABLED is on, which the page reads on the server; blocking names WhatsApp only then. */
+export function LiveContactsSurface({ whatsapp = false }: { whatsapp?: boolean }) {
   const { i18n, t } = useTranslation("contacts");
   const router = useRouter();
   const telemetry = useTelemetry();
@@ -170,7 +171,7 @@ export function LiveContactsSurface() {
         cancelLabel={t("table.actions.blockCancel")}
         confirmLabel={pendingBlock?.nextBlocked ? t("table.actions.blockConfirm") : t("table.actions.unblockConfirm")}
         confirmVariant={pendingBlock?.nextBlocked ? "destructive" : "default"}
-        description={pendingBlock?.nextBlocked ? t("table.actions.blockDescription") : t("table.actions.unblockDescription")}
+        description={pendingBlock?.nextBlocked ? t(whatsapp ? "table.actions.blockDescriptionWhatsapp" : "table.actions.blockDescription") : t(whatsapp ? "table.actions.unblockDescriptionWhatsapp" : "table.actions.unblockDescription")}
         onConfirm={async () => { if (pendingBlock) await updateBlock.mutateAsync(pendingBlock); }}
         onOpenChange={(open) => { if (!open && !updateBlock.isPending) setPendingBlock(null); }}
         open={Boolean(pendingBlock)}

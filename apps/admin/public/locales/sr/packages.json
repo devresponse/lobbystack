@@ -2,7 +2,7 @@
   "page": {
     "intro": "Paketi fajlova i linkova koje recepcioner daje pozivaocu ili posetiocu sajta koji ih zatraži. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
     "introWithTexts": "Paketi fajlova i linkova koje recepcioner daje osobi koja ih zatraži u pozivu, u četu na sajtu ili SMS porukom. Recepcioner ponudi paket kada razgovor odgovara njegovom redu „Kada ponuditi”. U četu na sajtu, i u pozivu započetom dugmetom za poziv u četu, prikaže link za preuzimanje paketa odmah u prozoru četa, a u SMS poruci doda link na kraj svog odgovora; u telefonskom pozivu, ili kada osoba zatraži imejl, potvrdi imejl adresu osobe, a paket stiže za nekoliko minuta sa linkom za preuzimanje fajlova.",
-    "unavailable": "Informativni paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
+    "unavailable": "Paketi nisu mogli da se učitaju. Ponovo učitajte stranicu da pokušate opet.",
     "view": "Prikaži",
     "views": {
       "current": "Paketi u upotrebi",
@@ -20,13 +20,18 @@
     "settingsNeeded": "Pre nego što paket može da se pošalje, popunite podešavanja slanja na dnu ove stranice i sačuvajte ih."
   },
   "usage": {
-    "notIncluded": "Vaš plan ne uključuje informativne pakete. Pređite na viši plan da biste slali pakete pozivaocima i posetiocima.",
+    "notIncluded": "Vaš plan ne uključuje pakete. Svaki plaćeni plan ih uključuje: pređite na viši plan da biste ih slali pozivaocima i posetiocima.",
+    "viewPlans": "Pogledajte planove",
     "packages": "{{used}} od {{limit}} paketa",
-    "packagesUnlimited": "Paketa: {{used}}",
+    "packagesUnlimited_one": "{{used}} paket",
+    "packagesUnlimited_few": "{{used}} paketa",
+    "packagesUnlimited_other": "{{used}} paketa",
     "storage": "{{used}} od {{limit}} za fajlove",
     "storageUnlimited": "{{used}} za fajlove",
     "emails": "{{used}} od {{limit}} imejlova ovog meseca",
-    "emailsUnlimited": "Imejlova ovog meseca: {{used}}"
+    "emailsUnlimited_one": "{{used}} imejl ovog meseca",
+    "emailsUnlimited_few": "{{used}} imejla ovog meseca",
+    "emailsUnlimited_other": "{{used}} imejlova ovog meseca"
   },
   "table": {
     "package": "Paket",
@@ -46,6 +51,7 @@
     "sentCount_other": "{{count}} imejlova",
     "empty": "Još nema paketa. Dodajte jedan pomoću dugmeta Novi paket.",
     "emptyViewer": "Još nema paketa. Dodaju ih vlasnici i administratori.",
+    "emptyNotIncluded": "Još nema paketa.",
     "emptyArchived": "Nema arhiviranih paketa.",
     "moreOptions": "Još opcija za {{name}}"
   },
@@ -244,6 +250,14 @@
       "transient": "Sanduče ga je za sada odbilo, na primer zato što je puno.",
       "undetermined": "Server za poštu ga je odbio bez objašnjenja."
     },
+    "failure": {
+      "package_off": "Paket je pauziran ili arhiviran pre slanja. Uključite ga, pa ga pošaljite ponovo.",
+      "sending_paused": "Imejlovi sa paketima su pauzirani pre slanja. Nastavite slanje, pa ga pošaljite ponovo.",
+      "not_ready": "Paket ili podešavanja slanja nisu bili potpuni u trenutku slanja. Dopunite ih, pa ga pošaljite ponovo.",
+      "link_off": "Vaš tim je isključio njegov link pre slanja.",
+      "blocked": "Vaš tim je blokirao kontakt pre slanja.",
+      "other": "Slanje nije uspelo. Proverite adresu, pa pošaljite ponovo. Ako opet ne uspe, javite podršci ovaj kod: {{code}}."
+    },
     "openCall": "Otvori poziv",
     "downloads_one": "{{count}} preuzimanje",
     "downloads_few": "{{count}} preuzimanja",
@@ -324,7 +338,7 @@
     "conflict": "Neko drugi je promenio ovaj paket. Ponovo učitajte stranicu da vidite izmene.",
     "nameTaken": "Drugi paket već ima ovo ime.",
     "planLimit": "Vaš plan ne dozvoljava više paketa. Arhivirajte jedan ili pređite na viši plan.",
-    "storageLimit": "Prostor vašeg plana za fajlove paketa je pun. Uklonite fajl ili pređite na viši plan.",
+    "storageLimit": "Prostor vašeg plana za fajlove paketa je pun. Uklonite fajl ili pređite na viši plan. Računaju se i fajlovi arhiviranih paketa: da biste oslobodili njihov prostor, vratite paket, uklonite njegove fajlove, sačuvajte ga i ponovo ga arhivirajte.",
     "incomplete": "Paket još nije kompletan. Pogledajte šta mu nedostaje na vrhu uređivača.",
     "fixToSend": "Ovaj paket još ne može da se pošalje. Ispravite ono što navodi crveni okvir na vrhu.",
     "fixToSave": "Ovaj paket još ne može da se sačuva. Ispravite polja označena crvenom bojom.",
@@ -333,8 +347,10 @@
     "sent": "Ovaj paket je poslat, pa se čuva zbog istorije. Arhivirajte ga.",
     "sendingPaused": "Imejlovi sa paketima su pauzirani za ovu firmu. Nastavite slanje u podešavanjima slanja.",
     "rateLimited": "Upravo je poslato previše imejlova. Pokušajte kasnije.",
+    "recipientLimit": "Ova adresa je već dobila najveći broj imejlova sa paketima za jedan dan. Pokušajte sutra.",
+    "dailyLimit": "Vaša firma je već poslala najveći broj imejlova sa paketima za jedan dan. Pokušajte sutra.",
     "notReady": "Paket još ne može da se pošalje: uključite ga i popunite podešavanja slanja.",
-    "emailOff": "Ova instalacija još ne može da šalje imejlove.",
+    "emailOff": "Slanje imejlova ovde još nije podešeno. Obratite se podršci.",
     "name": "Dajte paketu ime od najviše 80 znakova.",
     "items": "Fajl ili link nije mogao da se sačuva. Ponovo učitajte stranicu i pokušajte opet.",
     "url": "Linkovi moraju počinjati sa https://.",
@@ -357,7 +373,7 @@
     "choosePackage": "Izaberite paket za slanje."
   },
   "callEmails": {
-    "title": "Informativni paketi iz ovog poziva",
+    "title": "Paketi iz ovog poziva",
     "openSent": "Otvori karticu Poslato"
   },
   "send": {

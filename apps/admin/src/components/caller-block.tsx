@@ -38,8 +38,9 @@ export function CallerBlockStatus({ blockedAt, blockedBy, declined }: { blockedA
  * Blocks the number the call came from, or unblocks it, after a confirmation
  * that names it: its next calls are declined and its texts get no replies.
  * The server refuses a call with no number, or one of the business's own.
+ * The words name WhatsApp only where the deployment answers it.
  */
-export function CallerBlockButton({ businessId, callId, blocked, number }: { businessId: string; callId: string; blocked: boolean; number: string }) {
+export function CallerBlockButton({ businessId, callId, blocked, number, whatsapp }: { businessId: string; callId: string; blocked: boolean; number: string; whatsapp: boolean }) {
   const { t } = useTranslation("calls");
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -70,7 +71,7 @@ export function CallerBlockButton({ businessId, callId, blocked, number }: { bus
         cancelLabel={t("detail.blocking.cancel")}
         confirmLabel={t(intent ? "detail.blocking.blockConfirm" : "detail.blocking.unblockConfirm")}
         confirmVariant={intent ? "destructive" : "default"}
-        description={t(intent ? "detail.blocking.blockDescription" : "detail.blocking.unblockDescription", { number })}
+        description={intent ? t(whatsapp ? "detail.blocking.blockDescriptionWhatsapp" : "detail.blocking.blockDescription", { number }) : t(whatsapp ? "detail.blocking.unblockDescriptionWhatsapp" : "detail.blocking.unblockDescription", { number })}
         descriptionClassName="ph-mask"
         onConfirm={async () => { await setCallerBlocked.mutateAsync(intent); }}
         onOpenChange={(next) => { if (!setCallerBlocked.isPending) setOpen(next); }}

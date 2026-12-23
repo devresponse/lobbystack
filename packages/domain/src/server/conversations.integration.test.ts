@@ -33,13 +33,13 @@ async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
 
 type Fixture = { db: Database; businessId: string; callId: string; contactId: string; conversationId: string };
 
-async function seedCall(tx: DatabaseTransaction, input: { locale?: string; contactName?: string; call?: Partial<typeof calls.$inferInsert>; turns: Array<[string, string]> }): Promise<Fixture> {
+async function seedCall(tx: DatabaseTransaction, input: { locale?: string; contactName?: string; phone?: string | null; call?: Partial<typeof calls.$inferInsert>; turns: Array<[string, string]> }): Promise<Fixture> {
   const businessId = randomUUID();
   const contactId = randomUUID();
   const conversationId = randomUUID();
   const callId = randomUUID();
   await tx.insert(businesses).values({ id: businessId, slug: businessId, name: "Call summary test", timezone: "UTC", businessType: "test", defaultLocale: input.locale ?? "en", telemetryEnabled: false });
-  await tx.insert(contacts).values({ id: contactId, businessId, phone: "+15145550100", ...(input.contactName ? { name: input.contactName } : {}) });
+  await tx.insert(contacts).values({ id: contactId, businessId, phone: input.phone === undefined ? "+15145550100" : input.phone, ...(input.contactName ? { name: input.contactName } : {}) });
   await tx.insert(conversations).values({ id: conversationId, businessId, contactId, channel: "voice" });
   await tx.insert(calls).values({ id: callId, businessId, conversationId, contactId, providerCallId: `rtc_${callId}`, transport: "phone", status: "completed", startedAt: new Date(Date.now() - 60_000), endedAt: new Date(), disposition: "caller_finished", ...input.call });
   await tx.insert(transcripts).values(input.turns.map(([speaker, text], index) => ({ businessId, callId, sequence: index + 1, speaker, text, final: true })));
@@ -96,6 +96,16 @@ describe.skipIf(!testUrl)("call summaries against PostgreSQL under worker RLS", 
       await finalizeConversationSession({ db: anonymous.db }, { ...anonymous, generated: { summary: "Asked about Friday hours.", callerName: "John Smith" } });
       expect((await readBack(anonymous)).contact?.name).toBeNull();
     });
+  });
+
+  it("names the browser caller's own contact, and never one whose number they booked with", async () => {
+    for (const [phone, name] of [[null, "Marie"], ["+15145550100", null]] as const) {
+      await rollbackTest(async (tx) => {
+        const fixture = await seedCall(tx, { phone, call: { transport: "web_voice" }, turns: fridayCall });
+        await finalizeConversationSession({ db: fixture.db }, { ...fixture, generated: { summary: "Asked about Friday hours.", callerName: "Marie" } });
+        expect((await readBack(fixture)).contact?.name).toBe(name);
+      });
+    }
   });
 
   it("keeps a recorded booking over the generated summary", async () => {

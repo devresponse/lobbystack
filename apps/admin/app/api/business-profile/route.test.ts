@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   updateBusinessPublicProfile: vi.fn(),
   textReplyNumberInTransaction: vi.fn(),
   onlineWhatsAppNumberInTransaction: vi.fn(),
+  appointmentTextsGivePageAddress: vi.fn(),
 }));
 
 vi.mock("@/lib/api-helpers", () => ({
@@ -22,6 +23,7 @@ vi.mock("@lobbystack/domain", async (importOriginal) => ({
   updateBusinessPublicProfile: mocks.updateBusinessPublicProfile,
   textReplyNumberInTransaction: mocks.textReplyNumberInTransaction,
   onlineWhatsAppNumberInTransaction: mocks.onlineWhatsAppNumberInTransaction,
+  appointmentTextsGivePageAddress: mocks.appointmentTextsGivePageAddress,
 }));
 
 import { GET, PUT } from "./route";
@@ -50,6 +52,7 @@ beforeEach(() => {
   mocks.getBusinessPublicProfileSettings.mockResolvedValue(VIEW);
   mocks.updateBusinessPublicProfile.mockResolvedValue(VIEW);
   mocks.textReplyNumberInTransaction.mockResolvedValue("+16045550100");
+  mocks.appointmentTextsGivePageAddress.mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -62,7 +65,8 @@ const put = (body: unknown) => new Request("https://app.example.com/api/business
 it("gives every member the settings and the page's address, and says who can change them", async () => {
   mocks.requireBusinessMembership.mockResolvedValue({ role: "business_admin" });
   const admin = await GET(new Request("https://app.example.com/api/business-profile?businessId=business"));
-  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true, textNumber: null, whatsappNumber: null });
+  expect(await admin.json()).toEqual({ ...VIEW, url: "https://app.example.com/profile/acme-dental", canEdit: true, textNumber: null, whatsappNumber: null, addressInTexts: true });
+  expect(mocks.appointmentTextsGivePageAddress).toHaveBeenCalledWith(tx, "business");
   expect(mocks.getBusinessPublicProfileSettings).toHaveBeenCalledWith(tx, { businessId: "business" });
 
   mocks.requireBusinessMembership.mockResolvedValue({ role: "scheduler" });

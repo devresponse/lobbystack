@@ -128,6 +128,17 @@ describe("Google Calendar without its variables on the admin", () => {
     telemetryRef.current!.expectEvent("web.integration.calendar_connect_failed", { businessId: "business", provider: "google" });
   });
 });
+describe("a connected calendar without a chosen one", () => {
+  // The receptionist checks no calendar until one is chosen, so it books over the owner's events.
+  it.each([["google", "outlook"], ["outlook", "google"]] as const)("says so on the %s card, and not on the %s one, which has its calendar", async (open, chosen) => {
+    const connection = (card: "google" | "outlook", selectedCalendarId: string | null) => ({ id: card, provider: card === "outlook" ? "microsoft" : card, externalAccountId: "account", status: "connected", staffId: null, selectedCalendarId, lastSyncError: null });
+    setup("business_admin", { calendarConnections: [connection(open, null), connection(chosen, "calendar")] }, { outlookCalendar: true });
+    const words = (card: string) => screen.getByText(`integrations.cards.${card}.title`).closest("li")!.textContent;
+    await waitFor(() => expect(words(open)).toContain("integrations.actions.connected"));
+    expect(words(open)).toContain("integrations.status.noCalendar");
+    expect(words(chosen)).toContain(`integrations.cards.${chosen}.description`);
+  });
+});
 describe("Outlook Calendar", () => {
   const outlook = { id: "outlook-connection", provider: "microsoft", externalAccountId: "account", status: "connected", staffId: null, selectedCalendarId: "outlook-calendar", lastSyncError: null, calendarOptions: [{ id: "outlook-calendar", summary: "Calendar", primary: true, accessRole: "writer", selected: true }], discoveryError: null };
   it("shows no Outlook card, and so no way to connect it, without the Microsoft variables", async () => {

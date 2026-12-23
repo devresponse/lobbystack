@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 const clients: QueryClient[] = [];
 beforeEach(() => { vi.stubGlobal("localStorage", { getItem: () => "en", setItem: vi.fn() }); });
-afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 const owner: Business = { businessId: "maple", name: "Maple Strata", slug: "maple", role: "business_owner", active: true, timezone: "America/Vancouver" };
 const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
@@ -63,6 +63,29 @@ describe("the Sent log", () => {
     expect(within(row).getByText("Dec 6, 2026, 11:30 AM")).toBeTruthy();
   });
 
+  it("asks again while an email is queued, so its row says it was sent without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pages = [{ deliveries: [delivery({ status: "queued", sentAt: null })], nextCursor: null as string | null }];
+    const { fetchMock } = await setup({ pages });
+    const row = () => within(document.querySelector('[data-delivery="d1"]') as HTMLElement);
+    expect(row().getByText(en.sent.status.queued)).toBeTruthy();
+    pages[0] = { deliveries: [delivery({ status: "sent" })], nextCursor: null };
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(row().getByText(en.sent.status.sent)).toBeTruthy();
+    const asked = fetchMock.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).toHaveBeenCalledTimes(asked);
+  });
+
+  it("wraps a date and a count of downloads in their own columns, so neither prints over the next one", async () => {
+    await setup();
+    for (const words of ["Dec 6, 2026, 11:30 AM", "2 downloads"]) {
+      const cell = screen.getByText(words).className.split(" ");
+      expect(cell).toContain("whitespace-normal");
+      expect(cell).not.toContain("whitespace-nowrap");
+    }
+  });
+
   it("tells a bounce for good from a passing one, and an email the service held back from an unsubscribe", async () => {
     await setup({ pages: [{ deliveries: [
       delivery({ id: "d1", status: "bounced", statusReason: "permanent" }),
@@ -71,12 +94,13 @@ describe("the Sent log", () => {
       delivery({ id: "d4", status: "suppressed", statusReason: "unsubscribed" }),
       delivery({ id: "d5", status: "complained" }),
     ], nextCursor: null }] });
-    const badge = (id: string) => within(document.querySelector(`[data-delivery="${id}"]`) as HTMLElement).getByText(/Bounced|Not sent|Marked as spam/);
-    expect(badge("d1").getAttribute("title")).toBe("The address doesn't take mail, so no package goes to it again.");
-    expect(badge("d2").getAttribute("title")).toBe("The mailbox turned it away for now, such as when it is full.");
-    expect(badge("d3").textContent).toBe("Not sent: bounced before");
-    expect(badge("d4").textContent).toBe("Not sent: unsubscribed");
-    expect(badge("d5").textContent).toBe("Marked as spam");
+    // In words under the status, where a phone shows them too; a status that says it all has none, and never a code.
+    const status = (id: string) => [...(document.querySelector(`[data-delivery="${id}"]`) as HTMLTableRowElement).cells[4]!.querySelectorAll("span")].map((line) => [line.textContent, line.getAttribute("title")]);
+    expect(status("d1")).toEqual([["Bounced", null], ["The address doesn't take mail, so no package goes to it again.", null]]);
+    expect(status("d2")).toEqual([["Bounced", null], ["The mailbox turned it away for now, such as when it is full.", null]]);
+    expect(status("d3")).toEqual([["Not sent: bounced before", null]]);
+    expect(status("d4")).toEqual([["Not sent: unsubscribed", null]]);
+    expect(status("d5")).toEqual([["Marked as spam", null]]);
   });
 
   it("sends a package again only after the person confirms, and says so", async () => {
@@ -93,12 +117,24 @@ describe("the Sent log", () => {
     expect(toast.success).toHaveBeenCalledWith(en.toast.resent);
   });
 
+  it("says why an email failed, with the code support needs when the team can't put it right", async () => {
+    const reasons = { package_off: "paused or archived", sending_paused: "Resume sending", not_ready: "incomplete", link_off: "turned its link off", blocked: "blocked the contact", monthly_quota_exceeded: "contact support with this code: monthly_quota_exceeded" };
+    await setup({ pages: [{ deliveries: Object.keys(reasons).map((statusReason) => delivery({ id: statusReason, status: "failed", statusReason })), nextCursor: null }] });
+    for (const [reason, words] of Object.entries(reasons)) {
+      const row = document.querySelector(`[data-delivery="${reason}"]`) as HTMLElement;
+      expect(within(row).getByText(en.sent.status.failed).parentElement!.textContent, reason).toContain(words);
+    }
+  });
+
   it("says in the person's words why a send again was refused", async () => {
-    await setup({ respond: Response.json({ error: "This address unsubscribed.", code: "info_package_unsubscribed" }, { status: 409 }) });
-    await userEvent.click(screen.getByRole("button", { name: "More options for the email to jane@example.com" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.resend }));
-    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en.sent.resendDialog.confirm }));
-    expect(toast.error).toHaveBeenCalledWith(en.errors.unsubscribed);
+    for (const [code, words] of Object.entries({ info_package_unsubscribed: en.errors.unsubscribed, info_package_recipient_limit: "This address already got as many package emails as it can in a day. Try again tomorrow.", info_package_daily_limit: "Your business already sent as many package emails as it can in a day. Try again tomorrow." })) {
+      await setup({ respond: Response.json({ error: "Refused.", code }, { status: 409 }) });
+      await userEvent.click(screen.getByRole("button", { name: "More options for the email to jane@example.com" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: en.sent.resend }));
+      await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: en.sent.resendDialog.confirm }));
+      expect(toast.error).toHaveBeenLastCalledWith(words);
+      cleanup();
+    }
   });
 
   it("offers no send again for a test, no turning off a link that is already off, and nothing to a viewer", async () => {

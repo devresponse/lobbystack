@@ -15,8 +15,10 @@ function click(itemId = ITEM) {
   return [new Request(`https://app.example.com/d/${TOKEN}/${itemId}`), { params: Promise.resolve({ token: TOKEN, itemId }) }] as const;
 }
 
+const FILE = { kind: "file", objectKey: "b1/package/o1/bylaws.pdf", fileName: "Règlement.pdf", contentType: "application/pdf" };
+
 beforeEach(() => {
-  mocks.follow.mockResolvedValue({ kind: "file", objectKey: "b1/package/o1/bylaws.pdf" });
+  mocks.follow.mockResolvedValue(FILE);
   mocks.download.mockResolvedValue("https://files.example.com/b1/package/o1/bylaws.pdf?signature=abc");
 });
 
@@ -33,7 +35,8 @@ describe("a document on a package email's download page", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     // Found without a count, then counted once the file's address is made.
     expect(mocks.follow.mock.calls).toEqual([[{ db: "worker" }, { token: TOKEN, itemId: ITEM, count: false }], [{ db: "worker" }, { token: TOKEN, itemId: ITEM, count: true }]]);
-    expect(mocks.download).toHaveBeenCalledExactlyOnceWith({ key: "b1/package/o1/bylaws.pdf", expiresInSeconds: 300 });
+    // Saved to the device under its name, never opened as a page of the address that serves it.
+    expect(mocks.download).toHaveBeenCalledExactlyOnceWith({ key: "b1/package/o1/bylaws.pdf", expiresInSeconds: 300, fileName: "Règlement.pdf", contentType: "application/pdf" });
   });
 
   it("counts nothing, and asks the visitor to try again, when the file's address can't be made", async () => {
@@ -47,7 +50,7 @@ describe("a document on a package email's download page", () => {
 
   it("still sends the person to the document when only the count fails", async () => {
     const failure = new Error("connection reset");
-    mocks.follow.mockResolvedValueOnce({ kind: "file", objectKey: "b1/package/o1/bylaws.pdf" }).mockRejectedValueOnce(failure);
+    mocks.follow.mockResolvedValueOnce(FILE).mockRejectedValueOnce(failure);
     const response = await GET(...click());
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toContain("bylaws.pdf?signature=abc");

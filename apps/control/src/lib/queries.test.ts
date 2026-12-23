@@ -11,8 +11,8 @@ describe("the panel's queries", () => {
     const statements = [...source.matchAll(/`\s*(?:select|with)\b[^`]*`/gi)].map((match) => match[0]);
     expect(statements.length).toBeGreaterThan(20);
     const interpolated = statements.flatMap((statement) => [...statement.matchAll(/\$\{([^}]*)\}/g)].map((match) => match[1]));
-    // The one thing written into the SQL itself is a constant expression.
-    expect(new Set(interpolated)).toEqual(new Set(["CALL_SECONDS"]));
+    // The only things written into the SQL itself are constant expressions.
+    expect(new Set(interpolated)).toEqual(new Set(["CALL_SECONDS", "AI_REPLIES_STOPPED"]));
   });
 
   it("search for the text typed, with its own % and _ taken literally", () => {

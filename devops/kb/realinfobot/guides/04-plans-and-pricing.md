@@ -64,7 +64,7 @@ The minutes, chats, texts and transfers are shared by all the listings in the pa
 
 No. Every pack includes one phone number for your account, which the free plan doesn't have. Each listing gets its own AI agent, its own web page and its own QR codes, so a buyer who scans a sign reaches the assistant for that home.
 
-Calls to your one number are answered by the AI agent you choose for it on the **Phone Number** screen. With several listings, set it to your main AI agent, which can answer from every listing's facts, and callers say which home they're asking about. See the RealInfoBot calls and phone number document.
+Calls to your one number are answered by the AI agent you choose for it on the **Phone Number** screen. It answers for its own listing, and takes a message when a caller asks about another of your homes. The other homes' agents answer from their QR codes and pages, by chat or by a call from the browser. See the RealInfoBot calls and phone number document.
 
 ## Can I hold more than one pack?
 

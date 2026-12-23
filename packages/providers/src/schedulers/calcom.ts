@@ -1,6 +1,6 @@
 import { assertCertificationOperationAllowed, assertCertificationRecipient } from "@lobbystack/shared";
 
-import { hexHmac, jsonOf, sameHex, schedulerFailure, schedulerFetch, text, utcIso } from "./http";
+import { hexHmac, jsonOf, sameHex, schedulerFailure, schedulerFetch, text, tokenFailureKind, utcIso } from "./http";
 import { SchedulerError, type SchedulerAccount, type SchedulerAttendee, type SchedulerBooking, type SchedulerBookingDetails, type SchedulerClient, type SchedulerEventType, type SchedulerTokens, type SchedulerUnsupportedReason, type SchedulerWebhookNotice } from "./types";
 
 export type CalcomConfig = { clientId: string; clientSecret: string; redirectUri: string };
@@ -72,7 +72,6 @@ function eventTypeOf(value: unknown): SchedulerEventType | null {
   const asked = (field: Json) => field.hidden !== true;
   const required = (field: Json) => asked(field) && field.required === true;
   const email = fields.find((field) => field.field === "email" || field.slug === "email");
-  const phone = fields.find((field) => field.field === "attendeePhoneNumber" || field.slug === "attendeePhoneNumber");
   const seats = record(item.seats);
   const recurrence = record(item.recurrence);
   const confirmation = record(item.confirmationPolicy);
@@ -93,7 +92,7 @@ function eventTypeOf(value: unknown): SchedulerEventType | null {
     // Cal.com asks for an email unless the owner made it optional.
     needsEmail: !email || required(email) || (email.required === undefined && asked(email)),
     ...(unsupported ? { unsupported } : {}),
-    details: { ...(location ? { location } : {}), ...(phone && required(phone) ? { phoneField: true as const } : {}) },
+    details: location ? { location } : {},
   };
 }
 
@@ -135,8 +134,7 @@ export class CalcomSchedulerClient implements SchedulerClient {
       body: JSON.stringify({ client_id: this.config.clientId, client_secret: this.config.clientSecret, ...body }),
     });
     const payload = await jsonOf(response);
-    // A refused code or refresh token (400 or 401) can only be fixed by connecting again.
-    if (!response.ok) throw schedulerFailure(LABEL, action, response.status, response.status === 400 || response.status === 401 ? "reconnect" : undefined);
+    if (!response.ok) throw schedulerFailure(LABEL, action, response.status, tokenFailureKind(response.status, payload.error));
     const accessToken = text(payload.access_token);
     const expiresIn = payload.expires_in;
     if (!accessToken || typeof expiresIn !== "number" || !Number.isFinite(expiresIn) || expiresIn <= 0) throw new SchedulerError("unavailable", `Cal.com returned an invalid ${action} response.`);
@@ -180,8 +178,9 @@ export class CalcomSchedulerClient implements SchedulerClient {
 
   async listEventTypes(input: { accessToken: string }): Promise<SchedulerEventType[]> {
     const { payload } = await this.call(input.accessToken, "/event-types", "event type list", { version: VERSION.eventTypes });
-    const items = Array.isArray(payload.data) ? payload.data : [];
-    return items.map(eventTypeOf).filter((item): item is SchedulerEventType => item !== null);
+    // Without a list nothing says that a linked event type is gone.
+    if (!Array.isArray(payload.data)) throw new SchedulerError("unavailable", "Cal.com returned no list of event types.");
+    return payload.data.map(eventTypeOf).filter((item): item is SchedulerEventType => item !== null);
   }
 
   async listOpenTimes(input: { accessToken: string; eventTypeId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<string[]> {
@@ -219,7 +218,8 @@ export class CalcomSchedulerClient implements SchedulerClient {
           name: input.attendee.name,
           timeZone: input.attendee.timezone,
           ...(input.attendee.email ? { email: input.attendee.email } : {}),
-          ...(input.details.phoneField && input.attendee.phone ? { phoneNumber: input.attendee.phone } : {}),
+          // Cal.com needs it for a text reminder as well, which the event type doesn't tell.
+          ...(input.attendee.phone ? { phoneNumber: input.attendee.phone } : {}),
         },
         ...(location ? { location } : {}),
         metadata: { source: "lobbystack" },
@@ -284,6 +284,15 @@ export class CalcomSchedulerClient implements SchedulerClient {
     const id = record(payload.data).id;
     if (typeof id !== "number" && typeof id !== "string") throw new SchedulerError("unavailable", "Cal.com webhook setup did not return its id.");
     return { id: String(id) };
+  }
+
+  async isWebhookActive(input: { accessToken: string; webhookId: string }): Promise<boolean> {
+    try {
+      return record((await this.call(input.accessToken, `/webhooks/${encodeURIComponent(input.webhookId)}`, "webhook lookup")).payload.data).active === true;
+    } catch (error) {
+      if (error instanceof SchedulerError && error.responseStatus === 404) return false;
+      throw error;
+    }
   }
 
   async deleteWebhook(input: { accessToken: string; webhookId: string }): Promise<void> {

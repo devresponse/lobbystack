@@ -101,7 +101,7 @@ export class TypedMessages {
   // Tells GPT-Live once the receptionist has stopped speaking, and again if it then says nothing.
   private tell(notice: number, dueAt = performance.now()): void {
     const now = performance.now();
-    if (this.call.speaking() && now - dueAt < HOLD_MAX_MS) {
+    if (this.call.held() || (this.call.speaking() && now - dueAt < HOLD_MAX_MS)) {
       this.noticeTimer = setTimeout(() => this.tell(notice, dueAt), HOLD_POLL_MS);
       return;
     }

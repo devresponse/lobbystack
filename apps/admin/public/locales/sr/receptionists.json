@@ -117,6 +117,7 @@
   "makeDefault": {
     "title": "Postaviti recepcionera {{name}} kao podrazumevanog?",
     "description": "Odgovaraće na stranici firme i na sve što ne navodi nijednog recepcionera, na jeziku firme i iz svih članaka. {{current}} zadržava svoje brojeve telefona, vidžete i QR linkove i dobija svoju stranicu.",
+    "listingDescription": "Odgovaraće na stranici firme i na sve što ne navodi nijednog recepcionera, na jeziku firme i iz članaka koje već koristi. {{current}} zadržava svoje brojeve telefona, vidžete i QR linkove i dobija svoju stranicu.",
     "confirm": "Postavi kao podrazumevanog"
   },
   "sort": {
@@ -171,9 +172,11 @@
     "addDescription": "Novi recepcioner preuzima pozdrav, zakazivanje, preusmeravanje i uputstva drugog recepcionera. Možete ih promeniti u AI podešavanjima.",
     "name": "Ime",
     "nameHint": "Posetioci ga vide kada biraju s kim će razgovarati, na primer Klinika Kitsilano ili Naplata.",
+    "listingNameHint": "Posetioci ga vide kada biraju s kim će razgovarati, na primer 42 Aspen Crescent.",
     "nameRequired": "Dajte recepcioneru ime.",
     "description": "U čemu pomaže",
     "descriptionHint": "Jedan red ispod imena, na primer Zakazivanje u našoj klinici u West 4th.",
+    "listingDescriptionHint": "Jedan red ispod imena, na primer Porodična kuća sa 4 spavaće sobe, dan otvorenih vrata u subotu od 14 do 16 h.",
     "optional": "(nije obavezno)",
     "required": "(obavezno)",
     "location": {

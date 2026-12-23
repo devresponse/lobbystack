@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ transaction: vi.fn(), token: vi.fn(), update: vi.fn(), updateTx: vi.fn(), mark: vi.fn(), busy: vi.fn(), backfill: vi.fn(), record: vi.fn(), scheduler: vi.fn(), repair: vi.fn() }));
 vi.mock("@lobbystack/db", async (original) => ({ ...await original<typeof import("@lobbystack/db")>(), withBusinessTransaction: mocks.transaction }));
-vi.mock("@lobbystack/domain", () => ({ CALENDAR_SYNC_HORIZON_MS: 90 * 86400_000, resolveCalendarAccessToken: mocks.token, updateAppointmentSyncState: mocks.update, updateAppointmentSyncStateInTransaction: mocks.updateTx, markCalendarConnectionSync: mocks.mark, queueUnsyncedAppointmentSyncs: mocks.backfill, upsertBusyBlocks: mocks.busy, recordProductEvent: mocks.record, syncSchedulerAppointment: mocks.scheduler, repairSchedulerConnections: mocks.repair }));
+vi.mock("@lobbystack/domain", () => ({ CALENDAR_SYNC_HORIZON_MS: 90 * 86400_000, GOOGLE_EVENT_ID_MAX_LENGTH: 40, resolveCalendarAccessToken: mocks.token, updateAppointmentSyncState: mocks.update, updateAppointmentSyncStateInTransaction: mocks.updateTx, markCalendarConnectionSync: mocks.mark, queueUnsyncedAppointmentSyncs: mocks.backfill, upsertBusyBlocks: mocks.busy, recordProductEvent: mocks.record, syncSchedulerAppointment: mocks.scheduler, repairSchedulerConnections: mocks.repair }));
 import { calendarConnections } from "@lobbystack/db";
 import type { SQL } from "drizzle-orm";
 import { PgDialect } from "drizzle-orm/pg-core";
 import { reconcileBusinessCalendar, syncAppointmentCalendar } from "./calendarJobs";
 
-type Chain = Promise<unknown[]> & { from: () => Chain; innerJoin: (...args: unknown[]) => Chain; leftJoin: () => Chain; where: () => Chain; orderBy: () => Chain; limit: () => Chain };
+type Chain = Promise<unknown[]> & { from: () => Chain; innerJoin: (...args: unknown[]) => Chain; leftJoin: () => Chain; where: () => Chain; orderBy: (...args: unknown[]) => Chain; limit: () => Chain };
 let batches: unknown[][];
-// The tables each query joins, with their conditions, for the checks on which connection takes an appointment.
+// The tables each query joins, with their conditions, and its order, for the checks on which connection takes an appointment.
 let joins: unknown[][];
+let orders: unknown[][];
 const execute = vi.fn();
 function query() {
   const chain = Promise.resolve(batches.shift() ?? []) as Chain;
-  for (const method of ["from", "leftJoin", "where", "orderBy", "limit"] as const) chain[method] = () => chain;
+  for (const method of ["from", "leftJoin", "where", "limit"] as const) chain[method] = () => chain;
   chain.innerJoin = (...args: unknown[]) => { joins.push(args); return chain; };
+  chain.orderBy = (...args: unknown[]) => { orders.push(args); return chain; };
   return chain;
 }
 const provider = { getBusyBlocks: vi.fn(), upsertEvent: vi.fn(), deleteEvent: vi.fn(), refreshAccessToken: vi.fn() };
@@ -26,6 +28,7 @@ beforeEach(() => {
   vi.clearAllMocks(); vi.stubEnv("ENCRYPTION_KEY", "fixture-key");
   batches = [[appointment], [appointment]];
   joins = [];
+  orders = [];
   mocks.transaction.mockImplementation(async (_db, _scope, callback) => callback({ select: query, execute }));
   mocks.token.mockResolvedValue("access");
   provider.upsertEvent.mockResolvedValue({ externalEventId: "event" });
@@ -85,6 +88,30 @@ it("gives an appointment only to a connection with a calendar picked, so one wai
   const join = joins.find(([table]) => table === calendarConnections);
   expect(join).toBeDefined();
   expect(new PgDialect().sqlToQuery(join![1] as SQL).sql).toContain('"calendar_connections"."selected_calendar_id" is not null');
+});
+
+it("leaves an appointment to the calendar that has it, while that one is connected", async () => {
+  await syncAppointmentCalendar(dependencies, { businessId: "business", appointmentId: "appointment" });
+  const [first] = orders[0]!.map((order) => new PgDialect().sqlToQuery(order as SQL).sql);
+  expect(first).toBe(`(length("appointments"."calendar_external_id") > $1) = ("calendar_connections"."provider" = 'microsoft') desc`);
+});
+
+it.each([
+  ["google", `a${"1".repeat(31)}`, "AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AAhK-FqJ0JUCM3mP5V7BHKQABPYt6XAAA"],
+  ["microsoft", "AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0AAhK-FqJ0JUCM3mP5V7BHKQABPYt6XAAA", `a${"1".repeat(31)}`],
+] as const)("changes a %s event by its own id, and never by one the other provider gave", async (name, own, foreign) => {
+  const sync = async (externalEventId: string, status: string) => {
+    batches = [[{ ...appointment, provider: name, externalEventId, status }], [{ ...appointment, provider: name, externalEventId, status }]];
+    await syncAppointmentCalendar({ ...dependencies, calendar: { [name]: provider } }, { businessId: "business", appointmentId: "appointment" });
+  };
+  await sync(own, "confirmed");
+  await sync(foreign, "confirmed");
+  const [kept, anew] = provider.upsertEvent.mock.calls.map(([call]) => call as Record<string, unknown>);
+  expect(kept).toMatchObject({ eventId: own });
+  expect(anew).not.toHaveProperty("eventId");
+  await sync(own, "canceled");
+  await sync(foreign, "canceled");
+  expect(provider.deleteEvent.mock.calls.map(([call]) => call as Record<string, unknown>)).toEqual([expect.objectContaining({ eventId: own }), expect.objectContaining({ eventId: anew!.clientEventId, clientEventId: anew!.clientEventId })]);
 });
 
 it("uses deterministic event identity for creates and reschedules", async () => {

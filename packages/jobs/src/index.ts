@@ -81,7 +81,7 @@ export function createQueue(
   });
 }
 
-const longRetryJobTypes: ReadonlySet<JobType> = new Set<JobType>(["billing.syncUsage", "billing.reconcile", "notification.dispatch", "billing.endPromoPlan", "billing.expirePacks", "conversation.finalizeSession", "conversation.translate", "survey.fill", "survey.sortCohorts", "package.send", "sms.answer", "billing.revokeSubscription", "billing.endPlanForPack", "billing.closePackCheckout", "billing.ensureOverage", "billing.changeSubscription", "phoneNumber.releaseDeleted", "privacy.deleteStoredObjects"]);
+const longRetryJobTypes: ReadonlySet<JobType> = new Set<JobType>(["billing.syncUsage", "billing.reconcile", "notification.dispatch", "billing.endPromoPlan", "billing.expirePacks", "conversation.finalizeSession", "conversation.translate", "survey.fill", "survey.sortCohorts", "package.send", "sms.answer", "billing.revokeSubscription", "billing.endPlanForPack", "billing.closePackCheckout", "billing.ensureOverage", "billing.changeSubscription", "phoneNumber.releaseDeleted", "privacy.deleteStoredObjects", "sms.deleteMedia", "calendar.syncAppointment"]);
 
 export async function enqueueJob(
   queue: Queue<JobEnvelope>,
@@ -112,7 +112,9 @@ export async function enqueueJob(
   // do the jobs a deleted business leaves: ending its plan, and releasing its
   // numbers and files, which nothing queues again; and ending a subscription a
   // prepaid pack replaced, which the daily pack job queues again while the
-  // account still shows it live.
+  // account still shows it live. So do deleting Twilio's copy of a text's
+  // pictures and passing an appointment's change on to its calendar or
+  // scheduler, since nothing queues a failed one again.
   const options: JobsOptions = {
     jobId,
     ...(input.delayMs !== undefined ? { delay: input.delayMs } : {}),

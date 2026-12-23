@@ -201,7 +201,7 @@ export function LivePhoneNumberSettingsSurface() {
                           : "phoneNumber.actions.getNumber",
                       )}
                     </DialogTrigger>
-                    <DialogContent className="max-w-3xl">
+                    <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto max-w-3xl">
                       <DialogHeader>
                         <DialogTitle>
                           {t(

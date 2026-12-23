@@ -43,7 +43,7 @@ const article: HelpArticle = {
         { name: "Texts", description: "`texts:read` reads the texts customers send your business number and the texts sent to them, WhatsApp messages included, with who wrote each one. A tool needs it to get the text events of **Webhooks**." },
         { name: "Knowledge", description: "`knowledge:read` reads knowledge entries, FAQs, websites and files. `knowledge:write` adds, edits and deletes them." },
         { name: "Surveys", description: "`surveys:read` reads surveys, their questions and the responses to them. `surveys:write` adds, edits, publishes, pauses, archives and deletes surveys, and chooses their receptionists." },
-        { name: "Info packages", description: "`packages:read` reads info packages and the **Sent** log of package emails, including the requests that wait for your team. `packages:write` emails a package to someone, as **Send a package** does on a contact or a call." },
+        { name: "Packages", description: "`packages:read` reads packages and the **Sent** log of package emails, including the requests that wait for your team. `packages:write` emails a package to someone, as **Send a package** does on a contact or a call. The two show only where the app offers packages." },
         { name: "Webhooks", description: "`webhooks:manage` creates and deletes webhook endpoints. Zapier and Make need it to start an automation when something happens, such as a call ending." },
         { name: "Billing", description: "`billing:manage` sees the plan, sets the spending cap and starts checkouts." },
         { name: "Phone numbers", description: "`phone_numbers:manage` finds, buys, replaces and releases phone numbers." },

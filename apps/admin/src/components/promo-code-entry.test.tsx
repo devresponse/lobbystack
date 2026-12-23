@@ -68,11 +68,11 @@ describe("Have a promo code?", () => {
     await screen.findByText("CA$14.50");
     expect(screen.getByText("CA$29").className).toContain("line-through");
     // The plan's own allowances, those above Starter's marked.
-    const voice = screen.getByText('billing.currentPlan.includedVoice {"count":300}').closest("li")!;
+    const voice = screen.getByText('billing.currentPlan.includedVoice {"count":300,"amount":"300"}').closest("li")!;
     expect(voice.textContent).toContain("billing.promo.moreThanTier");
     expect(screen.getByText('billing.currentPlan.includedStorage {"amount":"10","unit":"MB"}').closest("li")!.textContent).toContain("billing.promo.moreThanTier");
-    expect(screen.getByText('billing.currentPlan.includedSms {"count":50}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
-    expect(screen.getByText('billing.currentPlan.includedReceptionists {"count":1}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
+    expect(screen.getByText('billing.currentPlan.includedSms {"count":50,"amount":"50"}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
+    expect(screen.getByText('billing.currentPlan.includedReceptionists {"count":1,"amount":"1"}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
     expect(body(fetchMock.mock.calls[0]![1])).toEqual({ code: "salons-2026" });
     expect(screen.getByRole("button", { name: "billing.promo.unavailable" }).hasAttribute("disabled")).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "billing.promo.subscribe.monthly" }));
@@ -86,9 +86,9 @@ describe("Have a promo code?", () => {
     await userEvent.click(screen.getByRole("button", { name: "billing.promo.link" }));
     await userEvent.type(screen.getByLabelText("billing.promo.label"), "salons-2026");
     await userEvent.click(screen.getByRole("button", { name: "billing.promo.apply" }));
-    const receptionists = (await screen.findByText('billing.currentPlan.includedReceptionists {"count":3}')).closest("li")!;
+    const receptionists = (await screen.findByText('billing.currentPlan.includedReceptionists {"count":3,"amount":"3"}')).closest("li")!;
     expect(receptionists.textContent).toContain("billing.promo.moreThanTier");
-    expect(screen.getByText('billing.currentPlan.includedVoice {"count":300}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
+    expect(screen.getByText('billing.currentPlan.includedVoice {"count":300,"amount":"300"}').closest("li")!.textContent).not.toContain("billing.promo.moreThanTier");
   });
 
   it("warns a business with packs that the code's plan ends them and the minutes left on them", async () => {

@@ -11,8 +11,11 @@ function typing() {
   const told: Array<{ content: string; eventId: string; at: number }> = [];
   // When the receptionist last spoke, whether it is speaking now and whether it waits for a request's answer, as the call controller keeps them.
   const receptionist = { spokeAt: Number.NEGATIVE_INFINITY, speaking: false, working: false };
+  // Whether the call takes no notice for now, as while its greeting's recording plays.
+  const call = { held: false };
   const messages = new TypedMessages({
     tell: (content, eventId) => told.push({ content, eventId, at: performance.now() }),
+    held: () => call.held,
     speaking: () => receptionist.speaking,
     spokeSince: (at) => receptionist.speaking || receptionist.spokeAt >= at,
     working: () => receptionist.working,
@@ -25,7 +28,7 @@ function typing() {
   // A request handed over, as the send of a package to the typed address, until its answer is in.
   const handOver = () => { receptionist.working = true; };
   const hearBack = () => { receptionist.working = false; };
-  return { messages, speak, startSpeaking, stopSpeaking, handOver, hearBack, told, contents: () => told.map((entry) => entry.content) };
+  return { messages, call, speak, startSpeaking, stopSpeaking, handOver, hearBack, told, contents: () => told.map((entry) => entry.content) };
 }
 
 // Where each quoted text sits in a notice, or -1: the texts a notice gives, in its order.
@@ -58,6 +61,18 @@ describe("text the caller typed during a call", () => {
     expect(told).toEqual([]);
     await vi.advanceTimersByTimeAsync(200);
     expect(told.map((entry) => entry.at)).toEqual([HOLD_MAX_MS]);
+  });
+
+  // OpenAI refuses a notice while a recording plays, and a greeting can be longer than any other wait.
+  it("waits for as long as the call takes no notice, then is told", async () => {
+    const { messages, call, told } = typing();
+    call.held = true;
+    messages.type("jane@example.com");
+    await vi.advanceTimersByTimeAsync(HOLD_MAX_MS * 2);
+    expect(told).toEqual([]);
+    call.held = false;
+    await vi.advanceTimersByTimeAsync(200);
+    expect(told.map((entry) => entry.at)).toEqual([HOLD_MAX_MS * 2 + 200]);
   });
 
   it("is told again while the receptionist stays silent, three times in all, as the same message", async () => {

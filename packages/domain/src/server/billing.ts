@@ -353,12 +353,12 @@ export async function setManagedPlanInTransaction(tx: DatabaseTransaction, input
   // A promo plan from an earlier subscription ends with it.
   const managed = { source: MANAGED_BILLING_SOURCE, plan: "enterprise", planCode: null, planEnds: null, codeId: null, subscriptionState: "active", billingInterval: null, subscriptionId: null, currentPeriodStart: now, currentPeriodEnd: null, overageSpendingCapCents: null };
   await tx.insert(billingAccounts).values({ businessId: input.businessId, billingKey: `business:${input.businessId}`, ...managed }).onConflictDoUpdate({ target: billingAccounts.businessId, set: { ...managed, updatedAt: now } });
-  // Checkouts Polar hasn't made a page for yet would sell a plan the operator now bills, so they stop here.
+  // Checkouts Polar hasn't made a page for yet, a pack's too, would sell what the operator now bills, so they stop here.
   await tx.update(billingCheckoutRequests).set({ status: "canceled", error: "The business moved to a managed plan.", updatedAt: now }).where(and(eq(billingCheckoutRequests.businessId, input.businessId), inArray(billingCheckoutRequests.status, ["pending", "processing", "error"])));
-  // So do pack checkouts still being made.
   await tx.update(billingPackCheckouts).set({ status: "failed", error: "The business moved to a managed plan.", updatedAt: now }).where(and(eq(billingPackCheckouts.businessId, input.businessId), inArray(billingPackCheckouts.status, ["pending", "processing"])));
   // Enterprise includes numbers, so a number set to go back to Twilio because the last prepaid pack ended stays, and answers again.
   await clearPackNumberReleaseInTransaction(tx, input.businessId);
+  await enqueueReceptionistAllowanceCheck(tx, input.businessId, "managed_plan_set");
   await enqueueOutbox(tx, { topic: "realtime.publish", businessId: input.businessId, aggregateType: "billing_account", aggregateId: input.businessId, dedupeKey: `billing:${input.businessId}:managed:${now.getTime()}`, payload: { type: "billing.updated", entityId: input.businessId } });
   return "set";
 }

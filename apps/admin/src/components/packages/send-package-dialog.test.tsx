@@ -53,6 +53,8 @@ describe("the team's Send a package", () => {
 
   it("offers only the packages that are on, starts from the contact's address and first name, and sends for the contact", async () => {
     const { dialog, posts } = await setup();
+    // Taller than a small phone, it scrolls.
+    expect(dialog.className).toMatch(/max-h-\[calc\(100svh-2rem\)\] overflow-y-auto/);
     const select = within(dialog).getByRole("combobox", { name: en.send.package });
     await within(dialog).findByRole("option", { name: "Move-in package" });
     expect(within(select).getAllByRole("option").map((option) => option.textContent)).toEqual([en.send.choosePackage, "Move-in package"]);

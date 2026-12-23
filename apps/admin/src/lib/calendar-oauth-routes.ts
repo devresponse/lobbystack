@@ -16,8 +16,6 @@ import { trustedClientIp } from "@/lib/trusted-client-ip";
  */
 export type CalendarOAuthRoutes = {
   provider: CalendarOAuthProvider;
-  /** How refusals name the provider's sign-in: "Google OAuth state is required." */
-  oauthName: string;
   /** Whether the deployment has the integration's variables. Without them every route refuses. */
   configured(): boolean;
   unavailable: { message: string; code: string };
@@ -99,6 +97,9 @@ export function calendarOAuthConnect(routes: CalendarOAuthRoutes) {
 /** GET /api/calendar/{provider}/callback: where the provider sends the owner back with a code. */
 export function calendarOAuthCallback(routes: CalendarOAuthRoutes) {
   return async function GET(request: Request): Promise<Response> {
+    // A state that is missing, too old, used before or someone else's ends as a refusal at the
+    // provider does: on the integrations page, where the owner can start again.
+    const failed = () => integrations(request, routes.provider, "error");
     // A sign-in started before the variables went away can't be finished without them.
     if (!routes.configured()) return integrations(request, routes.provider, "unavailable");
     try {
@@ -109,16 +110,16 @@ export function calendarOAuthCallback(routes: CalendarOAuthRoutes) {
       // trusted client IP before any state, session, or provider work runs.
       const entryRate = await enforceCalendarOAuthRateLimits({ operation: "callback", ip: trustedClientIp(request) });
       if (!entryRate.allowed) return jsonError("Too many calendar authorization requests. Please try again later.", entryRate.status, entryRate.code);
-      if (!state) return jsonError(`${routes.oauthName} OAuth state is required.`, 400);
+      if (!state) return failed();
       const verified = routes.provider === "google" ? verifyCalendarOAuthState(state) : verifyCalendarOAuthState(state, routes.provider);
-      if (!verified) return jsonError(`${routes.oauthName} OAuth state is invalid or expired.`, 400);
+      if (!verified) return failed();
       const session = await requireApiSession(request);
-      if (session.user.id !== verified.userId) return jsonError(`${routes.oauthName} OAuth state belongs to another user.`, 403);
+      if (session.user.id !== verified.userId) return failed();
       // Authenticated dimensions, counted once per request, before consumption or the provider exchange.
       const identityRate = await enforceCalendarOAuthRateLimits({ operation: "callback", userId: verified.userId, businessId: verified.businessId });
       if (!identityRate.allowed) return jsonError("Too many calendar authorization requests. Please try again later.", identityRate.status, identityRate.code);
-      if (!await consumeCalendarOAuthState(state, verified.userId, verified.businessId)) return jsonError(`${routes.oauthName} OAuth state has already been used or expired.`, 400);
-      if (!code || url.searchParams.has("error")) return integrations(request, routes.provider, "error");
+      if (!await consumeCalendarOAuthState(state, verified.userId, verified.businessId)) return failed();
+      if (!code || url.searchParams.has("error")) return failed();
       if (!process.env.ENCRYPTION_KEY) throw new Error("Calendar token encryption is not configured.");
       await routes.complete({ code, state, userId: verified.userId, businessId: verified.businessId, origin: appUrl(request, "/").origin });
       // The integrations page shows the active business, so open the one just connected: a link from
@@ -127,7 +128,7 @@ export function calendarOAuthCallback(routes: CalendarOAuthRoutes) {
       return integrations(request, routes.provider, "success");
     } catch (error) {
       asApiResponse(error); // Retain the existing sanitized operational reporting.
-      return integrations(request, routes.provider, "error");
+      return failed();
     }
   };
 }

@@ -256,7 +256,8 @@
       "address": "Adresa",
       "addressFromReceptionist": "Stranica firme prikazuje {{place}}, lokaciju recepcionera {{name}}, vašeg podrazumevanog recepcionera. Recepcioneri bez sopstvene lokacije daju ovu adresu.",
       "addressFromListing": "Stranica firme prikazuje {{place}}, adresu oglasa {{name}}, vašeg podrazumevanog oglasa. Oglasi nikad ne daju adresu unetu ovde.",
-      "addressNoListing": "Stranica firme prikazuje adresu vašeg podrazumevanog oglasa, a nijednu dok je on nema. Oglasi nikad ne daju adresu unetu ovde.",
+      "addressNoListing": "Stranica firme prikazuje ovu adresu dok vaš podrazumevani oglas nema svoju. Oglasi nikad ne daju adresu unetu ovde.",
+      "addressInTexts": "SMS poruke o terminima daju klijentima ovu adresu kao vašu poštansku adresu, čak i kad stranica nije objavljena.",
       "line1": "Ulica i broj",
       "line2": "Kancelarija, stan ili sprat",
       "city": "Grad",
@@ -616,21 +617,21 @@
       "paygMonthlySuffix": "+ plaćanje po potrošnji",
       "includedTitle": "Šta je uključeno:",
       "includedStorageLabel": "skladišnog prostora",
-      "includedVoice_one": "{{count}} minut razgovora",
-      "includedVoice_few": "{{count}} minuta razgovora",
-      "includedVoice_other": "{{count}} minuta razgovora",
+      "includedVoice_one": "{{amount}} minut razgovora",
+      "includedVoice_few": "{{amount}} minuta razgovora",
+      "includedVoice_other": "{{amount}} minuta razgovora",
       "includedReceptionists_one": "{{count}} recepcioner",
       "includedReceptionists_few": "{{count}} recepcionera",
       "includedReceptionists_other": "{{count}} recepcionera",
-      "includedSms_one": "{{count}} SMS upozorenje",
-      "includedSms_few": "{{count}} SMS upozorenja",
-      "includedSms_other": "{{count}} SMS upozorenja",
-      "includedAiSms_one": "{{count}} SMS segment za AI odgovore",
-      "includedAiSms_few": "{{count}} SMS segmenta za AI odgovore",
-      "includedAiSms_other": "{{count}} SMS segmenata za AI odgovore",
-      "includedOutbound_one": "{{count}} pokušaj preusmeravanja",
-      "includedOutbound_few": "{{count}} pokušaja preusmeravanja",
-      "includedOutbound_other": "{{count}} pokušaja preusmeravanja",
+      "includedSms_one": "{{amount}} SMS upozorenje",
+      "includedSms_few": "{{amount}} SMS upozorenja",
+      "includedSms_other": "{{amount}} SMS upozorenja",
+      "includedAiSms_one": "{{amount}} SMS segment za AI odgovore",
+      "includedAiSms_few": "{{amount}} SMS segmenta za AI odgovore",
+      "includedAiSms_other": "{{amount}} SMS segmenata za AI odgovore",
+      "includedOutbound_one": "{{amount}} pokušaj preusmeravanja",
+      "includedOutbound_few": "{{amount}} pokušaja preusmeravanja",
+      "includedOutbound_other": "{{amount}} pokušaja preusmeravanja",
       "includedStorageCustom": "Prilagođen skladišni prostor",
       "includedVoiceCustom": "Prilagođen broj minuta razgovora",
       "includedReceptionistsCustom": "Prilagođen broj recepcionera",
@@ -749,7 +750,7 @@
       "paygTitle": "Plaćanje po potrošnji",
       "paygDescription": "Dodatna potrošnja koja se naplaćuje u ovom periodu. Resetuje se {{resetAt}}.",
       "knowledgeTitle": "Baza znanja",
-      "packageEmailsTitle": "Imejlovi sa informativnim paketima",
+      "packageEmailsTitle": "Imejlovi sa paketima",
       "packageEmailsBlocked": "Ovog meseca nije preostao nijedan. AI recepcioner nudi da primi poruku umesto da pošalje paket.",
       "packageEmailsResets": "Broje se po kalendarskom mesecu. Resetuju se {{resetAt}}.",
       "voiceTitle": "Minuti razgovora",
@@ -1089,10 +1090,10 @@
     },
     "answeredBy": {
       "label": "Odgovara",
-      "hint": "Pozivi i SMS poruke na ovaj broj idu recepcioneru kog izaberete. Dok je pauziran, na njih odgovara {{name}}.",
-      "saved": "Pozivi i SMS poruke na {{number}} sada idu recepcioneru {{name}}.",
+      "hint": "Pozivi i novi SMS razgovori na ovom broju idu recepcioneru kog izaberete. Dok je pauziran, na njih odgovara {{name}}. Ko je ranije slao SMS poruke ostaje kod recepcionera kog već ima.",
+      "saved": "Pozivi i novi SMS razgovori na broju {{number}} sada idu recepcioneru {{name}}. Ko je ranije slao SMS poruke ostaje kod recepcionera kog već ima.",
       "otherNumbers": "Ostali brojevi",
-      "otherNumbersDescription": "Pozivi i SMS poruke na svaki broj idu recepcioneru kog izaberete."
+      "otherNumbersDescription": "Pozivi i novi SMS razgovori na svakom broju idu recepcioneru kog izaberete."
     }
   },
   "appearance": {
@@ -1222,6 +1223,9 @@
       "connect": "Poveži {{name}}",
       "reconnect": "Ponovo poveži {{name}}",
       "disconnect": "Prekini vezu",
+      "disconnectConfirmTitle": "Prekinuti vezu sa {{name}}?",
+      "disconnectConfirmDescription": "Vaše usluge više neće biti povezane sa {{name}} i ponovo će se zakazivati u {{appName}}. Postojeća zakazivanja ostaju, ali {{appName}} više neće pratiti njihove izmene u {{name}}.",
+      "disconnectCancel": "Otkaži",
       "disconnectedSuccess": "Veza sa {{name}} je prekinuta. Njegove usluge se ponovo zakazuju u {{appName}}.",
       "unavailable": "Nedostupno",
       "unavailableDescription": "{{name}} nije podešen za {{appName}}, pa njegove usluge primaju zahteve umesto da se zakazuju. Prekinite vezu da bi se ponovo zakazivale prema vašem radnom vremenu.",
@@ -1230,6 +1234,7 @@
       "needsAttention": "{{name}} zahteva pažnju",
       "reconnectRequired": "{{name}} je odbio pristup za {{appName}}, pa recepcioner prima zahteve za njegove usluge umesto da ih zakazuje. Ponovo ga povežite da biste tamo opet zakazivali.",
       "noWebhook": "{{name}} još ne šalje svoje izmene u {{appName}}, pa se zakazivanje otkazano ili pomereno tamo ovde prikazuje u roku od šest sati.",
+      "onePerson": "{{appName}} računa vašu firmu kao jednu osobu: nikada ne zakazuje dva termina u isto vreme, ni ovde ni u {{name}}, čak i ako zakazivanja prima više osoba.",
       "linkedNone": "Povezano. Otvorite ga da izaberete usluge koje se tamo zakazuju.",
       "linkedCount_one": "{{count}} usluga se zakazuje u {{name}}.",
       "linkedCount_few": "{{count}} usluge se zakazuju u {{name}}.",
@@ -1243,6 +1248,7 @@
       "inactive": "{{service}} (neaktivna)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}}: ne može da se zakaže ovde ({{reason}})",
+      "eventTypeGone": "{{eventType}}: obrisan ili isključen u {{name}}",
       "unsupported": {
         "paid": "zahteva plaćanje",
         "seats": "više osoba deli svaki termin",
@@ -1292,11 +1298,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Zakazujte izabrane usluge u svojim Cal.com tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
+        "description": "Zakazujte izabrane usluge u svojim Cal.com tipovima događaja."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Zakazujte izabrane usluge u svojim Calendly tipovima događaja, sa njihovim domaćinima, pravilima i podsetnicima."
+        "description": "Zakazujte izabrane usluge u svojim Calendly tipovima događaja."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1313,6 +1319,7 @@
     },
     "status": {
       "connected": "Povezano",
+      "noCalendar": "Povezano. Otvorite ga da izaberete kalendar koji treba proveravati.",
       "reconnectRequired": "Potrebno ponovno povezivanje",
       "syncing": "Sinhronizacija",
       "notConnected": "Još nije povezano"
@@ -1715,8 +1722,8 @@
         "description": "Kada {{appName}} prestane da šalje događaje na webhook endpoint jer nijedna isporuka nije uspela oko jedan dan."
       },
       "infoPackages": {
-        "title": "Imejlovi sa paketima su pauzirani ili na limitu",
-        "description": "Kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta, i jednom dnevno kada limit Vašeg plana spreči AI recepcionera da pošalje paket."
+        "title": "Problem sa slanjem paketa imejlom",
+        "description": "Kada imejl sa paketom ne stigne, i kada limit Vašeg plana spreči AI recepcionera da pošalje paket, u oba slučaja najviše jednom dnevno. I kada se imejlovi sa paketima pauziraju jer je previše njih vraćeno ili označeno kao nepoželjna pošta."
       },
       "callTranscript": {
         "summary": {
@@ -1866,13 +1873,14 @@
       "appointments_read": "Čitanje zakazanih i slobodnih termina",
       "appointments_write": "Zakazivanje, otkazivanje i pomeranje termina",
       "messages_read": "Čitanje poruka koje je primio recepcioner",
-      "texts_read": "Čitanje SMS i WhatsApp poruka koje klijenti šalju i onih koje im se šalju",
+      "texts_read": "Čitanje SMS poruka koje klijenti šalju i onih koje im se šalju",
+      "texts_readWhatsapp": "Čitanje SMS i WhatsApp poruka koje klijenti šalju i onih koje im se šalju",
       "knowledge_read": "Čitanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "knowledge_write": "Dodavanje, izmena i brisanje unosa u znanje, čestih pitanja, veb-sajtova i fajlova",
       "surveys_read": "Čitanje anketa, njihovih pitanja i dobijenih odgovora",
       "surveys_write": "Dodavanje, izmena, objavljivanje, pauziranje, arhiviranje i brisanje anketa, i izbor njihovih recepcionera",
-      "packages_read": "Čitanje informativnih paketa i evidencije poslatog",
-      "packages_write": "Slanje informativnog paketa imejlom nekoj osobi",
+      "packages_read": "Čitanje paketa i evidencije imejlova sa paketima",
+      "packages_write": "Slanje paketa imejlom nekoj osobi",
       "billing_manage": "Pregled plana, podešavanje limita potrošnje i pokretanje plaćanja",
       "phone_numbers_manage": "Pretraga, kupovina, zamena i oslobađanje brojeva telefona",
       "team_manage": "Pozivanje i uklanjanje članova tima, promena uloga i predaja firme",
@@ -1913,9 +1921,11 @@
       "contact_created": "Dodat je novi kontakt",
       "survey_response_completed": "Odgovor na anketu je završen i spreman za čitanje",
       "survey_response_cohort_assigned": "Odgovor na anketu je ušao u kohortu",
-      "info_package_sent": "Informativni paket je poslat imejlom",
-      "text_received": "Klijent je pisao na broj Vaše firme, SMS-om ili preko WhatsApp-a",
-      "text_sent": "SMS ili WhatsApp poruka je poslata klijentu"
+      "info_package_sent": "Paket je poslat imejlom",
+      "text_received": "Klijent je poslao SMS na broj Vaše firme",
+      "text_receivedWhatsapp": "Klijent je pisao na broj Vaše firme, SMS-om ili preko WhatsApp-a",
+      "text_sent": "SMS je poslat klijentu",
+      "text_sentWhatsapp": "SMS ili WhatsApp poruka je poslata klijentu"
     },
     "create": {
       "action": "Dodaj endpoint",

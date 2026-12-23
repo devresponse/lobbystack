@@ -43,17 +43,17 @@ The app keeps the access you allowed, for that business only, until someone disc
 What each permission in the list lets the app do. The list shows only the ones this app asked for.
 
 - **Read business details, hours, services and staff**: Shown as `business:read`. The app can look up the business's details, opening hours, services, staff and receptionists.
-- **Update business details and hours**: Shown as `business:write`. The app can replace the business's weekly opening hours. A connected app can't change the business's other details.
+- **Update business details and hours**: Shown as `business:write`. The app can replace the business's weekly opening hours, and change a receptionist's own address, listing details and opening hours. Where your receptionists can answer texts, the app can turn that on or off. A connected app can't change the business's other details.
 - **Read calls, summaries and transcripts**: Shown as `calls:read`. The app can read the calls the receptionist handled, with their summaries and transcripts.
 - **Read contacts**: Shown as `contacts:read`. The app can look up your contacts.
 - **Create and update contacts**: Shown as `contacts:write`. The app can add contacts and change their details.
 - **Read appointments and open times**: Shown as `appointments:read`. The app can see appointments and check which times are open for booking.
 - **Book, cancel and reschedule appointments**: Shown as `appointments:write`. The app can book appointments, cancel them and move them to another time.
 - **Read messages the receptionist took**: Shown as `messages:read`. The app can read the messages the receptionist took for your team.
-- **Read the questions the receptionist couldn't answer**: Shown as `knowledge:read`. The app can see the questions callers and website visitors asked that the receptionist couldn't answer.
 
 ## Permissions, on the Connect an app screen (continued)
 
+- **Read the questions the receptionist couldn't answer**: Shown as `knowledge:read`. The app can see the questions callers and website visitors asked that the receptionist couldn't answer.
 - **Add knowledge entries and FAQs**: Shown as `knowledge:write`. The app can add facts and questions with answers for the receptionist to use, including answers to the questions it couldn't answer.
 
 ## How to connect an app to your business, on the Connect an app screen

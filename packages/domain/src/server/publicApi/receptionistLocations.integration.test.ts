@@ -226,15 +226,16 @@ describe.skipIf(!client)("a location sent with a new receptionist in the v1 API"
     });
   });
 
-  it("refuses a listing without its address where receptionists are listings, and adds one with it", async () => {
+  // v1 makes no field required, and programs from before listings had addresses send no location.
+  it("adds a listing whose body has no location, and refuses a location without its address where receptionists are listings", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       await pageCountry(tx, maple, "CA");
       const caller = keyOf(maple);
       const message = "A listing needs its address: give its street, city or postal code.";
 
-      expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "22 Other Road" }, { listings: true }))).toEqual({ status: 400, code: "invalid_request", message, details: [{ path: "location.street_name", message, code: "listing_address" }] });
-      // A country alone is no address either, as in the dashboard.
+      expect(await api(tx, (context) => createReceptionistForApi(context, caller, { name: "12 Probe Street", description: "Two bedrooms" }, { listings: true }))).toMatchObject({ name: "12 Probe Street", description: "Two bedrooms", location: null });
+      // A country alone is no address, as in the dashboard.
       expect(await refused(tx, (context) => createReceptionistForApi(context, caller, { name: "22 Other Road", location: { country_code: "CA" } }, { listings: true }))).toEqual({ status: 400, code: "invalid_request", message, details: [{ path: "location.street_name", message, code: "listing_address" }] });
       expect((await api(tx, (context) => listReceptionistsForApi(context, caller))).map((row) => row.name)).not.toContain("22 Other Road");
 

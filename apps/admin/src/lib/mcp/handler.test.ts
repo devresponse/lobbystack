@@ -278,6 +278,8 @@ describe("MCP tool listing", () => {
     for (const entry of tools) {
       expect(entry.description?.length).toBeGreaterThan(20);
       expect(entry.outputSchema).toMatchObject({ type: "object" });
+      // An assistant that keeps this list across a release still takes an answer with a field the release added.
+      expect(JSON.stringify(entry.outputSchema)).not.toContain("\"additionalProperties\":false");
       expect(entry.annotations?.openWorldHint).toBe(false);
     }
     const byName = Object.fromEntries(tools.map((entry) => [entry.name, entry]));

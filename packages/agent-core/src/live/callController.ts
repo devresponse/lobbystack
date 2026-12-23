@@ -17,7 +17,7 @@ import { recordingMs } from "./greetingRecording";
 import { KeypadAnswers, type KeypadAnswerCall, type KeypadAnswerRules } from "./keypadAnswers";
 import { LiveLatencyTracker, type LiveCallLatency } from "./latency";
 import { passcodeCommand, PASSCODE_STOPPED, PASSCODE_STOPPED_RESULT, PASSCODE_TOO_SHORT } from "./passcodeWords";
-import { PROGRESS } from "./progress";
+import { ACTION_TOOLS, doneBeforeFailing, PROGRESS, succeeded } from "./progress";
 import { TypedMessages, typedTranscriptNote } from "./typedMessages";
 
 type Turn = { role: "caller" | "receptionist"; text: string; endMs: number };
@@ -370,6 +370,8 @@ const PASSCODE_IDLE_MS = 60_000;
 
 // The facts GPT-Live receives when a request fails. Its instructions say what to do then.
 const FAILED_ANSWER = "The backend couldn't complete this request.";
+// For a request given up while an action ran. Nothing stops the action, such as a booking in a slow scheduler.
+const LATE_ANSWER = "The backend couldn't complete this request in time. The booking, change, cancellation or message it was making may still go through, so don't start another. Offer to take a message so the team can confirm it.";
 const CALLER_SPOKE_AGAIN = "The caller spoke again before the call ended, so reply to what they said.";
 // The result that ends the call, sent quietly when GPT-Live already said goodbye to the caller.
 const GOODBYE_ALREADY_SAID = "The call is ending. You already said goodbye, so don't say it again.";
@@ -389,10 +391,6 @@ const WRAP_UP_FACT: Record<LiveCallWrapUp, string> = {
 const LIMIT_WARNING = "The call reaches its time limit in about a minute. In the language of the conversation, tell the caller briefly, then carry on where you left off.";
 const TRANSFER_FAILED = "The transfer to a person didn't go through. In the language of the conversation, tell the caller briefly and offer to take a message so the team can call them back.";
 
-// Tools that change something. The next request on the call sees their results,
-// so a changed request reschedules instead of booking twice. endCall isn't one:
-// a call that goes on after it was cancelled, and the next request may end it again.
-const ACTION_TOOLS = new Set(["bookAppointment", "requestAppointment", "requestAppointmentCancellation", "cancelAppointment", "rescheduleAppointment", "takeMessage", "transferCall"]);
 // The caller's answer about texts. The next request sees only the latest one,
 // in one slot, and saving it doesn't count as booking or changing anything.
 const ANSWER_TOOLS = new Set(["recordTextPreference"]);
@@ -430,10 +428,6 @@ function measurePcm(base64: string): { samples: number; voice: boolean } {
 /** Whether a base64 chunk of 16-bit PCM is loud enough to be speech. */
 export function isVoice(base64: string): boolean {
   return measurePcm(base64).voice;
-}
-
-function succeeded(output: unknown): boolean {
-  return typeof output === "object" && output !== null && (output as { ok?: unknown }).ok !== false;
 }
 
 function endsCall(steps: StepLike[]): boolean {
@@ -499,6 +493,8 @@ export class LiveCallController {
   // The recording of the greeting OpenAI was asked to play: its words, for
   // the transcript, how long it plays, and whether OpenAI started it.
   private recording: { text: string; ms: number; playing?: boolean } | undefined;
+  // When it has ended at the latest, in performance.now() time, once it plays.
+  private recordingEndsBy = 0;
   // Plays the recording once the caller's audio reaches the session.
   private onCallerAudio: (() => void) | undefined;
   private readonly pendingAppends = new Map<string, PendingAppend>();
@@ -558,9 +554,11 @@ export class LiveCallController {
     this.maskKeypad = options.phone;
     // GPT-Live is told of a key pressed as an answer, or of text typed, once the
     // receptionist has stopped speaking, and never while the call is ending,
-    // being transferred or waiting to hang up.
-    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
-    this.typedMessages = new TypedMessages(notices);
+    // being transferred or waiting to hang up. Text typed then waits for what
+    // comes of it. OpenAI refuses an instruction while a recording plays, and
+    // may never answer for one when the receptionist greets the caller itself.
+    const notices: KeypadAnswerCall = { tell: (content, eventId) => { if (!this.ending && !this.transfer && !this.pendingHangup) this.send({ type: "session.instructions.append", delegation_id: null, content, event_id: eventId }); }, held: () => (!this.greetingSpoken && this.pendingAppends.has(GREETING_RECORDING)) || performance.now() < this.recordingEndsBy, speaking: () => performance.now() - this.lastSpeechAt <= GOODBYE_QUIET_MS || performance.now() <= this.playbackEndsAt(), spokeSince: (at) => this.lastSpeechAt >= at, working: () => this.runningDelegations > 0 };
+    this.typedMessages = new TypedMessages({ ...notices, held: () => this.pendingHangup !== undefined || notices.held() });
     // A failed setup ends the call; the worker reports it.
     this.ready.then((setup) => {
       this.callerDone = setup.callerDone;
@@ -998,6 +996,7 @@ export class LiveCallController {
     const recording = this.recording;
     if (clientEventId !== GREETING_RECORDING || !recording || recording.playing) return;
     recording.playing = true;
+    this.recordingEndsBy = performance.now() + recording.ms + GOODBYE_QUIET_MS;
     this.pendingAppends.delete(GREETING_RECORDING);
     this.reportGreeting("acknowledged", "recording");
     this.greetingDone("recording");
@@ -1014,6 +1013,7 @@ export class LiveCallController {
   // The recording finished, so the silence timer and a goodbye count from here.
   private recordingPlayed(clientEventId: string | undefined): void {
     if (clientEventId !== GREETING_RECORDING || !this.recording?.playing) return;
+    this.recordingEndsBy = 0;
     this.heardSpeech(undefined);
   }
 
@@ -1277,14 +1277,16 @@ export class LiveCallController {
   /**
    * Text the caller typed in the website chat's window during the call. GPT-Live
    * never sees the window, so it is told (typedMessages.ts), and the transcript
-   * keeps the text among the caller's words. False once the call has typed more
-   * than any caller would: the text is then left out of both.
+   * keeps the text among the caller's words. "ending" once nobody will answer
+   * it, though the transcript still keeps it, and "too_many" once the call has
+   * typed more than any caller would: the text is then left out of both.
    */
-  callerTyped(text: string): boolean {
-    if (!this.typedMessages.type(text)) return false;
-    const now = this.timelineNow();
+  callerTyped(text: string): "told" | "ending" | "too_many" {
+    if (!this.typedMessages.type(text)) return "too_many";
+    // Typed after the request being answered, or the one that ends the call, and after the caller's last words, though no voice places it there.
+    const now = Math.max(this.timelineNow(), (this.pendingHangup?.afterMs ?? this.answering?.offsetMs ?? -1) + 1, this.lastCallerStartMs + 1);
     this.appendTranscript("caller", typedTranscriptNote(text), now, now);
-    return true;
+    return this.ending || this.finished ? "ending" : "told";
   }
 
   /**
@@ -1533,7 +1535,7 @@ export class LiveCallController {
   private delegationPrompt(): string {
     // The spoken transcript can lag or omit earlier answers, so list them
     // explicitly; otherwise the agent re-answers requests it already handled.
-    const earlier = this.delegations.filter((item) => !item.failed && !item.superseded && !item.endedCall).map((item) => `- ${item.answer}`);
+    const earlier = this.delegations.filter((item) => item.answer !== FAILED_ANSWER && !item.superseded && !item.endedCall).map((item) => `- ${item.answer}`);
     // GPT-Live was asked for its goodbye, and the call ends within seconds.
     const ending = this.wrappingUp?.summary.commands ? this.wrappingUp.reason : undefined;
     return [
@@ -1604,6 +1606,8 @@ export class LiveCallController {
       if (this.finished) return;
 
       let answer = FAILED_ANSWER;
+      // An action of the step under way has started, and may have ended.
+      let acting = false;
       let tools: string[] = [];
       let modelSteps = 0;
       let directAnswer = false;
@@ -1644,15 +1648,18 @@ export class LiveCallController {
             stepMs.push(Math.round(now - stepStartedAt));
             stepStartedAt = now;
             steps.push(step as unknown as StepLike);
+            acting = false;
+            // At once, not when the request succeeds: what was done stays done when it then fails.
+            this.rememberResults([step as unknown as StepLike]);
             this.reportProgress(delegationId, revision, steps, step as unknown as StepLike);
           },
-          onToolExecutionEnd: (execution) => { toolMs += execution.toolExecutionMs; },
+          onToolExecutionStart: ({ toolCall }) => { if (ACTION_TOOLS.has(toolCall.toolName)) acting = true; },
+          onToolExecutionEnd: ({ toolExecutionMs }) => { toolMs += toolExecutionMs; },
         })]);
         tools = result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
         modelSteps = result.steps.length;
         usage = result.totalUsage;
         ended = endsCall(result.steps as unknown as StepLike[]);
-        this.rememberResults(result.steps as unknown as StepLike[]);
         // When the loop stopped on a tool GPT-Live can speak from directly, the
         // last step has no text of its own.
         const direct = directToolAnswer(result.steps.at(-1));
@@ -1672,6 +1679,7 @@ export class LiveCallController {
         clearTimeout(timeoutTimer);
         this.abort.signal.removeEventListener("abort", abortOnCallEnd);
       }
+      if (failed) answer = acting ? LATE_ANSWER : doneBeforeFailing(steps) ?? FAILED_ANSWER;
       const answeredAt = performance.now();
 
       // OpenAI's guide: when the caller changes a request, ignore results from
@@ -1680,7 +1688,7 @@ export class LiveCallController {
       const superseded = revision < this.latestRevision;
       let sent: string;
       if (superseded) {
-        if (!failed && !ended) this.unheardResults.push(answer);
+        if (answer !== FAILED_ANSWER && !ended) this.unheardResults.push(answer);
         sent = fitToAppend(`The caller made a newer request before this one finished, so this result is background only: ${answer}`);
         this.send({ type: "session.thinking.append", delegation_id: delegationId, content: sent, event_id: `answer_${delegationId}` }, { kind: "update", delegationId });
       } else if (ended && (this.hangupCancelled || this.pendingHangup?.callerSpoke) && !this.ending) {

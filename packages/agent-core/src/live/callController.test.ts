@@ -927,11 +927,13 @@ describe("LiveCallController delegation", () => {
     const prompts: string[] = [];
     let call = 0;
     const { socket } = setup({
-      generate: async ({ prompt }) => {
+      generate: async ({ prompt, onStepEnd }) => {
         prompts.push(JSON.stringify(prompt));
         call += 1;
-        const step = call === 1 ? answer("subscribed") : answer("declined");
-        return { text: "Saved.", steps: [{ toolCalls: [{ toolCallId: step.toolCallId, toolName: step.toolName }], toolResults: [step] }] } as never;
+        const result = call === 1 ? answer("subscribed") : answer("declined");
+        const step = { toolCalls: [{ toolCallId: result.toolCallId, toolName: result.toolName }], toolResults: [result] };
+        onStepEnd?.(step);
+        return { text: "Saved.", steps: [step] };
       },
     });
     for (const [index, text] of ["Yes, text me.", "Actually, no texts.", "Anything else?"].entries()) {

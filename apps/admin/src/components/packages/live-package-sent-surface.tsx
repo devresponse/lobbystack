@@ -19,7 +19,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { NativeSelect, NativeSelectOption } from "../ui/native-select";
 import { Table, TableBody, TableCard, TableCell, TableHead, TableHeader, TableRow } from "../ui/table";
 import { packageErrorMessage } from "./package-errors";
-import { deliveryReason, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
+import { deliveryReason, deliveryStatusKey, deliveryStatusVariants, fetchPackageDeliveries, packageDeliveriesQueryKey, packageDeliveryUrl, packageEditorPath, packageListsQueryKey, packageSentLogQueryKey, queuedRefetchMs, type PackageDelivery, type PackageDeliveryAction, type PackageSentFilter } from "./package-queries";
 import { PackageSentExportButton } from "./package-sent-export-button";
 import { PackagesNav } from "./packages-nav";
 import { SendPackageDialog } from "./send-package-dialog";
@@ -57,6 +57,7 @@ export function LivePackageSentSurface({ textReplies = false }: { textReplies?: 
     queryFn: ({ pageParam }) => fetchPackageDeliveries(businessId!, pageParam, filter),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
+    refetchInterval: (query) => queuedRefetchMs(query.state.data?.pages.flatMap((page) => page.deliveries)),
     enabled: Boolean(businessId),
   });
 

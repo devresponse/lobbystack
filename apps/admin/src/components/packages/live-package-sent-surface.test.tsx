@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -21,7 +21,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePat
 
 const clients: QueryClient[] = [];
 beforeEach(() => { vi.stubGlobal("localStorage", { getItem: () => "en", setItem: vi.fn() }); });
-afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
+afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); vi.useRealTimers(); });
 
 const owner: Business = { businessId: "maple", name: "Maple Strata", slug: "maple", role: "business_owner", active: true, timezone: "America/Vancouver" };
 const delivery = (values: Partial<PackageDelivery>): PackageDelivery => ({
@@ -61,6 +61,20 @@ describe("the Sent log", () => {
     expect(within(row).getByText("2 downloads")).toBeTruthy();
     // In the business's time zone: Vancouver is seven hours behind UTC all year.
     expect(within(row).getByText("Dec 6, 2026, 11:30 AM")).toBeTruthy();
+  });
+
+  it("asks again while an email is queued, so its row says it was sent without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const pages = [{ deliveries: [delivery({ status: "queued", sentAt: null })], nextCursor: null as string | null }];
+    const { fetchMock } = await setup({ pages });
+    const row = () => within(document.querySelector('[data-delivery="d1"]') as HTMLElement);
+    expect(row().getByText(en.sent.status.queued)).toBeTruthy();
+    pages[0] = { deliveries: [delivery({ status: "sent" })], nextCursor: null };
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(row().getByText(en.sent.status.sent)).toBeTruthy();
+    const asked = fetchMock.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).toHaveBeenCalledTimes(asked);
   });
 
   it("wraps a date and a count of downloads in their own columns, so neither prints over the next one", async () => {

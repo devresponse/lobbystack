@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Surface } from "@/components/ui/surface";
 import { requestJson } from "@/lib/request-json";
 
-import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryReason, deliveryStatusKey, deliveryStatusVariants, PACKAGES_SENT_PATH, type PackageDelivery, type PackageDeliveryPage } from "./package-queries";
+import { callPackageDeliveriesQueryKey, callPackageDeliveriesUrl, deliveryReason, deliveryStatusKey, deliveryStatusVariants, PACKAGES_SENT_PATH, queuedRefetchMs, type PackageDelivery, type PackageDeliveryPage } from "./package-queries";
 import { SendPackageDialog } from "./send-package-dialog";
 
 /**
@@ -31,6 +31,7 @@ export function CallPackageEmails({ businessId, callId, canSend = false }: { bus
   const emails = useQuery({
     queryKey: callPackageDeliveriesQueryKey(businessId, callId),
     queryFn: () => requestJson<PackageDeliveryPage>(callPackageDeliveriesUrl(businessId, callId)),
+    refetchInterval: (query) => queuedRefetchMs(query.state.data?.deliveries),
     retry: false,
   });
   const rows = emails.data?.deliveries ?? [];

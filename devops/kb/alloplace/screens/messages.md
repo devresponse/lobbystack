@@ -118,7 +118,7 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 - Unless your receptionist answers texts, every text waits for your team. Each person chooses the alerts they get for this screen: **New text message** and **Voice message captured** on the **Notifications** screen, and **New website chat message** and **Visitor asking for a person** on the **Website widget** screen. **New website chat message** comes at most once per chat each day.
 - A reply by text only goes out when the person can get texts from you: they agreed to texts or texted this conversation themselves, they haven't texted STOP, they aren't blocked, and your business has a number that can send texts. When one of these is missing, the reply box is turned off and the notice line says why.
 - WhatsApp lets a business write to someone only during the 24 hours after their last message. A line in the chat says until when, and after that the reply box is turned off until they write again. Someone who sends only STOP, UNSUBSCRIBE, OPT OUT or ARRÊT on WhatsApp gets no more WhatsApp messages from you, and still gets your texts. If they write again, the chat waits for your team, which can answer them.
-- When your business has more than one phone number, replies by text go out from its newest number that can send texts, which may not be the number the person texted.
+- When your business has more than one phone number, a reply by text goes out from the number the person last texted. If they never texted you, or your business no longer texts from that number, it goes out from your newest number that can send texts.
 
 ## Good to know about the Messages screen (continued)
 

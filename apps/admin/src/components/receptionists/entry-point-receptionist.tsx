@@ -13,7 +13,7 @@ import { ReceptionistSelect } from "./receptionist-select";
 
 export function EntryPointReceptionist({ label, hint, receptionists, value, onChange, disabled = false, readOnly = false, size, className }: {
   label: string;
-  /** What the choice does, such as "Calls and texts to this number go to the receptionist you pick." */
+  /** What the choice does, such as "Calls and new text conversations on this number go to the receptionist you pick." */
   hint?: string | undefined;
   receptionists: ReceptionistOption[];
   /** The receptionist the entry point names: null is the default receptionist, and an archived one is missing from the list. */

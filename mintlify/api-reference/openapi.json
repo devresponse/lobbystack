@@ -32444,7 +32444,7 @@
                 "type": "null"
               }
             ],
-            "description": "The receptionist that answers its calls and texts; null, the default receptionist. A paused or archived one's go to the default receptionist."
+            "description": "The receptionist that answers its calls and new text conversations; null, the default receptionist. A paused or archived one's go to the default receptionist."
           },
           "status": {
             "type": "string",
@@ -32552,7 +32552,7 @@
           "receptionist_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The receptionist that answers it from the next call or text on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."
+            "description": "The receptionist that answers it from the next call or new text conversation on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."
           }
         },
         "required": [

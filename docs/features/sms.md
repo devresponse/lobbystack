@@ -146,6 +146,7 @@ Since fork PR #55, `resolveSmsSender` (`packages/domain/src/server/smsSender.ts`
 3. Otherwise, no sender: the text is held.
 
 A reply in a conversation the customer texted, the receptionist's or the team's, leaves from the number they last texted, while the business still texts from it, a replaced number in its last 30 days included (`replySmsNumber`, fork PR #382). So the answer lands in the thread the customer wrote in, from the number they know. Otherwise it leaves from the business's newest number, as every reply did before, and never from the shared sender. The receptionist answers only where the number a reply leaves from is a Canadian local one.
+
 Before #55, a cloud business always texted from the shared sender and a self-hosted one from its own number, with no fallback. Migration `0107` refreshes each business's saved context snapshot so the receptionist knows its texting number.
 
 Without the `TWILIO_ALERT_*` account variables, the worker sends through the main `TWILIO_ACCOUNT_SID` account. US numbers that text US phones need A2P 10DLC registration, and so do Canadian numbers that text US phones.

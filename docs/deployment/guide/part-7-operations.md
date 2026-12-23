@@ -1385,7 +1385,6 @@ On `develop/WhatsApp`, a business answers on WhatsApp from a number that the ope
 **Not yet confirmed:**
 
 - How long a release takes to reach `released`.
-- Which number a business's texts come from while a change is under way.
 - Whether a release takes the number out of the Sender Pool, and the Sender Pool's labels in Twilio's current console.
 
 **[7.21](#721-buy-change-and-release-numbers) was checked against:** `packages/domain/src/server/phoneNumbers.ts`, `packages/domain/src/server/compliance.ts`, `packages/domain/src/server/smsSender.ts`, `packages/domain/src/server/publicApi/resources.ts`, `packages/shared/src/publicApi/operations.ts`, `packages/cli/src/commands.ts`, `apps/worker/src/handlers.ts`, `packages/providers/src/twilio/twilioProvider.ts`, `apps/admin/src/components/live-phone-number-settings-surface.tsx`, `packages/db/migrations/0003_resolvers.sql`, and Twilio's pages as read on 2026-10-19. The line on buying a released number again was checked against `packages/db/migrations/0124_phone_numbers_e164_unreclaimed_unique.sql` and `packages/domain/src/server/phoneNumbers.ts` (fork PR #93).

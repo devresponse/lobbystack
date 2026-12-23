@@ -1234,7 +1234,7 @@
       "needsAttention": "{{name}} zahteva pažnju",
       "reconnectRequired": "{{name}} je odbio pristup za {{appName}}, pa recepcioner prima zahteve za njegove usluge umesto da ih zakazuje. Ponovo ga povežite da biste tamo opet zakazivali.",
       "noWebhook": "{{name}} još ne šalje svoje izmene u {{appName}}, pa se zakazivanje otkazano ili pomereno tamo ovde prikazuje u roku od šest sati.",
-      "hostCalendars": "Kada više osoba prima zakazivanja, {{appName}} ne zna kog domaćina bira {{name}}. Povežite ovde i Google ili Outlook kalendar tih domaćina, da se druge usluge ne bi zakazivale u isto vreme.",
+      "onePerson": "{{appName}} računa vašu firmu kao jednu osobu: termin zakazan ovde i termin zakazan u {{name}} nikada nisu u isto vreme. Ako više osoba prima zakazivanja istovremeno, povežite sve usluge koje pružaju, da {{name}} odlučuje ko je slobodan.",
       "linkedNone": "Povezano. Otvorite ga da izaberete usluge koje se tamo zakazuju.",
       "linkedCount_one": "{{count}} usluga se zakazuje u {{name}}.",
       "linkedCount_few": "{{count}} usluge se zakazuju u {{name}}.",
@@ -1248,6 +1248,7 @@
       "inactive": "{{service}} (neaktivna)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}}: ne može da se zakaže ovde ({{reason}})",
+      "eventTypeGone": "{{eventType}}: obrisan ili isključen u {{name}}",
       "unsupported": {
         "paid": "zahteva plaćanje",
         "seats": "više osoba deli svaki termin",

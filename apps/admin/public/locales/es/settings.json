@@ -1234,7 +1234,7 @@
       "needsAttention": "{{name}} requiere atención",
       "reconnectRequired": "{{name}} rechazó el acceso de {{appName}}, así que la recepcionista toma solicitudes para sus servicios en lugar de reservarlos. Vuelva a conectarlo para reservar allí de nuevo.",
       "noWebhook": "{{name}} todavía no envía sus cambios a {{appName}}, así que una reserva cancelada o movida allí aparece aquí en un plazo de seis horas.",
-      "hostCalendars": "Cuando varias personas atienden citas, {{appName}} no sabe a qué anfitrión elige {{name}}. Conecte también aquí el calendario de Google o de Outlook de los anfitriones, para que no se reserven otros servicios a la misma hora.",
+      "onePerson": "{{appName}} cuenta su negocio como una sola persona: una cita reservada aquí y otra reservada en {{name}} nunca coinciden a la misma hora. Si varias personas atienden citas a la vez, vincule todos los servicios que prestan, para que {{name}} decida quién está libre.",
       "linkedNone": "Conectado. Ábralo para elegir los servicios que se reservan allí.",
       "linkedCount_one": "{{count}} servicio se reserva en {{name}}.",
       "linkedCount_many": "{{count}} servicios se reservan en {{name}}.",
@@ -1248,6 +1248,7 @@
       "inactive": "{{service}} (inactivo)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}}: no se puede reservar aquí ({{reason}})",
+      "eventTypeGone": "{{eventType}}: eliminado o desactivado en {{name}}",
       "unsupported": {
         "paid": "requiere un pago",
         "seats": "varias personas comparten cada horario",

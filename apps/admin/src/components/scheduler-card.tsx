@@ -98,7 +98,7 @@ export function SchedulerDialog({ provider, state, open, onOpenChange, canManage
       {account ? <p className="type-body-muted">{t("integrations.scheduler.account", { account })}</p> : null}
       {needsAttention ? <SchedulerAlert provider={provider} /> : null}
       {connection && !needsAttention && !connection.webhook ? <p className="type-body-muted">{t("integrations.scheduler.noWebhook", { name })}</p> : null}
-      {connection && !needsAttention ? <p className="type-body-muted">{t("integrations.scheduler.hostCalendars", { name })}</p> : null}
+      {connection && !needsAttention ? <p className="type-body-muted">{t("integrations.scheduler.onePerson", { name })}</p> : null}
       {connection && !needsAttention && open ? <SchedulerLinks businessId={businessId} canManage={canManage} connection={connection} connections={connections} name={name} /> : null}
       {!connection ? <Button disabled={!canManage} onClick={onConnect}>{t("integrations.scheduler.connect", { name })}</Button> : null}
     </div>}
@@ -144,12 +144,13 @@ function SchedulerLinks({ connection, connections, businessId, canManage, name }
     <div className="flex flex-col gap-1"><h3 className="text-sm font-medium">{t("integrations.scheduler.servicesTitle")}</h3><p className="type-body-muted">{eventTypes.length ? t("integrations.scheduler.servicesHint", { name }) : t("integrations.scheduler.noEventTypes", { name })}</p></div>
     <ul className="flex max-h-80 flex-col gap-3 overflow-y-auto">{services.map((service) => {
       const elsewhere = service.link && service.link.connectionId !== connection.id ? otherName(service.link.connectionId) : null;
-      const items = [...(elsewhere ? [{ value: ELSEWHERE, label: t("integrations.scheduler.booksIn", { name: elsewhere }) }] : [{ value: IN_APP, label: t("integrations.scheduler.bookInApp") }]), ...eventTypes.map((eventType) => ({ value: eventType.id, label: label(eventType) }))];
+      const gone = service.link && !elsewhere && !eventTypes.some((eventType) => eventType.id === service.link!.eventTypeId) ? service.link.eventTypeId : null;
+      const items = [...(elsewhere ? [{ value: ELSEWHERE, label: t("integrations.scheduler.booksIn", { name: elsewhere }) }] : [{ value: IN_APP, label: t("integrations.scheduler.bookInApp") }]), ...(gone ? [{ value: gone, label: t("integrations.scheduler.eventTypeGone", { eventType: connection.links.find((link) => link.serviceId === service.id)?.eventTypeName ?? gone, name }) }] : []), ...eventTypes.map((eventType) => ({ value: eventType.id, label: label(eventType) }))];
       return <li key={service.id} className="grid gap-1.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] sm:items-center">
         <label className="truncate text-sm" htmlFor={`scheduler-link-${service.id}`}>{service.active ? service.name : t("integrations.scheduler.inactive", { service: service.name })}</label>
         <Select disabled={!canManage || save.isPending} items={items} onValueChange={(value) => setChoices((current) => ({ ...current, [service.id]: value ?? IN_APP }))} value={choices[service.id] ?? IN_APP}>
           <SelectTrigger id={`scheduler-link-${service.id}`} className="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} className="*:[div]:shrink *:[div]:whitespace-normal" value={item.value} disabled={eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} className="*:[div]:shrink *:[div]:whitespace-normal" value={item.value} disabled={item.value === gone || eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </li>;
     })}</ul>

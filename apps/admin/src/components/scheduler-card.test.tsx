@@ -37,12 +37,12 @@ beforeEach(() => { route.search = new URLSearchParams(); telemetryRef.current = 
 afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 /** The Integrations page with the scheduler routes answering from these connections. */
-function setup(props: { calcom?: boolean; calendly?: boolean }, connections: SchedulerConnectionViewModel[] = [], role = "business_admin") {
+function setup(props: { calcom?: boolean; calendly?: boolean }, connections: SchedulerConnectionViewModel[] = [], role = "business_admin", linkOptions = options) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role }] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/schedulers?")) return Response.json({ connections });
-    if (url.includes("/links?")) return Response.json(init?.method === "PUT" ? { ok: true } : options);
+    if (url.includes("/links?")) return Response.json(init?.method === "PUT" ? { ok: true } : linkOptions);
     if (url.startsWith("/api/schedulers/")) return Response.json({ ok: true });
     if (url.startsWith("/api/calendar/")) return Response.json({ url: "https://scheduler.example/authorize" });
     return Response.json({ calendarConnections: [], calendarOptions: [], staff: [], discoveryError: null });
@@ -90,7 +90,7 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("integrations.scheduler.account");
-    expect(dialog.textContent).toContain("integrations.scheduler.hostCalendars");
+    expect(dialog.textContent).toContain("integrations.scheduler.onePerson");
     const pickers = await within(dialog).findAllByRole("combobox");
     expect(pickers.map((picker) => picker.textContent)).toEqual([expect.stringContaining("integrations.scheduler.bookInApp"), expect.stringContaining("integrations.scheduler.eventTypeOption:Clean")]);
     const save = within(dialog).getByRole("button", { name: "integrations.scheduler.save" }) as HTMLButtonElement;
@@ -108,6 +108,17 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     const [, init] = calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")[0]!;
     expect(JSON.parse(String(init!.body))).toEqual({ links: [{ serviceId: CONSULTATION, eventTypeId: "event-consult" }] });
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith("integrations.scheduler.saved"));
+  });
+
+  it("names a linked event type that is gone from the account, instead of showing its id", async () => {
+    const user = userEvent.setup();
+    setup({ calcom: true }, [{ ...calcom, links: [{ serviceId: CLEANING, serviceName: "Cleaning", eventTypeId: "event-clean", eventTypeName: "Clean", durationMinutes: 30, needsEmail: false, bookingUrl: null }] }], "business_admin", { ...options, eventTypes: options.eventTypes.filter(({ id }) => id !== "event-clean") });
+    await screen.findByText("integrations.scheduler.linkedCount");
+    await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
+    const pickers = await within(await screen.findByRole("dialog")).findAllByRole("combobox");
+    expect(pickers.map((picker) => picker.textContent)).toEqual([expect.stringContaining("integrations.scheduler.bookInApp"), expect.stringContaining("integrations.scheduler.eventTypeGone:Clean")]);
+    await user.click(pickers[1]!);
+    expect(screen.getByRole("option", { name: "integrations.scheduler.eventTypeGone:Clean" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("books a service in LobbyStack again when its link is taken away", async () => {

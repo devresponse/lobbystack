@@ -664,6 +664,33 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("tells the team in one alert about event types that broke by the same check, as after an empty answer", async () => {
+    await rollbackTest(async (tx) => {
+      const types = ["Color", "Facial", "Haircut", "Massage", "Nails", "Shave"].map((name) => ({ ...consultation, id: `event-${name}`, name }));
+      const { businessId, userId, fake, worker, dashboard, connect } = await seed(tx, "calcom", types);
+      const connectionId = await connect();
+      const linked = await tx.insert(services).values(types.map(({ name }) => ({ businessId, name: `${name} visit`, slug: name, durationMinutes: 30 }))).returning();
+      await saveSchedulerLinks(dashboard, { userId, businessId, connectionId, links: linked.map(({ id, slug }) => ({ serviceId: id, eventTypeId: `event-${slug}` })) });
+      let hours = 0;
+      const check = async (answer: SchedulerEventType[]) => {
+        fake.scheduler.listEventTypes = async () => answer;
+        await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+      };
+      await check(types);
+      await check([]);
+      await check([]);
+      const first = { subject: "6 event types can't be booked in Cal.com", body: "These event types were deleted, turned off or changed in Cal.com: Color, Facial, Haircut, Massage, Nails, and 1 more. Until that is fixed there, or another event type is linked in Integrations, people who ask for Color visit, Facial visit, Haircut visit, Massage visit, Nails visit, and 1 more may have to leave a request instead of booking." };
+      expect(await alerts(tx, businessId)).toEqual([first]);
+
+      // All but one are back, which is no news. Then another breaks, and only that one is told.
+      await check(types.slice(1));
+      expect(await alerts(tx, businessId)).toEqual([first]);
+      await check(types.slice(1, 5));
+      expect(await alerts(tx, businessId)).toHaveLength(2);
+      expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Shave" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Shave visit may have to") });
+    });
+  });
+
   it("takes the request when the host must still confirm the booking, and cancels it there", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, fake, worker, connect, link } = await seed(tx);
@@ -1035,6 +1062,34 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await tx.update(appointments).set({ status: "canceled", calendarSyncState: "failed" }).where(eq(appointments.id, appointmentId));
       await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced });
       expect(await shown()).toBe("failed");
+    });
+  });
+
+  it("still cancels a cancelled copy's own booking when the old booking of its move couldn't be cancelled", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, fake, app, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      await cancelAppointment(app, { userId, businessId, appointmentId });
+      const jobs = async () => (await outbox(tx, businessId, "calendar.syncAppointment")).map((message) => ({ key: message.dedupeKey, payload: message.payload as Record<string, unknown> }));
+      const replaced = (await jobs()).find(({ payload }) => payload.action === "cancelReplaced")!.payload;
+      const cancel = fake.scheduler.cancel;
+      fake.scheduler.cancel = async () => { throw new SchedulerError("unavailable", "Calendly didn't answer."); };
+      for (let attempt = 0; attempt < 2; attempt += 1) await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced })).rejects.toThrow("Calendly didn't answer.");
+      expect(await alerts(tx, businessId)).toEqual([{ subject: "Calendar sync failed", body: expect.stringContaining("Calendly didn't cancel the earlier booking of an appointment that was moved and then cancelled.") }]);
+
+      // The six-hourly check still owes the copy's own cancellation, and the job's next try the old booking's.
+      fake.scheduler.cancel = cancel;
+      await repairSchedulerConnections(worker, { businessId });
+      const owed = (await jobs()).find(({ key }) => key?.includes(":scheduler:repair:"));
+      expect(owed?.payload).toMatchObject({ action: "cancel" });
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: owed!.payload });
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced });
+      expect([...fake.bookings.values()].map((booking) => booking.status)).toEqual(["cancelled", "cancelled"]);
+      expect(await tx.select({ state: appointments.calendarSyncState }).from(appointments).where(eq(appointments.id, appointmentId))).toEqual([{ state: "synced" }]);
     });
   });
 

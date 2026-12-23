@@ -8,6 +8,7 @@ import { cancelAppointmentInTransaction } from "../booking";
 import { deploymentAppName } from "../branding";
 import { updateAppointmentSyncStateInTransaction } from "../calendar";
 import type { DomainContext } from "../context";
+import { queueOperatorAlertInTransaction } from "../notifications";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerLabel, withSchedulerToken } from "./access";
 import { forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction } from "./booking";
@@ -94,8 +95,10 @@ export async function syncSchedulerAppointment(context: DomainContext, input: { 
     try {
       await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason: "Moved to another time." }));
     } catch (error) {
-      // The person still holds the old time there: the team sees it while the job tries again.
-      if (copy.calendarSyncState !== "failed") await show("failed", `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved. It is tried again for about three hours. If the appointment's Calendar column still says Failed after that, cancel the earlier booking there.`);
+      // The person still holds the old time there: the team sees it while the job tries again. A
+      // cancelled copy's state is about its own booking, which the repair cancels while it's pending.
+      if (copy.status === "canceled") await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `schedulerReplaced:${bookingId}`, subject: "Calendar sync failed", body: `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved and then cancelled. It is tried again for about three hours. Look there after that, and cancel it if it's still booked.` }));
+      else if (copy.calendarSyncState !== "failed") await show("failed", `${schedulerLabel(copy.provider)} didn't cancel the earlier booking of an appointment that was moved. It is tried again for about three hours. If the appointment's Calendar column still says Failed after that, cancel the earlier booking there.`);
       throw error;
     }
     // A cancelled copy that failed says so about its own booking.

@@ -51,7 +51,7 @@ export function schedulerState(provider: SchedulerName, configured: boolean, dat
 }
 
 function SchedulerLogo({ provider }: { provider: SchedulerName }) {
-  return provider === "calcom" ? <CalendarCheck aria-hidden="true" className="size-7" /> : <CalendarClock aria-hidden="true" className="size-7" />;
+  return provider === "calcom" ? <CalendarCheck aria-hidden="true" className="size-7 shrink-0" /> : <CalendarClock aria-hidden="true" className="size-7 shrink-0" />;
 }
 
 export function SchedulerAlert({ provider }: { provider: SchedulerName }) {

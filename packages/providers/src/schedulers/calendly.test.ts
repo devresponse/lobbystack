@@ -45,11 +45,13 @@ describe("CalendlySchedulerClient", () => {
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(Response.json({ error: "invalid_grant" }, { status: 400 }))
       .mockResolvedValueOnce(Response.json({ error: "invalid_client" }, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ error: "unauthorized_client" }, { status: 401 }))
       .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 400 }))
       .mockResolvedValueOnce(Response.json({ error: "temporarily_unavailable" }, { status: 429 })));
     const refused = async () => await client().refreshAccessToken({ refreshToken: "refresh" });
     await expect(refused()).rejects.toMatchObject({ kind: "reconnect", reconnectRequired: true, message: "Calendly token refresh failed with status 400." });
     // The deployment's own credentials, and Calendly's own trouble.
+    await expect(refused()).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false });
     await expect(refused()).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false });
     await expect(refused()).rejects.toMatchObject({ kind: "unavailable", reconnectRequired: false });
     await expect(refused()).rejects.toMatchObject({ kind: "limit", reconnectRequired: false });

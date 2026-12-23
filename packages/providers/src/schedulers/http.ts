@@ -27,12 +27,13 @@ export function failureKind(status: number): SchedulerErrorKind {
 
 /**
  * The kind of failure a refused token request (400 or 401) means. The
- * deployment's own credentials (invalid_client) and the scheduler's passing
- * trouble aren't the owner's to fix by connecting again; any other refusal is.
+ * deployment's own credentials (invalid_client, unauthorized_client) and the
+ * scheduler's passing trouble aren't the owner's to fix by connecting again;
+ * any other refusal is.
  */
 export function tokenFailureKind(status: number, error: unknown): SchedulerErrorKind | undefined {
   if (status !== 400 && status !== 401) return undefined;
-  return error === "invalid_client" || error === "temporarily_unavailable" ? "unavailable" : "reconnect";
+  return error === "invalid_client" || error === "unauthorized_client" || error === "temporarily_unavailable" ? "unavailable" : "reconnect";
 }
 
 /** Names only the call and the status: an answer's text can carry the person's details. */

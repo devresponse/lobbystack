@@ -2,6 +2,7 @@ import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
 import { appointments, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
+import { logEvent } from "@lobbystack/telemetry/node";
 
 import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
@@ -125,12 +126,18 @@ export function schedulerClientFor(context: DomainContext, provider: SchedulerPr
   return client;
 }
 
+// When a scheduler last left a connection's request for a new token unanswered, or failed it on its side.
+const unansweredAt = new Map<string, number>();
+const UNANSWERED_MS = 60_000;
+
 /**
  * A current access token. Concurrent refreshes of one connection wait for
  * each other on its row, since both schedulers replace the refresh token
  * with each refresh. The lock leaves out the share lock a new copy's row
  * takes on its connection, so a request that recorded a copy in its own
- * transaction never waits on itself here.
+ * transaction never waits on itself here. A scheduler that doesn't answer is
+ * asked again after a minute: whoever waited for the row would otherwise wait
+ * for the scheduler in turn, each with a database connection of its own.
  */
 async function schedulerAccessToken(context: DomainContext, target: ConnectionTarget, forceRefresh: boolean): Promise<string> {
   const access = context.schedulers;
@@ -142,7 +149,12 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
     const now = Date.now();
     if (!forceRefresh && connection.encryptedAccessToken && connection.tokenExpiresAt && connection.tokenExpiresAt.getTime() > now + 60_000) return access.open(connection.encryptedAccessToken);
     if (!connection.encryptedRefreshToken) throw new SchedulerError("reconnect", `${schedulerLabel(target.provider)} needs to be connected again.`);
-    const refreshed = await client.refreshAccessToken({ refreshToken: access.open(connection.encryptedRefreshToken) });
+    if (now - (unansweredAt.get(target.connectionId) ?? 0) < UNANSWERED_MS) throw new SchedulerError("unavailable", `${schedulerLabel(target.provider)} gave no new token a moment ago.`);
+    const refreshed = await client.refreshAccessToken({ refreshToken: access.open(connection.encryptedRefreshToken) }).catch((error: unknown) => {
+      if (error instanceof SchedulerError && error.kind === "unavailable") unansweredAt.set(target.connectionId, Date.now());
+      throw error;
+    });
+    unansweredAt.delete(target.connectionId);
     await tx.update(schedulerConnections).set({
       encryptedAccessToken: access.seal(refreshed.accessToken),
       ...(refreshed.refreshToken ? { encryptedRefreshToken: access.seal(refreshed.refreshToken) } : {}),
@@ -201,6 +213,8 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
     }
   } catch (error) {
     if (error instanceof SchedulerError && error.kind === "reconnect" && options.markRefusal !== false) await markSchedulerConnectionError(worker, target, error.message).catch(() => undefined);
+    // Nothing else shows it: the card still says Connected, though every linked service's bookings become requests, as with a wrong client secret.
+    if (error instanceof SchedulerError && error.kind === "unavailable") logEvent("error", "scheduler.unavailable", { businessId: target.businessId, connectionId: target.connectionId, error });
     throw error;
   }
 }

@@ -231,6 +231,29 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("asks a silent scheduler for a new token once a minute, so nobody else waits for it, and logs each call left without one", async () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      await tx.update(schedulerConnections).set({ tokenExpiresAt: new Date() }).where(eq(schedulerConnections.id, connectionId));
+      const startsAt = at(2, 10);
+      fake.state.open = [startsAt];
+      const refresh = vi.spyOn(fake.scheduler, "refreshAccessToken").mockRejectedValue(new SchedulerError("unavailable", "Cal.com didn't answer."));
+      const times = async () => { clearSchedulerOpenTimesCache(); return await checkAvailability(worker, { businessId, serviceId, startsAt, timezone }); };
+      expect(await times()).toEqual({ slots: [], reason: "scheduler_unavailable" });
+      expect(await times()).toEqual({ slots: [], reason: "scheduler_unavailable" });
+      expect(refresh).toHaveBeenCalledOnce();
+      const line = { level: "error", message: "scheduler.unavailable", businessId, connectionId };
+      expect(written.mock.calls.map(([logged]) => JSON.parse(String(logged)) as unknown)).toEqual([{ ...line, error: "Cal.com didn't answer." }, { ...line, error: "Cal.com gave no new token a moment ago." }]);
+
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+      refresh.mockRestore();
+      expect((await times()).slots).toEqual([expect.objectContaining({ startsAt })]);
+    });
+  });
+
   it("gives the receptionist the scheduler's times, and its words about email", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, fake, worker, connect, link } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);

@@ -250,7 +250,7 @@ The business is a `cloud` business on an instance that sells plans, and it has u
 
 **Silence after a question**
 
-When the receptionist needs to look something up, such as open times or a document, the worker asks the text AI, and the caller hears silence meanwhile. After 4 seconds, the receptionist says it's still checking. After 30 seconds, it gives up, and offers to take a message. The worker's `live.delegation` lines show each wait as `agentMs` ([7.11](part-7-operations.md#711-logs-error-ids-and-following-one-call)).
+When the receptionist needs to look something up, such as open times or a document, the worker asks the text AI, and the caller hears silence meanwhile. After 4 seconds, the receptionist says it's still checking. After 30 seconds, it gives up, and offers to take a message. If a booking, a change or a cancellation was still running, as one in a slow Cal.com or Calendly can be, it says since fork PR #382 that it may still go through: **Appointments** shows whether it did. The worker's `live.delegation` lines show each wait as `agentMs` ([7.11](part-7-operations.md#711-logs-error-ids-and-following-one-call)).
 
 - Look at OpenAI's status page first ([7.10](part-7-operations.md#710-health-checks-and-uptime-monitoring)).
 - Leave `AI_DELEGATION_REASONING_EFFORT` and `AI_DELEGATION_SERVICE_TIER` empty on the worker. They then use `low` and `priority`, the fastest. More effort, or `AI_DELEGATION_SERVICE_TIER=default` ([7.13](part-7-operations.md#713-costs-and-usage-limits)), makes callers wait longer. Both apply to OpenAI only: with another `AI_CHAT_BASE_URL`, neither does anything.

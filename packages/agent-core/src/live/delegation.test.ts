@@ -192,4 +192,33 @@ describe("live delegation", () => {
     expect(secondPrompt).toContain("Actions already taken in this call");
     expect(secondPrompt).toContain("takeMessage");
   });
+
+  // Nothing stops a booking in a slow Cal.com or Calendly when its request is given up after 30 seconds.
+  it.each([["after that", 35_000], ["while it runs", 5_000]])("says a booking still running when the time runs out may go through, also to a request that comes %s", async (_when, waitMs) => {
+    vi.useFakeTimers();
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const { model, calls } = scriptedModel([toolCall("bookAppointment", { serviceName: "General Checkup", startsAt: new Date(Date.now() + 86_400_000).toISOString(), contactName: "Ana" }), reply("The team will confirm it.")]);
+      const booking = { findCallerBooking: async () => undefined, checkOpening: async () => ({ ok: true, available: true }), bookForCaller: async () => await new Promise(() => undefined) };
+      const agent = createReceptionistAgent({
+        model,
+        context: { domain: { db: {} as never }, snapshot: { ...snapshot, bookingMode: "instant" }, channel: "voice", callerPhone: "+14165550134", callId: "call_1", callControl: { hangup: vi.fn(async () => undefined) }, booking: booking as never },
+        directToolAnswers: true,
+      });
+      const timings: DelegationTiming[] = [];
+      new LiveCallController({ client: { live: { sessions: { hangup: vi.fn() } } } as never, sessionId: "live_1", phone: true, setup: { agent }, onDelegation: (timing) => timings.push(timing) }).start();
+      const socket = sockets.at(-1)!;
+      socket.emit("session.input_transcript.delta", { delta: "Yes, ten o'clock is fine.", start_ms: 0, end_ms: 1_000 });
+      socket.emit("session.delegation.created", { delegation: { id: "item_1" }, offset_ms: 900 });
+      await vi.advanceTimersByTimeAsync(waitMs);
+      socket.emit("session.input_transcript.delta", { delta: " Then what about eleven?", start_ms: waitMs, end_ms: waitMs + 1_000 });
+      socket.emit("session.delegation.created", { delegation: { id: "item_2" }, offset_ms: waitMs + 900 });
+      await vi.advanceTimersByTimeAsync(31_000);
+
+      expect(timings).toMatchObject([{ delegationId: "item_1", failed: true, answer: expect.stringContaining("may still go through") }, { delegationId: "item_2", failed: false }]);
+      expect(JSON.stringify(calls[1]!.prompt)).toContain(`- ${timings[0]!.answer}`);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

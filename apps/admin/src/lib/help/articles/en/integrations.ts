@@ -176,11 +176,7 @@ const article: HelpArticle = {
   troubleshooting: [
     {
       question: "I see \"Unable to complete the Google Calendar connection.\" What went wrong?",
-      answer: "The Google sign-in was cancelled or couldn't be finished. Select **Connect** or **Reconnect Google** to try again, and allow every permission Google asks for.",
-    },
-    {
-      question: "After the Google sign-in, a page says \"Google OAuth state is invalid or expired.\" What happened?",
-      answer: "Each Google sign-in started from this screen works once, for 10 minutes, and only for the person who started it. Go back to **Integrations**, select **Connect** or **Reconnect Google** again, and finish the Google sign-in within 10 minutes while signed in to the dashboard as the same person. The same applies when the page says the state has already been used or belongs to another user.",
+      answer: "The Google sign-in was cancelled, took too long or couldn't be finished. Each sign-in started from this screen works once, for 10 minutes, and only for the person who started it. Select **Connect** or **Reconnect Google** to start again, finish within 10 minutes, and allow every permission Google asks for. The same goes for Outlook Calendar, Cal.com and Calendly.",
     },
     {
       question: "I see \"Request failed.\" when I connect, refresh, choose a calendar or disconnect. What can I do?",

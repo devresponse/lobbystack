@@ -130,9 +130,24 @@ describe("callback", () => {
 
   it("refuses a Cal.com state at Calendly's callback before the session or the code exchange", async () => {
     const response = await calendlyCallback(backRequest("calendly", createCalendarOAuthState({ userId: "user-1", businessId, provider: "calcom" })));
-    expect(response.status).toBe(400);
-    await expect(response.json()).resolves.toEqual({ error: "Calendly OAuth state is invalid or expired." });
+    expect(response.headers.get("location")).toBe(`${origin}/integrations?calendar=calendly&status=error`);
     expect(mocks.session).not.toHaveBeenCalled();
+    expect(mocks.exchange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["calcom", calcomCallback],
+    ["calendly", calendlyCallback],
+  ] as const)("sends a %s sign-in that was refused, took too long or is finished twice back to the integrations page", async (provider, callback) => {
+    const refused = `${origin}/integrations?calendar=${provider}&status=error`;
+    const state = createCalendarOAuthState({ userId: "user-1", businessId, provider });
+    expect((await callback(backRequest(provider, state, "error=access_denied"))).headers.get("location")).toBe(refused);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 11 * 60_000);
+    const expired = createCalendarOAuthState({ userId: "user-1", businessId, provider });
+    clock.mockRestore();
+    expect((await callback(backRequest(provider, expired))).headers.get("location")).toBe(refused);
+    mocks.consume.mockResolvedValue(false);
+    expect((await callback(backRequest(provider, state))).headers.get("location")).toBe(refused);
     expect(mocks.exchange).not.toHaveBeenCalled();
   });
 

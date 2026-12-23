@@ -20,6 +20,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv("BETTER_AUTH_SECRET", "callback-secret");
   vi.stubEnv("ENCRYPTION_KEY", "encryption-secret");
+  vi.stubEnv("APP_BASE_URL", "https://app.example.test");
   vi.stubEnv("GOOGLE_CLIENT_ID", "client");
   vi.stubEnv("GOOGLE_CLIENT_SECRET", "secret");
   vi.stubEnv("GOOGLE_REDIRECT_URI", "https://app.example.test/callback");
@@ -31,16 +32,25 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllEnvs());
 const callback = (state: string, query = "code=code") => new Request(`https://app.example.test/api/calendar/google/callback?state=${encodeURIComponent(state)}&${query}`);
+// Where a refusal at Google ends as well. The address says nothing about the state.
+const refused = "https://app.example.test/integrations?calendar=google&status=error";
 
-it("rejects legacy state before session or DB work", async () => {
-  expect((await GET(callback("legacy.signature"))).status).toBe(400);
+it("sends a missing, legacy or expired state back before session or DB work", async () => {
+  const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() - 11 * 60_000);
+  const expired = createCalendarOAuthState({ userId: "user-1", businessId: "business" });
+  clock.mockRestore();
+  for (const state of ["", "legacy.signature", expired]) {
+    const response = await GET(callback(state));
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(refused);
+  }
   expect(mocks.session).not.toHaveBeenCalled();
   expect(mocks.consume).not.toHaveBeenCalled();
 });
 
 it("checks user binding before consumption or exchanging the code", async () => {
   const state = createCalendarOAuthState({ userId: "other", businessId: "business" });
-  expect((await GET(callback(state))).status).toBe(403);
+  expect((await GET(callback(state))).headers.get("location")).toBe(refused);
   expect(mocks.consume).not.toHaveBeenCalled();
   expect(mocks.exchange).not.toHaveBeenCalled();
 });
@@ -48,8 +58,8 @@ it("checks user binding before consumption or exchanging the code", async () => 
 it("consumes once and prevents a replay from exchanging a code", async () => {
   const state = createCalendarOAuthState({ userId: "user-1", businessId: "business" });
   mocks.consume.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-  expect((await GET(callback(state))).status).toBe(307);
-  expect((await GET(callback(state))).status).toBe(400);
+  expect((await GET(callback(state))).headers.get("location")).toContain("status=success");
+  expect((await GET(callback(state))).headers.get("location")).toBe(refused);
   expect(mocks.consume).toHaveBeenCalledWith(state, "user-1", "business");
   expect(mocks.exchange).toHaveBeenCalledTimes(1);
   expect(mocks.connect).toHaveBeenCalledTimes(1);
@@ -58,7 +68,7 @@ it("consumes once and prevents a replay from exchanging a code", async () => {
 it("consumes denied authorization without calling the provider", async () => {
   const state = createCalendarOAuthState({ userId: "user-1", businessId: "business" });
   const response = await GET(callback(state, "error=access_denied"));
-  expect(response.headers.get("location")).toContain("status=error");
+  expect(response.headers.get("location")).toBe(refused);
   expect(mocks.consume).toHaveBeenCalledTimes(1);
   expect(mocks.exchange).not.toHaveBeenCalled();
   expect(mocks.switchWorkspace).not.toHaveBeenCalled();
@@ -103,7 +113,6 @@ it("fails closed when the limiter store is unavailable", async () => {
 
 it("sends a sign-in begun before the Google variables went away to the integrations page, without touching its state", async () => {
   const state = createCalendarOAuthState({ userId: "user-1", businessId: "business" });
-  vi.stubEnv("APP_BASE_URL", "https://app.example.test");
   vi.stubEnv("GOOGLE_REDIRECT_URI", "");
   const response = await GET(callback(state));
   expect(response.status).toBe(307);

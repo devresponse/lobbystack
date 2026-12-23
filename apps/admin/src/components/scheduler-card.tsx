@@ -146,7 +146,7 @@ function SchedulerLinks({ connection, connections, businessId, canManage, name }
         <label className="truncate text-sm" htmlFor={`scheduler-link-${service.id}`}>{service.active ? service.name : t("integrations.scheduler.inactive", { service: service.name })}</label>
         <Select disabled={!canManage || save.isPending} items={items} onValueChange={(value) => setChoices((current) => ({ ...current, [service.id]: value ?? IN_APP }))} value={choices[service.id] ?? IN_APP}>
           <SelectTrigger id={`scheduler-link-${service.id}`} className="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} value={item.value} disabled={eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} className="*:[div]:shrink *:[div]:whitespace-normal" value={item.value} disabled={eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </li>;
     })}</ul>

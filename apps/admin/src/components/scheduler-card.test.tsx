@@ -98,7 +98,10 @@ describe("Cal.com and Calendly on the Integrations page", () => {
 
     await user.click(pickers[0]!);
     // An event type LobbyStack can't book is listed, with why, but can't be chosen.
-    expect(screen.getByRole("option", { name: "integrations.scheduler.eventTypeUnsupported:Paid session" }).getAttribute("aria-disabled")).toBe("true");
+    const unsupported = screen.getByRole("option", { name: "integrations.scheduler.eventTypeUnsupported:Paid session" });
+    expect(unsupported.getAttribute("aria-disabled")).toBe("true");
+    // The reason is wider than the list, so it wraps instead of being cut off.
+    expect(unsupported.className).toContain("whitespace-normal");
     await user.click(screen.getByRole("option", { name: "integrations.scheduler.eventTypeOption:Consult" }));
     await user.click(save);
     await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")).toHaveLength(1));

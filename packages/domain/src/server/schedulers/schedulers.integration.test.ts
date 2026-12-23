@@ -247,6 +247,32 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("lets a website visitor change nothing on a contact that was there, wherever the service books", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, nativeServiceId, fake, worker, connect, link } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      const times = [9, 10, 11, 12, 13, 14, 15, 16].map((hour) => at(2, hour));
+      fake.state.open = [...times];
+      /** The contact's name and email once somebody booked with this number. */
+      const booked = async (service: string, contactPhone: string, sourceChannel: string, contactEmail = "ana@example.invalid") => {
+        const { contactId } = await bookAppointment(worker, { businessId, serviceId: service, startsAt: times.shift()!, timezone, contactPhone, contactName: "Ana", contactEmail, sourceChannel });
+        return (await tx.select({ name: contacts.name, email: contacts.email }).from(contacts).where(eq(contacts.id, contactId)))[0];
+      };
+      const given = { name: "Ana", email: "ana@example.invalid" };
+      for (const [service, theirs, visitors] of [[serviceId, "+14165550201", "+14165550202"], [nativeServiceId, "+14165550203", "+14165550204"]] as const) {
+        await tx.insert(contacts).values({ businessId, phone: theirs });
+        expect(await booked(service, theirs, "web_chat")).toEqual({ name: null, email: null });
+        expect(await booked(service, theirs, "web_voice")).toEqual({ name: null, email: null });
+        // A contact the booking makes keeps what was given, and so does one who called.
+        expect(await booked(service, visitors, "web_chat")).toEqual(given);
+        if (service === serviceId) expect(await booked(service, theirs, "voice")).toEqual(given);
+        // What can't be an address, such as a misheard one, isn't saved.
+        else expect(await booked(service, theirs, "voice", "ana at example dot com")).toEqual({ name: "Ana", email: null });
+      }
+    });
+  });
+
   it("cancels in the scheduler once when the team cancels the copy", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, userId, fake, app, worker, connect, link, book } = await seed(tx);

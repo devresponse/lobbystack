@@ -4,6 +4,12 @@ A contact is the person behind a business's calls, texts, chats and appointments
 
 This page says what orders the list and how it stays fast however many contacts a business has. Checked against the code of the contacts speed fix, fork PR #378, on `develop/WhatsApp` since 2026-12-22 (migrations `0195` to `0200`), and on `develop/r3.2` since fork PR #379 the same day.
 
+## Know what a booking changes
+
+A booking saves the name and the email address it was given on its contact, each only when the contact has none (`findOrCreateContactByPhone` in `packages/domain/src/server/contacts.ts`). A WhatsApp profile's name counts as none ([WhatsApp](whatsapp.md#contacts)). It is the same for a service that books in LobbyStack and one that books in [Cal.com or Calendly](calendar-integrations.md#know-how-a-booking-goes), whether the booking comes from a call, a text, WhatsApp or the API.
+
+A booking from the website, in its chat or on a browser call, changes nothing on a contact that was there before: a visitor can't prove that the number they give is theirs. After a browser call, its summary names only a contact without a number, such as the call's own. A contact that the booking makes keeps both. Since fork PR #382; before, anyone who knew a customer's number could put their own address on that customer's contact, and mail meant for the customer could then go to them.
+
 ## Know what orders the list
 
 Each contact keeps the time it was last in touch, `contacts.last_activity_at` (migration `0197`), and the list sorts by it, newest first, then by id. It is the latest of:

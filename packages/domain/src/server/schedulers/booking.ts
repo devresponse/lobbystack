@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { appointments, auditLogs, contacts, enqueueOutbox, schedulerBookings, schedulerConnections, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
@@ -329,9 +329,7 @@ async function contactNameOf(context: DomainContext, input: { businessId: string
 async function recordSchedulerCopy(context: DomainContext, route: SchedulerRoute, input: SchedulerBookingInput, booking: SchedulerBooking, email: string | undefined) {
   return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     const staffId = await ensurePlaceholderStaffInTransaction(tx, { businessId: input.businessId, connectionId: route.connectionId, provider: route.provider, timezone: input.timezone });
-    const { contact, created } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName });
-    // The address the scheduler emails; one already on file stays.
-    if (email) await tx.update(contacts).set({ email, updatedAt: new Date() }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId), isNull(contacts.email)));
+    const { contact, created } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName, email, sourceChannel: input.sourceChannel });
     await recordSmsConsentAnswerInTransaction(tx, { businessId: input.businessId, contactId: contact.id, phone: input.contactPhone, contact, answer: input.smsConsent, source: "appointment_booking" });
     const [appointment] = await tx.insert(appointments).values({
       businessId: input.businessId,

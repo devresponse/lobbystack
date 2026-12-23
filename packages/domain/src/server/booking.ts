@@ -17,7 +17,7 @@ import { receptionistBookingHoursInTransaction } from "./receptionistHours";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
 import { isSchedulerCopy, notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
-import { bookInScheduler, checkSchedulerTime, isSchedulerBookingInTransaction } from "./schedulers/booking";
+import { bookInScheduler, checkSchedulerTime, isPlainEmailAddress, isSchedulerBookingInTransaction } from "./schedulers/booking";
 import { rescheduleSchedulerCopy } from "./schedulers/reschedule";
 import { CANCELLATION_REQUEST } from "./voice";
 
@@ -30,7 +30,7 @@ type BookingInput = {
   timezone: string;
   contactPhone: string;
   contactName?: string;
-  /** The person's email address, which a service that books in a scheduler may need. */
+  /** The person's email address, which a service that books in a scheduler may need. Kept on a contact that has none. */
   contactEmail?: string;
   sourceChannel: string;
   preferredStaffId?: string;
@@ -241,7 +241,8 @@ export async function bookAppointment(
     const reference = selectedReference;
     const startsAt = reference.startsAt;
     const endsAt = reference.endsAt;
-    const { contact, created: contactCreated } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName });
+    const email = input.contactEmail?.trim();
+    const { contact, created: contactCreated } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName, email: email && isPlainEmailAddress(email) ? email : undefined, sourceChannel: input.sourceChannel });
     const contactId = contact.id;
     await recordSmsConsentAnswerInTransaction(tx, { businessId: input.businessId, contactId, phone: input.contactPhone, contact, answer: input.smsConsent, source: "appointment_booking" });
     const [appointment] = await tx.insert(appointments).values({

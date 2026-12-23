@@ -172,9 +172,11 @@
     "addDescription": "Una recepcionista nueva empieza con el saludo, las reservas, la transferencia y las instrucciones de otra. Puede cambiarlos en Ajustes de IA.",
     "name": "Nombre",
     "nameHint": "Los visitantes lo ven al elegir con quién hablar, por ejemplo Clínica Kitsilano o Facturación.",
+    "listingNameHint": "Los visitantes lo ven al elegir con quién hablar, por ejemplo 42 Aspen Crescent.",
     "nameRequired": "Póngale un nombre a la recepcionista.",
     "description": "En qué ayuda",
     "descriptionHint": "Una línea bajo su nombre, por ejemplo Citas en nuestra clínica de West 4th.",
+    "listingDescriptionHint": "Una línea bajo su nombre, por ejemplo Casa familiar de 4 dormitorios, puertas abiertas el sábado de 14 a 16 h.",
     "optional": "(opcional)",
     "required": "(obligatorio)",
     "location": {

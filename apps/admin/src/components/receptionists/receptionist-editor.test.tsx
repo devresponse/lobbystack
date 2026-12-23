@@ -417,6 +417,14 @@ describe("a listing", () => {
     expect(screen.queryByLabelText("About this location")).toBeNull();
   });
 
+  it("gives a home's examples for its name, what it helps with and its page address, not a clinic's", () => {
+    renderEditor({ listings: true, receptionists: [FRONT_DESK], businessSlug: "homes" });
+    expect(screen.getByText("Visitors see it when they choose who to talk to, such as 42 Aspen Crescent.")).toBeTruthy();
+    expect(screen.getByText("One line under its name, such as 4-bedroom family home, open house Saturday 2 to 4.")).toBeTruthy();
+    expect(field("Page address").placeholder).toBe("42-aspen-crescent");
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/clinic|kitsilano/i);
+  });
+
   it("won't add a listing without its address, and says so on the street until it has one", async () => {
     const { save } = renderEditor({ listings: true, defaultCountry: "CA" });
     await userEvent.type(field("Name"), "22 Other Road");

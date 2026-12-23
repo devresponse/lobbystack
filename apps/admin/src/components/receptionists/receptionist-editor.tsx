@@ -157,7 +157,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
             <Field data-invalid={nameMissing || undefined}>
               <FieldContent>
                 <FieldLabel htmlFor={ids.name}>{t("editor.name")}</FieldLabel>
-                <FieldDescription>{t("editor.nameHint")}</FieldDescription>
+                <FieldDescription>{t(listings ? "editor.listingNameHint" : "editor.nameHint")}</FieldDescription>
               </FieldContent>
               <Input id={ids.name} maxLength={RECEPTIONIST_NAME_MAX_LENGTH} value={values.name} onChange={(event) => change("name", event.target.value)} aria-invalid={nameMissing || undefined} aria-describedby={nameMissing ? `${ids.name}-error` : undefined} />
               {nameMissing ? <FieldError id={`${ids.name}-error`}>{t("editor.nameRequired")}</FieldError> : null}
@@ -165,7 +165,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
             <Field>
               <FieldContent>
                 <FieldLabel htmlFor={ids.description}>{t("editor.description")}</FieldLabel>
-                <FieldDescription>{t("editor.descriptionHint")}</FieldDescription>
+                <FieldDescription>{t(listings ? "editor.listingDescriptionHint" : "editor.descriptionHint")}</FieldDescription>
               </FieldContent>
               <Textarea id={ids.description} className="min-h-16" maxLength={RECEPTIONIST_DESCRIPTION_MAX_LENGTH} value={values.description} onChange={(event) => change("description", event.target.value)} />
             </Field>
@@ -188,7 +188,7 @@ export function ReceptionistEditor({ open, onOpenChange, editing, receptionists,
               </FieldContent>
               <div className="flex min-w-0 items-center gap-1 text-sm">
                 <span className="flex-none text-muted-foreground" dir="ltr">/profile/{businessSlug}/</span>
-                <Input id={ids.handle} dir="ltr" disabled={isDefault} maxLength={RECEPTIONIST_HANDLE_MAX_LENGTH} value={values.handle} placeholder={isDefault ? "" : "kitsilano"} onChange={(event) => change("handle", event.target.value)} aria-invalid={handleInvalid || undefined} aria-describedby={handleInvalid ? `${ids.handle}-error` : undefined} />
+                <Input id={ids.handle} dir="ltr" disabled={isDefault} maxLength={RECEPTIONIST_HANDLE_MAX_LENGTH} value={values.handle} placeholder={isDefault ? "" : listings ? "42-aspen-crescent" : "kitsilano"} onChange={(event) => change("handle", event.target.value)} aria-invalid={handleInvalid || undefined} aria-describedby={handleInvalid ? `${ids.handle}-error` : undefined} />
               </div>
               {handleInvalid ? <FieldError id={`${ids.handle}-error`}>{t("editor.handleInvalid")}</FieldError> : null}
             </Field>

@@ -26,6 +26,7 @@ beforeEach(() => { vi.stubGlobal("localStorage", { getItem: () => "en", setItem:
 afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 const owner: Business = { businessId: "maple", name: "Maple Strata", slug: "maple", role: "business_owner", active: true, timezone: "America/Vancouver" };
+const other: Business = { ...owner, businessId: "cedar", name: "Cedar Strata", slug: "cedar" };
 const saved = (values: Partial<PackageDetail>): PackageDetail => ({
   id: "p1", name: "Move-in package", offerWhen: "When someone asks about move-in day", status: "active", audience: "all", receptionistIds: [], itemCount: 1, sentCount: 0, createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null,
   emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}, here it is.", emailTranslations: {}, linkDays: 30, attachFiles: false, chatLink: true, revision: 3,
@@ -42,6 +43,8 @@ type SetupOptions = {
   settingsLater?: Partial<PackageSettings>;
   /** The server refuses every request of this method with this code. */
   refusal?: { method: string; status: number; code: string };
+  /** Asking for the package again fails. */
+  lost?: boolean;
   /** The deployment answers texts. */
   textReplies?: boolean;
 };
@@ -58,7 +61,7 @@ async function setup(found: PackageDetail, options: SetupOptions = {}) {
     if (url.startsWith("/api/receptionists/choices")) return Response.json({ receptionists: [] });
     if (options.refusal && init?.method === options.refusal.method) return Response.json({ error: "Refused.", code: options.refusal.code }, { status: options.refusal.status });
     if (url.startsWith("/api/package-settings")) return Response.json({ settings: { ...complete, ...options.settings, ...options.settingsLater } });
-    if (url.startsWith("/api/packages/p1?") && !init?.method) return Response.json({ package: found });
+    if (url.startsWith("/api/packages/p1?") && !init?.method) return options.lost || url.includes("cedar") ? Response.json({ error: "Not found.", code: "not_found" }, { status: 404 }) : Response.json({ package: found });
     if (init?.method === "PATCH") {
       await options.patched;
       const patch = JSON.parse(String(init.body)) as Partial<PackageDetail>;
@@ -80,7 +83,7 @@ async function setup(found: PackageDetail, options: SetupOptions = {}) {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
   };
-  return { sent, arrives };
+  return { sent, arrives, client };
 }
 
 // By the name a screen reader gives: the red asterisk after a required label is drawn only, not read.
@@ -150,20 +153,45 @@ describe("the draft in the editor", () => {
     const save = () => screen.getAllByRole("button", { name: en.actions.save })[0] as HTMLButtonElement;
     const listed = () => screen.queryAllByRole("textbox", { name: /^Name of item/ }).map((input) => (input as HTMLInputElement).value);
 
-    it("is added once its fields are left, by a click elsewhere or by Enter, and not on the way from one to the other", async () => {
+    it("is added by Enter, and stays in its fields when they are left, so the button pressed next doesn't move away", async () => {
       await setup(saved({}));
       await userEvent.type(address(), "https://maple.example/elevator");
-      await userEvent.click(name());
-      expect(listed()).toEqual(["Building rules"]);
-      // A window in front takes the focus too, with the field still the one to type in.
-      fireEvent.blur(address());
-      expect(listed()).toEqual(["Building rules"]);
       await userEvent.type(name(), "Elevator");
       await userEvent.click(nameField());
+      expect(listed()).toEqual(["Building rules"]);
+      expect([name().value, address().value]).toEqual(["Elevator", "https://maple.example/elevator"]);
+      await userEvent.type(address(), "{Enter}");
       expect(listed()).toEqual(["Building rules", "Elevator"]);
       expect([name().value, address().value]).toEqual(["", ""]);
-      await userEvent.type(address(), "https://maple.example/parking{Enter}");
-      expect(listed()).toEqual(["Building rules", "Elevator", "https://maple.example/parking"]);
+    });
+
+    it("takes a place in the list, as an upload under way does, so a save never holds more than a package can", async () => {
+      let finish!: (objectId: string) => void;
+      upload.mockImplementation(() => new Promise<string>((resolve) => { finish = resolve; }));
+      await setup(saved({ items: Array.from({ length: 9 }, (_, index) => ({ id: `i${index}`, position: index, displayName: `Page ${index + 1}`, kind: "link", url: "https://maple.example/page", file: null })) as PackageDetail["items"] }));
+      const uploads = () => screen.getByRole("button", { name: en.editor.upload }) as HTMLButtonElement;
+      await userEvent.upload(document.querySelector<HTMLInputElement>("input[type=file]")!, new File(["%PDF"], "Bylaws.pdf", { type: "application/pdf" }));
+      expect([name().disabled, address().disabled]).toEqual([true, true]);
+      await act(async () => { finish("o1"); });
+      expect(listed()).toHaveLength(10);
+      expect([name().disabled, address().disabled, uploads().disabled]).toEqual([true, true, true]);
+      await userEvent.click(screen.getByRole("button", { name: "Remove Bylaws" }));
+      expect([address().disabled, uploads().disabled]).toEqual([false, false]);
+      await userEvent.type(address(), "https://maple.example/parking");
+      expect(uploads().disabled).toBe(true);
+      await userEvent.type(address(), "{Enter}");
+      expect(listed()).toHaveLength(10);
+    });
+
+    it("is what an empty package holds, so a save of it alone marks nothing", async () => {
+      let answer!: () => void;
+      const { sent } = await setup(saved({ status: "draft", items: [], issues: ["no_items"] }), { patched: new Promise<void>((resolve) => { answer = resolve; }) });
+      await userEvent.type(address(), "https://maple.example/parking");
+      await userEvent.click(save());
+      await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+      expect(screen.queryByTestId("package-issues")).toBeNull();
+      expect(screen.queryByRole("alert")).toBeNull();
+      await act(async () => { answer(); });
     });
 
     it("counts as a change, and is saved with the rest when Save is pressed straight from its field", async () => {
@@ -177,18 +205,19 @@ describe("the draft in the editor", () => {
       await waitFor(() => expect(address().value).toBe(""));
     });
 
-    it("says at once what's wrong with its address, and keeps the package from being saved until it's put right", async () => {
+    it.each([["Save", () => userEvent.click(save()), 1], ["Enter", () => userEvent.type(address(), "{Enter}"), 0]] as const)("says what's wrong with its address at %s, and keeps the package from being saved until it's put right", async (_name, press, toasts) => {
       const { sent } = await setup(saved({}));
       await userEvent.type(address(), "maple.example/parking");
+      await userEvent.click(nameField());
       expect(screen.queryByRole("alert")).toBeNull();
-      await userEvent.tab();
-      await userEvent.tab();
+      await press();
       const message = screen.getByRole("alert");
       expect(message.textContent).toBe(en.errors.url);
       expect(address().getAttribute("aria-invalid")).toBe("true");
       expect(address().getAttribute("aria-describedby")).toBe(message.id);
+      expect(toast.error).toHaveBeenCalledTimes(toasts);
       await userEvent.click(save());
-      expect(toast.error).toHaveBeenCalledExactlyOnceWith(en.errors.fixToSave);
+      expect(toast.error).toHaveBeenLastCalledWith(en.errors.fixToSave);
       await waitFor(() => expect(document.activeElement).toBe(address()));
       expect(sent("PATCH")).toHaveLength(0);
       await userEvent.clear(address());
@@ -316,6 +345,28 @@ describe("leaving with changes that aren't saved", () => {
     expect(browser.back()).toBe(false);
     await userEvent.click(allPackages());
     expect(testNavigation.router.push).toHaveBeenCalledExactlyOnceWith("/agent/packages");
+  });
+
+  it("lets the browser's Back go once another business is chosen, where the package isn't on the page any more", async () => {
+    const browser = fakeBrowserNavigation();
+    const { client } = await setup(saved({}));
+    await userEvent.type(nameField(), " 2027");
+    await act(async () => { client.setQueryData(["businesses"], { businesses: [{ ...owner, active: false }, other] }); });
+    expect(await screen.findByText(en.page.unavailable)).toBeTruthy();
+    let held = true;
+    act(() => { held = browser.back(); });
+    expect(held).toBe(false);
+  });
+
+  it("keeps the changes on the page when asking for the package again fails", async () => {
+    const browser = fakeBrowserNavigation();
+    const { client } = await setup(saved({}), { lost: true });
+    await userEvent.type(nameField(), " 2027");
+    await act(async () => { await client.invalidateQueries({ queryKey: ["packages", "maple", "package", "p1"] }); });
+    await waitFor(() => expect(client.getQueryState(["packages", "maple", "package", "p1"])!.status).toBe("error"));
+    expect(nameField().value).toBe("Move-in package 2027");
+    act(() => { expect(browser.back()).toBe(true); });
+    await answer(surveys.leave.stay);
   });
 });
 

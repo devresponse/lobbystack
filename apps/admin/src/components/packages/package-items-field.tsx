@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowDown, ArrowUp, FileText, Link2, Plus, Trash2, Upload } from "lucide-react";
-import { useId, useRef, useState, type FocusEvent } from "react";
+import { useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -57,9 +57,11 @@ export const newItemKey = () => `new-${(nextKey += 1)}`;
 // editor marks the list (after a click of Save, Switch on or Send a test finds
 // no items or an item without a name, or a save refused for one), it is drawn
 // in red, and describedBy names the message the editor shows under it; an item
-// without a name is then marked on its own. A typed link is added once its
-// fields are left, and a save counts it before that. onWrongLink has the
-// editor mark an address that can't be added, on its field.
+// without a name is then marked on its own. A typed link is added by Enter or
+// its button, and counts as one of the items before that, so a save takes it
+// too. Leaving its fields adds nothing: the list would grow, and the button
+// pressed next move away from under the pointer. onWrongLink has the editor
+// mark an address that can't be added, on its field.
 type Props = { businessId: string; items: DraftItem[]; onChange: (update: (items: DraftItem[]) => DraftItem[]) => void; link: TypedLink; onLink: (link: TypedLink) => void; onWrongLink: () => void; disabled: boolean; invalid?: boolean; describedBy?: string | undefined };
 
 export function PackageItemsField({ businessId, items, onChange, link, onLink, onWrongLink, disabled, invalid = false, describedBy }: Props) {
@@ -68,7 +70,9 @@ export function PackageItemsField({ businessId, items, onChange, link, onLink, o
   const id = useId();
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
-  const full = items.length >= INFO_PACKAGE_MAX_ITEMS;
+  // An upload under way and a typed link each take a place.
+  const typed = link.url.trim() !== "";
+  const full = items.length + Number(uploading) >= INFO_PACKAGE_MAX_ITEMS;
   const wrongLink = invalid && linkRefused(link.url);
   const wrongList = invalid && !wrongLink;
 
@@ -99,15 +103,11 @@ export function PackageItemsField({ businessId, items, onChange, link, onLink, o
   };
 
   const addLink = () => {
-    if (!link.url.trim()) return;
+    if (!typed) return;
     if (linkRefused(link.url)) { onWrongLink(); return; }
     const added: DraftItem = { key: newItemKey(), kind: "link", ...linkItem(link) };
     onChange((current) => [...current, added]);
     onLink(NO_LINK);
-  };
-  // Neither a move to the link's own name nor another window in front, which leaves the field active, leaves its fields.
-  const onLeaveLink = ({ currentTarget, relatedTarget }: FocusEvent<HTMLDivElement>) => {
-    if (![relatedTarget, document.activeElement].some((element) => currentTarget.contains(element))) addLink();
   };
 
   return (
@@ -133,11 +133,11 @@ export function PackageItemsField({ businessId, items, onChange, link, onLink, o
       {disabled ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <input accept={ACCEPT} aria-hidden className="sr-only" id={`${id}-file`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} ref={fileInput} tabIndex={-1} type="file" />
-          <Button aria-describedby={items.length ? undefined : describedBy} disabled={uploading || full} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
-          <div className="flex flex-1 flex-col gap-2 sm:flex-row" onBlur={onLeaveLink}>
+          <Button aria-describedby={items.length ? undefined : describedBy} disabled={uploading || items.length + Number(typed) >= INFO_PACKAGE_MAX_ITEMS} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
+          <div className="flex flex-1 flex-col gap-2 sm:flex-row">
             <Input aria-label={t("editor.linkName")} disabled={full} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => onLink({ ...link, name: event.target.value })} placeholder={t("editor.linkName")} value={link.name} />
             <Input aria-describedby={wrongLink ? describedBy : undefined} aria-invalid={wrongLink || undefined} aria-label={t("editor.linkUrl")} disabled={full} onChange={(event) => onLink({ ...link, url: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") addLink(); }} placeholder="https://" type="url" value={link.url} />
-            <Button disabled={full || !link.url.trim()} onClick={addLink} type="button" variant="outline"><Plus data-icon="inline-start" />{t("editor.addLink")}</Button>
+            <Button disabled={full || !typed} onClick={addLink} type="button" variant="outline"><Plus data-icon="inline-start" />{t("editor.addLink")}</Button>
           </div>
         </div>
       )}

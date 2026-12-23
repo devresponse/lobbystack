@@ -31,7 +31,7 @@ export function missingSettings(settings: SavedSettings): RequiredSetting[] {
   return settings.saved ? REQUIRED_SETTINGS.filter((name) => !settings[name].trim()) : [...REQUIRED_SETTINGS];
 }
 
-type DraftLike = { emailSubject: string; items: readonly unknown[]; audience: InfoPackageAudience; receptionistIds: readonly string[] };
+type DraftLike = { emailSubject: string; items: readonly unknown[]; link?: { url: string }; audience: InfoPackageAudience; receptionistIds: readonly string[] };
 
 const ORDER: readonly PackageIssue[] = ["no_items", "no_subject", "no_receptionists", "settings_incomplete"];
 
@@ -43,7 +43,7 @@ const ORDER: readonly PackageIssue[] = ["no_items", "no_subject", "no_receptioni
  */
 export function draftIssues(draft: DraftLike, settings: SavedSettings | undefined, savedIssues: readonly PackageIssue[]): PackageIssue[] {
   const found = new Set<PackageIssue>(savedIssues.filter((issue) => !ORDER.includes(issue)));
-  if (!draft.items.length) found.add("no_items");
+  if (!draft.items.length && !draft.link?.url.trim()) found.add("no_items");
   if (!draft.emailSubject.trim()) found.add("no_subject");
   if (draft.audience === "selected" && !draft.receptionistIds.length) found.add("no_receptionists");
   if (settings ? missingSettings(settings).length > 0 : savedIssues.includes("settings_incomplete")) found.add("settings_incomplete");

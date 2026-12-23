@@ -159,7 +159,8 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
     showIssues();
   };
   const dirty = useMemo(() => Boolean(editing && !sameContent(editing.draft, draftOf(editing.base))), [editing]);
-  const leave = useSurveyLeaveGuard(dirty);
+  // Another business chosen in the sidebar has no such package: with the editor gone, there is no question to ask.
+  const leave = useSurveyLeaveGuard(dirty && Boolean(saved));
 
   const refresh = async (next: PackageDetail) => {
     queryClient.setQueryData(packageQueryKey(businessId, packageId), { package: next });
@@ -202,7 +203,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
   // The first copy becomes the draft just after it renders, so until then the page is still loading.
   if (businesses.isLoading || (businessId && (query.isPending || (saved && !editing)))) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("editor.loading")}</p></PageSurface>;
   if (!businessId) return <PageSurface title={title}><p className="text-sm text-muted-foreground">{t("agent:empty.description")}</p></PageSurface>;
-  if (query.isError || !saved || !editing) return <PageSurface title={title}><p className="text-sm text-destructive">{packageErrorMessage(query.error, t, "page.unavailable")}</p></PageSurface>;
+  if (!saved || !editing) return <PageSurface title={title}><p className="text-sm text-destructive">{packageErrorMessage(query.error, t, "page.unavailable")}</p></PageSurface>;
   const { draft } = editing;
   const editable = canManage && saved.status !== "archived";
   const fieldsLocked = !editable || save.isPending;

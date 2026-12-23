@@ -15,18 +15,18 @@ afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); client
 
 const appointment = { startsAt: "2026-09-02T15:00:00Z", endsAt: "2026-09-02T15:30:00Z", timezone: "UTC", status: "confirmed", sourceChannel: "web_chat", serviceName: "Consultation", staffName: "Sam" };
 
-function renderDetail(preferredLocale: string, calendarSyncStates: string[] = [], smsConsentStatus: string | null = null, { packages = false, role = "business_owner" } = {}) {
+function renderDetail(preferredLocale: string, calendarSyncStates: string[] = [], smsConsentStatus: string | null = null, { packages = false, role = "business_owner", whatsapp = false, blockedAt = null as string | null } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", name: "Business", active: true, role }] });
   vi.stubGlobal("fetch", vi.fn(async () => Response.json({
-    contact: { id: "contact", legacyConvexId: null, name: "Ana", phone: "+14155550100", email: null, timezone: null, preferredLocale, smsConsentStatus, smsConsentUpdatedAt: null, smsConsentSource: null, operatorBlockedAt: null, createdAt: "2026-09-01T12:00:00Z" },
+    contact: { id: "contact", legacyConvexId: null, name: "Ana", phone: "+14155550100", email: null, timezone: null, preferredLocale, smsConsentStatus, smsConsentUpdatedAt: null, smsConsentSource: null, operatorBlockedAt: blockedAt, createdAt: "2026-09-01T12:00:00Z" },
     calls: [],
     messages: [],
     appointments: calendarSyncStates.map((calendarSyncState, index) => ({ ...appointment, id: `appointment-${index}`, calendarSyncState })),
     activityCounts: { calls: 0, messages: 0, appointments: calendarSyncStates.length, conversations: 0 },
   })));
-  render(<QueryClientProvider client={client}><LiveContactDetailSurface contactId="contact" packages={packages} /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveContactDetailSurface contactId="contact" packages={packages} whatsapp={whatsapp} /></QueryClientProvider>);
 }
 
 describe("contact detail preferred language", () => {
@@ -180,6 +180,19 @@ describe("contact detail activity", () => {
     const link = (callId: string) => container.querySelector<HTMLElement>(`a[href="/calls/${callId}"]`)!;
     expect(within(link("archived-call")).getByText("detail.activity.callArchived")).toBeTruthy();
     expect(within(link("listed-call")).queryByText("detail.activity.callArchived")).toBeNull();
+  });
+});
+
+describe("contact detail blocking", () => {
+  it.each([[false, "blockDescription", "unblockDescription"], [true, "blockDescriptionWhatsapp", "unblockDescriptionWhatsapp"]])("names WhatsApp only where the deployment answers it: %s", async (whatsapp, block, unblock) => {
+    language.current = "en";
+    for (const [blockedAt, action, description] of [[null, "blockAction", block], ["2026-10-30T06:30:00Z", "unblockAction", unblock]] as const) {
+      renderDetail("en", [], null, { whatsapp, blockedAt });
+      await userEvent.click(await screen.findByRole("button", { name: "table.actions.moreOptions" }));
+      await userEvent.click(await screen.findByRole("menuitem", { name: `detail.blocking.${action}` }));
+      expect(within(await screen.findByRole("alertdialog")).getByText(`detail.blocking.${description}`)).toBeTruthy();
+      cleanup();
+    }
   });
 });
 

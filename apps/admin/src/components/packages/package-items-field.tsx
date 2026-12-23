@@ -132,7 +132,7 @@ export function PackageItemsField({ businessId, items, onChange, link, onLink, o
       ) : <p className={cn("rounded-lg border border-dashed p-4 text-sm", wrongList ? "border-destructive text-destructive" : "text-muted-foreground")}>{t("editor.noItems")}</p>}
       {disabled ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <input accept={ACCEPT} className="sr-only" id={`${id}-file`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} ref={fileInput} type="file" />
+          <input accept={ACCEPT} aria-hidden className="sr-only" id={`${id}-file`} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} ref={fileInput} tabIndex={-1} type="file" />
           <Button aria-describedby={items.length ? undefined : describedBy} disabled={uploading || full} onClick={() => fileInput.current?.click()} type="button" variant="outline"><Upload data-icon="inline-start" />{t(uploading ? "editor.uploading" : "editor.upload")}</Button>
           <div className="flex flex-1 flex-col gap-2 sm:flex-row" onBlur={onLeaveLink}>
             <Input aria-label={t("editor.linkName")} disabled={full} maxLength={INFO_PACKAGE_ITEM_NAME_MAX_LENGTH} onChange={(event) => onLink({ ...link, name: event.target.value })} placeholder={t("editor.linkName")} value={link.name} />

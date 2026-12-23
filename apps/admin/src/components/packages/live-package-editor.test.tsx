@@ -117,6 +117,14 @@ describe("the draft in the editor", () => {
     expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 4, name: "Welcome kit" });
   });
 
+  it("gives the keyboard and a screen reader one way to choose a file, the button", async () => {
+    await setup(saved({}));
+    screen.getByRole("button", { name: "Remove Building rules" }).focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.editor.upload }));
+    expect(document.querySelector("input[type=file]")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("adds a file that finishes uploading to the changes made while it uploaded", async () => {
     let finish!: (objectId: string) => void;
     upload.mockImplementation(() => new Promise<string>((resolve) => { finish = resolve; }));

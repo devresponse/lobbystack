@@ -63,6 +63,15 @@ describe("the Sent log", () => {
     expect(within(row).getByText("Dec 6, 2026, 11:30 AM")).toBeTruthy();
   });
 
+  it("wraps a date and a count of downloads in their own columns, so neither prints over the next one", async () => {
+    await setup();
+    for (const words of ["Dec 6, 2026, 11:30 AM", "2 downloads"]) {
+      const cell = screen.getByText(words).className.split(" ");
+      expect(cell).toContain("whitespace-normal");
+      expect(cell).not.toContain("whitespace-nowrap");
+    }
+  });
+
   it("tells a bounce for good from a passing one, and an email the service held back from an unsubscribe", async () => {
     await setup({ pages: [{ deliveries: [
       delivery({ id: "d1", status: "bounced", statusReason: "permanent" }),

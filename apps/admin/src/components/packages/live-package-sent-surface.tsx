@@ -155,12 +155,12 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
     <TableCard>
       <Table className="w-full min-w-[60rem] table-fixed">
         <colgroup>
-          <col className="w-[15%]" />
+          <col className="w-[13%]" />
+          <col className="w-[18%]" />
           <col className="w-[20%]" />
-          <col className="w-[22%]" />
           <col className="w-[16%]" />
-          <col className="w-[15%]" />
-          <col className="w-[12%]" />
+          <col className="w-[19%]" />
+          <col className="w-[14%]" />
           {canAct ? <col className="w-14" /> : null}
         </colgroup>
         <TableHeader>
@@ -177,7 +177,7 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
         <TableBody>
           {rows.length ? rows.map((row) => (
             <TableRow className="h-14" data-delivery={row.id} key={row.id}>
-              <TableCell className="text-sm tabular-nums">{when(row.sentAt ?? row.createdAt)}</TableCell>
+              <TableCell className="text-sm whitespace-normal tabular-nums">{when(row.sentAt ?? row.createdAt)}</TableCell>
               <TableCell className="max-w-0">
                 <Link className="block truncate font-medium underline-offset-4 hover:underline" href={packageEditorPath(row.packageId)} title={row.packageName}>{row.packageName}</Link>
               </TableCell>
@@ -201,7 +201,7 @@ function SentTable({ rows, canAct, busyId, timeZone, empty, onAction }: TablePro
                   {row.linkState === "on" || row.status === "requested" ? null : <span className="text-xs text-muted-foreground">{t(row.linkState === "off" ? "sent.linkOff" : "sent.linkExpired")}</span>}
                 </div>
               </TableCell>
-              <TableCell className="text-sm tabular-nums">{row.status === "requested" ? "—" : t("sent.downloads", { count: row.downloads })}</TableCell>
+              <TableCell className="text-sm whitespace-normal tabular-nums">{row.status === "requested" ? "—" : t("sent.downloads", { count: row.downloads })}</TableCell>
               {canAct ? <TableCell className="text-right"><SentRowMenu busy={busyId === row.id} onAction={(action) => onAction(row, action)} row={row} /></TableCell> : null}
             </TableRow>
           )) : (

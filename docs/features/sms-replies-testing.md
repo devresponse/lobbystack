@@ -95,7 +95,7 @@ It plays 21 of the 25 above, which hold on both channels, and seven of its own (
 
 ## Read the results
 
-Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments, web addresses taken out, the answer about texts saved with it, passed to the team.
+Each run prints PASS or FAIL with its scenario, how many texts it sent, what it booked, the tools the model called for each text and what failed, and then the conversation. It names the packages whose link it texted and the addresses it emailed. A reply shows what the reply cleaner did to it: the AI label added, the package links it ends with, cut to fit 4 segments (6 with one package's link, 8 with more), web addresses taken out, the answer about texts saved with it, passed to the team.
 
 The summary gives each scenario's passes, then for all the replies: how many got the AI label because the model didn't say it was an AI, how many package links were texted, how many were cut, how many web addresses the model made up, how many answers about texts were saved, and the average time a text took. Since fork PR #361 the label is in the reply's language, so a French conversation's is French though the demo clinic is set up in English. A count above zero is still worth a look: it counts first replies in which the model didn't say it's an AI itself. The exit code is 1 when any run failed.
 

@@ -22471,7 +22471,8 @@
           "duration_minutes": {
             "type": "integer",
             "minimum": -9007199254740991,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "The length set on the service. A service that books in a connected scheduler takes its event type's length there instead, as each ends_at from GET /availability shows."
           },
           "active": {
             "type": "boolean",

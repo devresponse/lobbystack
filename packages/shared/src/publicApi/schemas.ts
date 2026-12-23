@@ -1014,7 +1014,7 @@ export const apiServiceSchema = z.object({
   name: z.string(),
   slug: z.string().describe("A short name no other service of the business uses."),
   description: z.string().nullable(),
-  duration_minutes: z.number().int(),
+  duration_minutes: z.number().int().describe("The length set on the service. A service that books in a connected scheduler takes its event type's length there instead, as each ends_at from GET /availability shows."),
   active: z.boolean().describe("Only active services can be booked. GET /services lists the others only with include_inactive=true."),
   staff_ids: z.array(id).describe("The staff members who take this service. Empty means every active staff member does."),
   created_at: timestamp,

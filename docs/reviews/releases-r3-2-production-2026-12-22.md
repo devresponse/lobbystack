@@ -37,6 +37,7 @@ No setting has to be added before either upgrade. The new ones for the queues ([
 - **Ten reviewers, a part each.** AI reviewers who hadn't written the code took the data, info packages, booking, listings, messages, calls, money, the API, security, and the screens as an owner, a visitor and a customer meet them. Each worked on a copy of its own, with a database that `releases/r3`'s own code had filled and this release had upgraded, and showed most faults by running them.
 - **Two rounds of fixes.** Fork PR #381 fixes what reaches people on the day of the upgrade, and fork PR #382 what the switches would have opened, with the screens' faults. Each fix has a test that failed before it.
 - **A second look.** Five more reviewers, new to it all, looked only at the fixes and tried the upgrade again. Then every changed screen was opened in a browser, at a laptop's size and a phone's.
+- **A third look.** One more reviewer, new to it all, read the ten commits that settled the second look, took seven of their fixes out to see the tests fail, and read this page.
 - **What it can't show.** OpenAI, Twilio, Resend, Polar, Stripe, Google, Microsoft, Cal.com and Calendly were stand-ins, and the browser was Chromium.
 
 ## Know what was found
@@ -76,7 +77,9 @@ Fork PR #382 fixed these before anyone switches them on:
 
 ### Look again at the fixes
 
-The second look brought 23 more notes, none of which stops the upgrade, and all are settled in fork PR #382. The ones that mattered: a scheduler that never answers could hold up every business's live updates and alerts; a reply beside a package's link could take six text segments; a booking that went through could be told as failed; and, on a small phone, the new dialogs' buttons fell off the screen. Two of the notes corrected advice that the first fixes had given.
+The second look brought 23 more notes, none of which stops the upgrade, and all are settled in fork PR #382. The ones that mattered: a scheduler that never answers could hold up every business's live updates and alerts; a booking confirmed beside a package's link could lose its day and time; a booking that went through could be told as failed; and, on a small phone, the new dialogs' buttons fell off the screen. Two of the notes corrected advice that the first fixes had given.
+
+The third look found nothing that stops the merge, and nine small things. Eight are settled in the same pull request. The ones that mattered: a visit moved or cancelled just before the text AI failed could be told at the wrong hour; and a second person booked in Cal.com or Calendly at a time another host held was cancelled there again, although the dialog told owners how to avoid it. One stays, since nothing is lost: a booking refused while a slow search beside it still ran is told as one that may still go through.
 
 ### Know what held
 
@@ -91,7 +94,7 @@ The second look brought 23 more notes, none of which stops the upgrade, and all 
 | Trial | Result |
 | --- | --- |
 | From `releases/r3`, on 47 businesses with 251,203 contacts, 503,126 calls and 1.5 million messages, while the old **Contacts** page read for 8 s at a time | 25, 25 and 27 s, with one migration tried again each time. Before the fix, 3 of 3 stopped halfway |
-| From `releases/r3.1`, on two small databases, one with 11,203 contacts and 20,778 calls | 6 and 6.5 s |
+| From `releases/r3.1`, on two small databases, one with 11,203 contacts and 20,778 calls | 6 to 7 s |
 | Under live traffic, 22 upgrades of a small database | None stopped, 16 deadlocks each tried again, and none of the old version's 39,165 operations was lost |
 | With a table held for longer than the ten tries | Stops with its reason in the last line, and the next run finishes |
 | Killed at 14 moments, and two at the same time | The next run is right |
@@ -160,7 +163,7 @@ One at a time, on a test deployment first, and never two on the same day. Each n
 | --- | --- |
 | `AI_TEXT_REPLIES_ENABLED` | `pnpm text:eval` with the deployment's text model, then one business on its own Canadian number ([switch it on](../roadmap/sms-ai-replies.md#switch-it-on-once-its-built)) |
 | `PACKAGES_ENABLED` | The Resend webhook with its secret, or bounces go unseen, a test email, a file downloaded from the S3 bucket, and `pnpm voice:eval --scenario packages`, with and without `--browser` ([switch it on](../features/info-packages.md#switch-info-packages-on)) |
-| `MICROSOFT_*`, `CALCOM_*`, `CALENDLY_*` | A booking, a move and a cancellation on a sandbox account of each, from a call, a chat and the API ([set each up](../features/calendar-integrations.md#set-up-outlook)) |
+| `MICROSOFT_*`, `CALCOM_*`, `CALENDLY_*` | A booking, a move and a cancellation on a sandbox account of each, from a call, a chat and the API ([set each up](../features/calendar-integrations.md#set-up-outlook)). Until two people can be booked at the same time, a business whose people work side by side offers fewer times than it has ([decide this first](../project/open-items.md#decide-these)) |
 | `AI_WHATSAPP_REPLIES_ENABLED` | Twilio's sandbox, then a spare number, `pnpm text:eval --channel whatsapp`, and a privacy policy that names WhatsApp ([set it up](../features/whatsapp.md#set-it-up)) |
 
 ## Know what's left
@@ -170,4 +173,4 @@ None of these blocks the deploy. Each is in the [open items](../project/open-ite
 - **Questions for the maintainer** ([decide these](../project/open-items.md#decide-these)): whether RealInfoBot's one number speaks for every home; where its appointment texts take a mailing address from; whether the text allowances grow, now that appointment texts are longer; how many packages a RealInfoBot pack allows; whether a program may save an address given for one package; and whether an assistant connected before may use what a release adds to its permission.
 - **Untried for real:** Outlook, Cal.com, Calendly and WhatsApp on real accounts, and the changed screens in Safari, in Firefox and on an iPhone ([test these](../project/open-items.md#test-these)).
 - **Older than the release:** a text's words and number are kept for ever ([encrypt conversations](../roadmap/conversation-encryption.md)), deleting a very large business takes minutes, and the worker says it is ready while Redis is away.
-- **Smaller gaps of the new features:** the job that takes a booking to its scheduler shares the `default` queue, two hosts of one event type can't be booked for the same time, and Zapier and Make can't send the email address that Calendly needs ([API gaps](../reference/api-gaps.md)).
+- **Smaller gaps of the new features:** the job that takes a booking to its scheduler shares the `default` queue, two people can't be booked in a scheduler at the same time, and Zapier and Make can't send the email address that Calendly needs ([API gaps](../reference/api-gaps.md)).

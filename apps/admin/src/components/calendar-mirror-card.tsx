@@ -112,7 +112,7 @@ export function MirrorCalendarCard({ provider, state, loading, canManage, onOpen
     <div className="mb-8 flex items-center justify-between gap-3"><div className="flex size-10 shrink-0 items-center justify-center"><MirrorLogo provider={provider} /></div><div className="flex items-center gap-2">
       {loading ? <Skeleton className="h-9 w-24 rounded-md" /> : unavailable ? <Button disabled={!canManage} onClick={onOpen} size="sm" type="button" variant="outline" className="text-muted-foreground">{t(`integrations.${key}.unavailable`)}</Button> : <Button disabled={!canManage} onClick={() => connection ? onOpen() : onConnect()} size="sm" type="button" variant="outline" className={connected ? "border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-50 dark:border-emerald-800/60 dark:bg-emerald-950/30 dark:text-emerald-300" : undefined}>{connected ? t("integrations.actions.connected") : syncing ? t("integrations.status.syncing") : connection ? t(`integrations.${key}.reconnect`) : t("integrations.actions.connect")}</Button>}
     </div></div>
-    <div className="flex flex-col gap-1"><h2 className="type-section-title text-lg">{t(`integrations.cards.${key}.title`)}</h2><p className="type-body-muted line-clamp-2">{unavailable ? t(`integrations.${key}.unavailableDescription`) : t(`integrations.cards.${key}.description`)}</p></div>
+    <div className="flex flex-col gap-1"><h2 className="type-section-title text-lg">{t(`integrations.cards.${key}.title`)}</h2><p className="type-body-muted line-clamp-2">{unavailable ? t(`integrations.${key}.unavailableDescription`) : connected && !connection?.selectedCalendarId ? t("integrations.status.noCalendar") : t(`integrations.cards.${key}.description`)}</p></div>
   </li>;
 }
 

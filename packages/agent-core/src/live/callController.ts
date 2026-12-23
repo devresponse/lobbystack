@@ -370,6 +370,8 @@ const PASSCODE_IDLE_MS = 60_000;
 
 // The facts GPT-Live receives when a request fails. Its instructions say what to do then.
 const FAILED_ANSWER = "The backend couldn't complete this request.";
+// For a request given up while an action ran. Nothing stops the action, such as a booking in a slow scheduler.
+const LATE_ANSWER = "The backend couldn't complete this request in time. The booking, change, cancellation or message it was making may still go through, so say the team will confirm it, and don't start another.";
 const CALLER_SPOKE_AGAIN = "The caller spoke again before the call ended, so reply to what they said.";
 // The result that ends the call, sent quietly when GPT-Live already said goodbye to the caller.
 const GOODBYE_ALREADY_SAID = "The call is ending. You already said goodbye, so don't say it again.";
@@ -1540,7 +1542,7 @@ export class LiveCallController {
   private delegationPrompt(): string {
     // The spoken transcript can lag or omit earlier answers, so list them
     // explicitly; otherwise the agent re-answers requests it already handled.
-    const earlier = this.delegations.filter((item) => !item.failed && !item.superseded && !item.endedCall).map((item) => `- ${item.answer}`);
+    const earlier = this.delegations.filter((item) => (!item.failed || item.answer === LATE_ANSWER) && !item.superseded && !item.endedCall).map((item) => `- ${item.answer}`);
     // GPT-Live was asked for its goodbye, and the call ends within seconds.
     const ending = this.wrappingUp?.summary.commands ? this.wrappingUp.reason : undefined;
     return [
@@ -1653,7 +1655,11 @@ export class LiveCallController {
             steps.push(step as unknown as StepLike);
             this.reportProgress(delegationId, revision, steps, step as unknown as StepLike);
           },
-          onToolExecutionEnd: (execution) => { toolMs += execution.toolExecutionMs; },
+          onToolExecutionStart: ({ toolCall }) => { if (ACTION_TOOLS.has(toolCall.toolName)) answer = LATE_ANSWER; },
+          onToolExecutionEnd: ({ toolCall, toolExecutionMs }) => {
+            toolMs += toolExecutionMs;
+            if (ACTION_TOOLS.has(toolCall.toolName)) answer = FAILED_ANSWER;
+          },
         })]);
         tools = result.steps.flatMap((step) => step.toolCalls.map((call) => call.toolName));
         modelSteps = result.steps.length;
@@ -1687,7 +1693,7 @@ export class LiveCallController {
       const superseded = revision < this.latestRevision;
       let sent: string;
       if (superseded) {
-        if (!failed && !ended) this.unheardResults.push(answer);
+        if ((!failed || answer === LATE_ANSWER) && !ended) this.unheardResults.push(answer);
         sent = fitToAppend(`The caller made a newer request before this one finished, so this result is background only: ${answer}`);
         this.send({ type: "session.thinking.append", delegation_id: delegationId, content: sent, event_id: `answer_${delegationId}` }, { kind: "update", delegationId });
       } else if (ended && (this.hangupCancelled || this.pendingHangup?.callerSpoke) && !this.ending) {

@@ -214,6 +214,18 @@ describe("enqueueJob job ids", () => {
     expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
   });
 
+  it.each([
+    // The booking a move replaced, a cancellation, or an appointment the calendar never got.
+    ["calendar.syncAppointment", { appointmentId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f43", action: "cancelReplaced", bookingId: "booking-1" }],
+    // The Twilio IDs of a deleted text's pictures, which only the job still has.
+    ["sms.deleteMedia", { messageSid: "MM00000000000000000000000000000001", mediaSids: ["ME00000000000000000000000000000001"] }],
+  ] as const)("retries %s for hours, since nothing queues it again", async (type, payload) => {
+    const { queue, add } = createQueueStub(queueForJobType[type]);
+    await enqueueJob(queue, { type, businessId: "3f0f8c3e-1f3a-4a9a-8f3e-1f3a4a9a8f3e", payload, idempotencyKey: `${type}:1` });
+    const [, , options] = add.mock.calls[0] as unknown as [string, unknown, Record<string, unknown>];
+    expect(options).toMatchObject({ attempts: 12, backoff: { type: "exponential", delay: 5_000 } });
+  });
+
   it("retries closing a pack's payment page a plan's start closed for longer than the page stays open, so nobody pays on it meanwhile", async () => {
     expect(queueForJobType["billing.closePackCheckout"]).toBe("critical");
     const { queue, add } = createQueueStub("critical");

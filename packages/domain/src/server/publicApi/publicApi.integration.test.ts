@@ -211,7 +211,7 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
 
   it("books only in instant booking mode", async () => {
     const context = { db: worker!.db };
-    const input = { service_id: a.serviceId, starts_at: tomorrowAt(10), contact_phone: "+14165553333", contact_name: "Booker" };
+    const input = { service_id: a.serviceId, starts_at: tomorrowAt(10), contact_phone: "+14165553333", contact_name: "Booker", contact_email: "booker@example.invalid" };
     await admin!.db.update(receptionistProfiles).set({ bookingMode: "request" }).where(eq(receptionistProfiles.businessId, a.businessId));
     await expectApiError(createAppointmentForApi(context, a.caller, input), 409, "booking_requires_confirmation");
     await admin!.db.update(receptionistProfiles).set({ bookingMode: "off" }).where(eq(receptionistProfiles.businessId, a.businessId));
@@ -220,6 +220,7 @@ describe.skipIf(!testUrl)("public API against PostgreSQL with RLS", () => {
     await admin!.db.update(receptionistProfiles).set({ bookingMode: "instant" }).where(eq(receptionistProfiles.businessId, a.businessId));
     const appointment = await createAppointmentForApi(context, a.caller, input);
     expect(apiAppointmentSchema.parse(appointment)).toMatchObject({ status: "confirmed", source: "api", service_id: a.serviceId, contact_phone: "+14165553333" });
+    expect(await getContactForApi(context, a.caller, appointment.contact_id)).toMatchObject({ name: "Booker", email: "booker@example.invalid" });
     const [calendarJob] = await admin!.db.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, a.businessId), eq(outboxMessages.topic, "calendar.syncAppointment"), eq(outboxMessages.aggregateId, appointment.id)));
     expect(calendarJob).toBeDefined();
     const [auditRow] = await admin!.db.select({ payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.entityId, appointment.id), eq(auditLogs.eventType, "api.appointment.booked")));

@@ -431,6 +431,7 @@ export async function getPublicBusinessProfile(context: DomainContext, input: { 
 const NEXT_OPENING_DAYS = 14;
 const NEXT_OPENING_BATCH = 6;
 const NEXT_OPENING_TTL_MS = 5 * 60_000;
+const NEXT_OPENING_RETRY_MS = 60_000;
 const NEXT_OPENING_CACHE_LIMIT = 2_000;
 
 /**
@@ -479,9 +480,9 @@ export async function cachedNextOpening(context: DomainContext, input: Parameter
     for (const [entryKey, entry] of nextOpenings) if (entry.expiresAt <= nowMs) nextOpenings.delete(entryKey);
     if (nextOpenings.size >= NEXT_OPENING_CACHE_LIMIT) nextOpenings.delete(nextOpenings.keys().next().value!);
   }
-  // A failed search shows no next opening and is retried on the next view.
+  // A failed search shows no next opening for a minute: a scheduler that doesn't answer would hold up every view.
   const startsAt = findNextOpening(context, input).catch(() => {
-    nextOpenings.delete(key);
+    nextOpenings.set(key, { expiresAt: Date.now() + NEXT_OPENING_RETRY_MS, startsAt: Promise.resolve(null) });
     return null;
   });
   nextOpenings.set(key, { expiresAt: nowMs + NEXT_OPENING_TTL_MS, startsAt });

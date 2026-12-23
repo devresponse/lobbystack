@@ -1901,6 +1901,7 @@ export async function rescheduleAppointmentForApi(context: DomainContext, caller
       const [existing] = await tx.select({ status: appointments.status, serviceId: appointments.serviceId, staffId: appointments.staffId }).from(appointments).where(and(eq(appointments.businessId, caller.businessId), eq(appointments.id, appointmentId))).limit(1);
       if (!existing) throw notFound("Appointment");
       if (existing.status === "canceled") throw conflict("A cancelled appointment cannot be rescheduled.");
+      if (await schedulerRouteInTransaction(tx, { businessId: caller.businessId, serviceId: existing.serviceId })) throw conflict("This appointment was booked before its service was linked to a scheduler, which can't move it. Cancel it and book a new one instead.");
       if (input.staff_id) await assertBookableStaff(tx, caller.businessId, input.staff_id, existing.serviceId);
       if (input.staff_id && input.staff_id !== existing.staffId) {
         // Calendar sync updates the event on the staff member's own calendar. Moving

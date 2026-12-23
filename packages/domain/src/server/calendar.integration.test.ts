@@ -77,6 +77,36 @@ describe.skipIf(!testUrl)("calendar backfill against dedicated PostgreSQL roles"
     });
   });
 
+  it("queues upcoming bookings the other provider's calendar has, once the business no longer has that calendar", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, book } = await workspace(tx);
+      const google = (digit: number) => `a${String(digit).repeat(31)}`;
+      const outlook = `AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0A${"x".repeat(32)}`;
+      const written = await book({ calendarSyncState: "synced", calendarExternalId: google(1) });
+      // Moved while Outlook was sent Google's id.
+      const failed = await book({ calendarSyncState: "failed", calendarExternalId: google(2) });
+      const inOutlook = await book({ calendarSyncState: "synced", calendarExternalId: outlook });
+      await book({ status: "canceled", calendarSyncState: "synced", calendarExternalId: google(3) });
+      const connect = async (provider: string) => (await tx.insert(calendarConnections).values({ businessId, ownerUserId: userId, provider, externalAccountId: provider, selectedCalendarId: "calendar" }).returning())[0]!.id;
+      const connections = { google: await connect("google"), microsoft: await connect("microsoft") };
+      const queued = async (provider: keyof typeof connections) => {
+        await tx.delete(outboxMessages).where(eq(outboxMessages.businessId, businessId));
+        await asWorker(tx, (db) => queueUnsyncedAppointmentSyncs({ db }, { businessId, connectionId: connections[provider] }));
+        return (await queuedSyncs(tx, businessId)).sort();
+      };
+      // While both are connected, each keeps what it has.
+      expect(await queued("google")).toEqual([]);
+      expect(await queued("microsoft")).toEqual([]);
+      const only = async (provider: keyof typeof connections) => {
+        await tx.update(calendarConnections).set({ status: "disconnected" }).where(eq(calendarConnections.businessId, businessId));
+        await tx.update(calendarConnections).set({ status: "connected" }).where(eq(calendarConnections.id, connections[provider]));
+        return await queued(provider);
+      };
+      expect(await only("microsoft")).toEqual([written.id, failed.id].sort());
+      expect(await only("google")).toEqual([inOutlook.id]);
+    });
+  });
+
   it("does not queue anything until a calendar is selected", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, userId, book } = await workspace(tx);

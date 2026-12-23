@@ -1,19 +1,22 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
-import { afterAll, afterEach, describe, expect, it } from "vitest";
-import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, notifications, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { appointments, auditLogs, businessHours, businessInvitations, businessMemberships, businesses, calendarConnections, contacts, createDatabaseClient, deploymentBranding, notifications, operatorNotificationDeliveries, outboxMessages, productEvents, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, users, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { SchedulerError, type SchedulerBooking, type SchedulerClient, type SchedulerEventType } from "@lobbystack/providers/schedulers/types";
 
 import { createAppointmentChangeVerification } from "../appointmentChanges";
 import { bookAppointment, cancelAppointment, checkAvailability } from "../booking";
+import { forgetCachedDeploymentAppName } from "../branding";
 import { queueUnsyncedAppointmentSyncs } from "../calendar";
 import { assignStaffToService, replaceServiceStaffInTransaction } from "../catalog";
 import type { DomainContext } from "../context";
 import { runIdempotent } from "../publicApi/idempotency";
-import { createAppointmentForApi } from "../publicApi/operations";
-import { bookForCaller, findOpenings } from "../receptionistActions";
+import { createAppointmentForApi, getAvailabilityForApi, rescheduleAppointmentForApi } from "../publicApi/operations";
+import { cachedNextOpening, clearNextOpeningCache } from "../publicProfiles";
+import { bookForCaller, findOpenings, rescheduleForCaller } from "../receptionistActions";
+import { acceptInvitation } from "../tenancy";
 import { clearSchedulerOpenTimesCache } from "./booking";
 import { connectScheduler, disconnectScheduler, listSchedulerConnections, saveSchedulerLinks, schedulerLinkOptions } from "./connections";
 import { rescheduleSchedulerCopy } from "./reschedule";
@@ -29,7 +32,7 @@ if (testUrl) {
 }
 const client = testUrl ? createDatabaseClient("lobbystack_migrator", { DATABASE_URL: testUrl }) : undefined;
 afterAll(async () => { await client?.pool.end(); });
-afterEach(() => clearSchedulerOpenTimesCache());
+afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks(); clearSchedulerOpenTimesCache(); clearNextOpeningCache(); forgetCachedDeploymentAppName(); });
 
 async function rollbackTest(run: (tx: DatabaseTransaction) => Promise<void>) {
   const rollback = new Error("rollback test fixture");
@@ -63,20 +66,20 @@ function asRole(tx: DatabaseTransaction, role: "lobbystack_app" | "lobbystack_wo
 }
 
 /**
- * The database as `db` sees it, refusing every change to `table` in the
+ * The database as `db` sees it, refusing every row written to `table` in the
  * transactions the domain opens, as when a write fails on its way.
  */
-function refusingUpdates(db: Database, table: unknown): Database {
+function refusingWrites(db: Database, table: unknown): Database {
   return new Proxy(db, {
     get(target, property, receiver) {
       if (property !== "transaction") return Reflect.get(target, property, receiver);
       const transaction = target.transaction.bind(target) as (...args: unknown[]) => Promise<unknown>;
       return async (callback: (inner: DatabaseTransaction) => Promise<unknown>, ...rest: unknown[]) => await transaction(async (inner: DatabaseTransaction) => await callback(new Proxy(inner, {
         get(innerTarget, innerProperty, innerReceiver) {
-          if (innerProperty !== "update") return Reflect.get(innerTarget, innerProperty, innerReceiver);
-          return (updated: unknown) => {
-            if (updated === table) throw new Error("The database refused the change.");
-            return innerTarget.update(updated as never);
+          if (innerProperty !== "update" && innerProperty !== "insert") return Reflect.get(innerTarget, innerProperty, innerReceiver);
+          return (written: unknown) => {
+            if (written === table) throw new Error("The database refused the change.");
+            return innerTarget[innerProperty](written as never);
           };
         },
       })), ...rest);
@@ -94,7 +97,7 @@ async function failedApiRequest(context: DomainContext, businessId: string, work
 }
 
 const timezone = "America/Toronto";
-const at = (days: number, hour: number) => DateTime.now().setZone(timezone).plus({ days }).set({ hour, minute: 0, second: 0, millisecond: 0 }).toUTC().toISO()!;
+const at = (days: number, hour: number, minute = 0) => DateTime.now().setZone(timezone).plus({ days }).set({ hour, minute, second: 0, millisecond: 0 }).toUTC().toISO()!;
 
 /** A scheduler that keeps its bookings in memory and records what LobbyStack asked of it. */
 function fakeScheduler(provider: "calcom" | "calendly", eventTypes: SchedulerEventType[]) {
@@ -141,6 +144,7 @@ function fakeScheduler(provider: "calcom" | "calendly", eventTypes: SchedulerEve
     },
     createWebhook: async (input) => { record("createWebhook", input); return { id: `hook-${asked.filter((item) => item.call === "createWebhook").length}` }; },
     deleteWebhook: async (input) => { record("deleteWebhook", input); },
+    isWebhookActive: async () => true,
     readWebhook: (input) => input.headers.get("x-test-signature") === input.secret ? { event: "test", bookingIds: (JSON.parse(input.rawBody) as { ids: string[] }).ids } : null,
   };
   return { scheduler, asked, bookings, state, calls: (call: string) => asked.filter((item) => item.call === call).map((item) => item.input) };
@@ -172,6 +176,10 @@ async function seed(tx: DatabaseTransaction, provider: "calcom" | "calendly" = "
 }
 
 const outbox = async (tx: DatabaseTransaction, businessId: string, topic: string) => await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, topic)));
+/** Opening hours of 9:00 to 17:00 every day, for the services that book in LobbyStack. */
+const openDaily = async (tx: DatabaseTransaction, businessId: string) => await tx.insert(businessHours).values(Array.from({ length: 7 }, (_, dayOfWeek) => ({ businessId, dayOfWeek, openMinutes: 9 * 60, closeMinutes: 17 * 60 })));
+/** The alerts queued for the business's team, by email and text. */
+const alerts = async (tx: DatabaseTransaction, businessId: string) => await tx.select({ subject: operatorNotificationDeliveries.subject, body: operatorNotificationDeliveries.body }).from(operatorNotificationDeliveries).where(eq(operatorNotificationDeliveries.businessId, businessId));
 
 describe.skipIf(!client)("services that book in a scheduler", () => {
   it("connects an account, links a service and books it in the scheduler, keeping a copy that sends no texts", async () => {
@@ -236,6 +244,32 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await expect(bookForCaller(worker, call)).resolves.toEqual({ ok: false, reason: "Calendly needs the caller's email address to book this service. Ask for it, spell it back to confirm it, then book again with contactEmail." });
       await expect(bookForCaller(worker, { ...call, contactEmail: "ana@example.invalid" })).resolves.toMatchObject({ ok: true, confirmation: "Calendly emails the confirmation and reminders. Don't offer or promise texts for this booking." });
       expect(fake.calls("book").at(-1)).toMatchObject({ attendee: { name: "Ana", email: "ana@example.invalid" } });
+    });
+  });
+
+  it("lets a website visitor change nothing on a contact that was there, wherever the service books", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, nativeServiceId, fake, worker, connect, link } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      const times = [9, 10, 11, 12, 13, 14, 15, 16].map((hour) => at(2, hour));
+      fake.state.open = [...times];
+      /** The contact's name and email once somebody booked with this number. */
+      const booked = async (service: string, contactPhone: string, sourceChannel: string, contactEmail = "ana@example.invalid") => {
+        const { contactId } = await bookAppointment(worker, { businessId, serviceId: service, startsAt: times.shift()!, timezone, contactPhone, contactName: "Ana", contactEmail, sourceChannel });
+        return (await tx.select({ name: contacts.name, email: contacts.email }).from(contacts).where(eq(contacts.id, contactId)))[0];
+      };
+      const given = { name: "Ana", email: "ana@example.invalid" };
+      for (const [service, theirs, visitors] of [[serviceId, "+14165550201", "+14165550202"], [nativeServiceId, "+14165550203", "+14165550204"]] as const) {
+        await tx.insert(contacts).values({ businessId, phone: theirs });
+        expect(await booked(service, theirs, "web_chat")).toEqual({ name: null, email: null });
+        expect(await booked(service, theirs, "web_voice")).toEqual({ name: null, email: null });
+        // A contact the booking makes keeps what was given, and so does one who called.
+        expect(await booked(service, visitors, "web_chat")).toEqual(given);
+        if (service === serviceId) expect(await booked(service, theirs, "voice")).toEqual(given);
+        // What can't be an address, such as a misheard one, isn't saved.
+        else expect(await booked(service, theirs, "voice", "ana at example dot com")).toEqual({ name: "Ana", email: null });
+      }
     });
   });
 
@@ -323,6 +357,58 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("keeps a Calendly move whose answer never came, and cancels the booking it replaced", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      const move = async () => await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      const { book: bookThere, getBooking } = fake.scheduler;
+      const noAnswer = new SchedulerError("unavailable", "Calendly didn't answer in time.");
+      // Before it was asked to book, there is nothing to look for.
+      fake.scheduler.getBooking = async () => { throw noAnswer; };
+      await expect(move()).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      expect(fake.calls("findBooking")).toEqual([]);
+      fake.scheduler.getBooking = getBooking;
+      // Asked, and it booked nothing.
+      fake.scheduler.book = async () => { throw noAnswer; };
+      await expect(move()).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      fake.scheduler.book = async (input) => { await bookThere(input); throw noAnswer; };
+      await expect(move()).resolves.toMatchObject({ appointmentId, startsAt: new Date(later) });
+      expect(fake.calls("findBooking").at(-1)).toMatchObject({ startsAt: later, attendee: { name: "Ana", email: "ana@example.invalid" } });
+      for (const message of await outbox(tx, businessId, "calendar.syncAppointment")) await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: message.payload as Record<string, unknown> });
+      expect([...fake.bookings.values()].map((booking) => [booking.id, booking.status])).toEqual([["booking-1", "cancelled"], ["booking-2", "confirmed"]]);
+    });
+  });
+
+  it("leaves an appointment booked before its service was linked for the team to move", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      await openDaily(tx, businessId);
+      await tx.update(businesses).set({ appointmentChangePolicy: { enabled: true, allowCancel: true, allowReschedule: true, verificationMode: "phone_match_and_facts" } }).where(eq(businesses.id, businessId));
+      const { appointmentId } = await bookAppointment(worker, { businessId, serviceId, startsAt: at(2, 10), timezone, contactPhone: "+14165550100", contactName: "Ana", sourceChannel: "voice" });
+      const connectionId = await connect();
+      await link(connectionId);
+      const verification = await createAppointmentChangeVerification(worker, { businessId, appointmentId, callerPhone: "+14165550100", action: "reschedule", appointmentStartsAt: at(2, 10) });
+      // Free by the business's own hours, though Cal.com, which decides this service's times now, doesn't offer it.
+      const move = async (callerPhone = "+14165550100") => await rescheduleForCaller(worker, { businessId, callerPhone, appointmentId, startsAt: at(3, 14), verificationId: verification!.verificationId, finalConfirmation: true });
+      expect(await move()).toMatchObject({ ok: false, unavailableReason: "scheduler_unavailable" });
+      expect(await move("+14165550199")).toEqual({ ok: false, reason: "The appointment could not be verified." });
+      // Trying again later wouldn't help an API client, so it hears what would.
+      const caller = { businessId, apiKeyId: randomUUID() };
+      await expect(rescheduleAppointmentForApi(worker, caller, appointmentId, { starts_at: at(3, 14) })).rejects.toMatchObject({ status: 409, code: "conflict", message: expect.stringContaining("Cancel it and book a new one instead.") });
+      const startsAt = async () => (await tx.select({ startsAt: appointments.startsAt }).from(appointments).where(eq(appointments.id, appointmentId)))[0]?.startsAt.toISOString();
+      expect(await startsAt()).toBe(at(2, 10));
+      expect(fake.asked.filter((item) => item.call !== "createWebhook")).toEqual([]);
+      // The service books here again, and the same verification moves it.
+      await link(connectionId, null);
+      expect(await move()).toMatchObject({ ok: true });
+      expect(await startsAt()).toBe(at(3, 14));
+    });
+  });
+
   it("cancels the scheduler's booking when the API request that made it doesn't commit, and keeps it when it does", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
@@ -340,6 +426,34 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await runIdempotent(worker, scope, "hash", async (transactional) => ({ status: 201, body: await bookAppointment(transactional, booking(later)) }));
       expect(fake.calls("cancel")).toHaveLength(1);
       expect(fake.bookings.get("booking-2")?.status).toBe("confirmed");
+    });
+  });
+
+  it("books for an API request on the connection its transaction holds, and takes another only to renew the token or to undo", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      fake.state.open = [at(1, 9), at(1, 11), at(1, 13)];
+      // Outside the request's transaction, each transaction is another connection of the same pool.
+      let others = 0;
+      const workerDb = new Proxy(worker.db, { get: (target, property, receiver) => { if (property === "transaction") others += 1; return Reflect.get(target, property, receiver) as unknown; } });
+      const booking = (startsAt: string) => ({ businessId, serviceId, startsAt, timezone, contactPhone: "+14165550100", contactName: "Ana", sourceChannel: "api" });
+      const request = async (startsAt: string) => await runIdempotent({ ...worker, workerDb }, { businessId, apiKeyId: "api-key", operation: "test", key: startsAt }, "hash", async (transactional) => ({ status: 201, body: await bookAppointment(transactional, booking(startsAt)) }));
+      await request(at(1, 9));
+      expect(fake.calls("book")).toHaveLength(1);
+      expect(others).toBe(0);
+
+      // Its transaction is over when a failed request's booking is cancelled.
+      await failedApiRequest({ ...worker, workerDb }, businessId, async (transactional) => await bookAppointment(transactional, booking(at(1, 11))));
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
+      expect(others).toBe(1);
+
+      // A renewed token replaces one the scheduler no longer takes, so it's kept even when the request fails.
+      await tx.update(schedulerConnections).set({ tokenExpiresAt: new Date(Date.now() + 30_000) }).where(eq(schedulerConnections.id, connectionId));
+      await failedApiRequest({ ...worker, workerDb }, businessId, async (transactional) => await bookAppointment(transactional, booking(at(1, 13))));
+      expect(fake.bookings.get("booking-3")?.status).toBe("cancelled");
+      expect(await tx.select({ access: schedulerConnections.encryptedAccessToken, refresh: schedulerConnections.encryptedRefreshToken }).from(schedulerConnections).where(eq(schedulerConnections.id, connectionId))).toEqual([{ access: "sealed:access-2", refresh: "sealed:refresh-2" }]);
     });
   });
 
@@ -369,7 +483,7 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       const [startsAt, later] = [at(3, 9), at(3, 14)];
       fake.state.open = [startsAt, later];
       const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
-      const refusing: DomainContext = { ...worker, db: refusingUpdates(worker.db, appointments) };
+      const refusing: DomainContext = { ...worker, db: refusingWrites(worker.db, appointments) };
       await expect(rescheduleSchedulerCopy(refusing, { businessId, appointmentId, startsAt: later, change: { source: "caller" } })).rejects.toThrow("The database refused the change.");
       expect(fake.calls("book").at(-1)).toMatchObject({ startsAt: later });
       expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-2" })]);
@@ -377,6 +491,28 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
       expect(copy?.startsAt.toISOString()).toBe(startsAt);
       expect((await outbox(tx, businessId, "calendar.syncAppointment")).filter((message) => (message.payload as { action?: string }).action === "cancelReplaced")).toEqual([]);
+    });
+  });
+
+  it("logs a booking it can neither keep nor cancel in the scheduler, without naming the person", async () => {
+    const written = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const lines = () => written.mock.calls.map(([line]) => JSON.parse(String(line)) as Record<string, unknown>).filter((line) => line.message === "scheduler.cancel_failed");
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      const connectionId = await connect();
+      await link(connectionId);
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      fake.scheduler.cancel = async () => { throw new SchedulerError("unavailable", "Calendly didn't answer."); };
+      await expect(rescheduleSchedulerCopy({ ...worker, db: refusingWrites(worker.db, appointments) }, { businessId, appointmentId, startsAt: later, change: { source: "caller" } })).rejects.toThrow("The database refused the change.");
+      const failed = { level: "error", message: "scheduler.cancel_failed", businessId, connectionId, error: "Calendly didn't answer." };
+      expect(lines()).toEqual([{ ...failed, bookingId: "booking-2" }]);
+
+      const latest = at(4, 9);
+      fake.state.open = [latest];
+      await expect(bookAppointment({ ...worker, db: refusingWrites(worker.db, schedulerBookings) }, { businessId, serviceId, startsAt: latest, timezone, contactPhone: "+14165550101", contactName: "Bo", contactEmail: "bo@example.invalid", sourceChannel: "voice" })).rejects.toThrow("The database refused the change.");
+      expect(lines().slice(1)).toEqual([{ ...failed, bookingId: "booking-3" }]);
     });
   });
 
@@ -439,6 +575,87 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("subscribes again every six hours when the scheduler turned the webhook off, and leaves one that works or can't be read", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect } = await seed(tx, "calendly");
+      const connectionId = await connect();
+      let hours = 0;
+      const checked = async () => {
+        await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+        return (await tx.select({ webhookId: schedulerConnections.webhookId }).from(schedulerConnections).where(eq(schedulerConnections.id, connectionId)))[0]?.webhookId;
+      };
+      expect(await checked()).toBe("hook-1");
+      fake.scheduler.isWebhookActive = async () => { throw new SchedulerError("unavailable", "Calendly didn't answer."); };
+      expect(await checked()).toBe("hook-1");
+      fake.scheduler.isWebhookActive = async (input) => input.webhookId !== "hook-1";
+      expect(await checked()).toBe("hook-2");
+      // The one that was turned off still holds the address, so it goes first.
+      expect(fake.asked.map((item) => item.call)).toEqual(["createWebhook", "deleteWebhook", "createWebhook"]);
+      expect(await checked()).toBe("hook-2");
+    });
+  });
+
+  it("reads linked event types again every six hours, and tells the team once about one that can't be booked any more", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      let hours = 0;
+      const check = async () => await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+      const linked = async () => (await tx.select({ eventTypeName: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, needsEmail: schedulerServiceLinks.needsEmail, bookingUrl: schedulerServiceLinks.bookingUrl, details: schedulerServiceLinks.details }).from(schedulerServiceLinks).where(eq(schedulerServiceLinks.businessId, businessId)))[0];
+      const longer: SchedulerEventType = { ...consultation, name: "Long consultation", durationMinutes: 60, needsEmail: true, bookingUrl: "https://cal.example/long", details: { location: { kind: "attendeePhone", callerPhone: true } } };
+      const kept = { eventTypeName: "Long consultation", durationMinutes: 60, needsEmail: true, bookingUrl: "https://cal.example/long", details: longer.details };
+      fake.scheduler.listEventTypes = async () => [paid, longer];
+      await check();
+      expect(await linked()).toEqual(kept);
+      // An answer that never came says nothing about the event types.
+      fake.scheduler.listEventTypes = async () => { throw new SchedulerError("unavailable", "Cal.com didn't answer."); };
+      await check();
+      expect(await alerts(tx, businessId)).toEqual([]);
+
+      // Gone: the team hears once, however often the check finds it gone.
+      fake.scheduler.listEventTypes = async () => [paid];
+      await check();
+      await check();
+      const gone = { subject: '"Long consultation" can\'t be booked in Cal.com', body: 'The event type "Long consultation" was deleted or turned off in Cal.com. Until that is fixed there, or another event type is linked in Integrations, people who ask for Consultation may have to leave a request instead of booking.' };
+      expect(await alerts(tx, businessId)).toEqual([gone]);
+      expect(await linked()).toEqual(kept);
+
+      // Back, then changed to one the host must confirm: that's news again.
+      fake.scheduler.listEventTypes = async () => [longer];
+      await check();
+      fake.scheduler.listEventTypes = async () => [{ ...longer, unsupported: "confirmation" }];
+      await check();
+      await check();
+      const heard = await alerts(tx, businessId);
+      expect(heard).toHaveLength(2);
+      expect(heard).toContainEqual({ subject: gone.subject, body: expect.stringMatching(/^LobbyStack can't book the event type "Long consultation" in Cal\.com any more: the host confirms each booking first\. /) });
+
+      // Nobody asks for a service that is turned off.
+      fake.scheduler.listEventTypes = async () => [longer];
+      await check();
+      await tx.update(services).set({ active: false }).where(eq(services.id, serviceId));
+      fake.scheduler.listEventTypes = async () => [];
+      await check();
+      expect(await alerts(tx, businessId)).toHaveLength(2);
+    });
+  });
+
+  it("takes the request when the host must still confirm the booking, and cancels it there", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link } = await seed(tx);
+      await link(await connect());
+      const startsAt = at(2, 10);
+      fake.state.open = [startsAt];
+      // "Requires confirmation" was turned on in Cal.com after the service was linked.
+      const bookThere = fake.scheduler.book;
+      fake.scheduler.book = async (input) => ({ ...await bookThere(input), status: "pending" });
+      await expect(bookForCaller(worker, { businessId, serviceName: "Consultation", startsAt, timezone, contactPhone: "+14165550100", contactName: "Ana", channel: "voice" })).resolves.toMatchObject({ ok: false, unavailableReason: "scheduler_unavailable" });
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ bookingId: "booking-1" })]);
+      expect(await tx.select().from(appointments).where(eq(appointments.businessId, businessId))).toEqual([]);
+    });
+  });
+
   it("refuses event types it can't book, keeps an account's links when it connects again, and unlinks them when it leaves", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, userId, serviceId, fake, dashboard, app, connect, link } = await seed(tx);
@@ -467,6 +684,73 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(ended).toMatchObject({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, encryptedWebhookSecret: null, webhookId: null });
       expect(await tx.select().from(schedulerServiceLinks).where(eq(schedulerServiceLinks.businessId, businessId))).toEqual([]);
       expect(await listSchedulerConnections(app, { userId, businessId })).toEqual([]);
+    });
+  });
+
+  it("names the deployment, not LobbyStack, in what the scheduler's people and the team read", async () => {
+    await rollbackTest(async (tx) => {
+      await tx.insert(deploymentBranding).values({ appName: "Front Desk" }).onConflictDoUpdate({ target: deploymentBranding.id, set: { appName: "Front Desk" } });
+      forgetCachedDeploymentAppName();
+      const asking: SchedulerEventType = { ...consultation, id: "event-asking", name: "Intake", unsupported: "questions" };
+      const { businessId, userId, fake, app, worker, connect, link, book } = await seed(tx, "calcom", [consultation, asking]);
+      const connectionId = await connect();
+      await expect(link(connectionId, asking.id)).rejects.toMatchObject({ status: 400, message: 'Front Desk can\'t book "Intake": it asks a required question Front Desk can\'t answer.' });
+      await link(connectionId);
+      fake.state.open = [at(2, 10), at(2, 14)];
+      const { appointmentId } = await book(at(2, 10));
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: at(2, 14), change: { source: "caller" } });
+      expect(fake.calls("reschedule")).toEqual([expect.objectContaining({ reason: "Moved through Front Desk." })]);
+      await cancelAppointment(app, { userId, businessId, appointmentId });
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: { appointmentId, action: "cancel" } });
+      expect(fake.calls("cancel")).toEqual([expect.objectContaining({ reason: "Cancelled through Front Desk." })]);
+      const refused = async () => { throw new SchedulerError("reconnect", "Cal.com booking failed with status 401.", 401); };
+      fake.scheduler.book = refused;
+      fake.scheduler.refreshAccessToken = refused;
+      await expect(book(at(2, 10))).rejects.toMatchObject({ reason: "scheduler_unavailable" });
+      expect(await alerts(tx, businessId)).toEqual([{ subject: "Cal.com needs to be connected again", body: expect.stringMatching(/^Cal\.com refused Front Desk's access, /) }]);
+    });
+  });
+
+  it("disconnects the calendars and schedulers of whoever hands the business over, and no one else's", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, fake, app, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      await tx.insert(schedulerConnections).values({ businessId, provider: "calendly", connectedByUserId: userId, externalAccountId: "account-1", encryptedAccessToken: "sealed:access", encryptedRefreshToken: "sealed:refresh" });
+      await tx.insert(calendarConnections).values((["google", "microsoft"] as const).map((provider) => ({ businessId, ownerUserId: userId, provider, externalAccountId: `${provider}-${businessId}`, encryptedAccessToken: "access", encryptedRefreshToken: "refresh", status: "connected" as const })));
+      const account = async () => {
+        const id = randomUUID();
+        await tx.insert(users).values({ id, email: `${id}@example.invalid`, normalizedEmail: `${id}@example.invalid` });
+        return id;
+      };
+      const handOver = async (sender: string) => {
+        const owner = await account();
+        const email = `${owner}@example.invalid`;
+        const tokenHash = randomUUID();
+        await tx.insert(businessInvitations).values({ businessId, invitedByUserId: sender, email, normalizedEmail: email, role: "business_owner", tokenHash, transfersOwnership: true, expiresAt: new Date(Date.now() + 86_400_000) });
+        return (await acceptInvitation(app, { userId: owner, tokenHash, email, emailVerified: true })).turnedOff;
+      };
+      const connections = async () => [
+        ...await tx.select({ status: schedulerConnections.status, token: schedulerConnections.encryptedRefreshToken }).from(schedulerConnections).where(eq(schedulerConnections.businessId, businessId)),
+        ...await tx.select({ status: calendarConnections.status, token: calendarConnections.encryptedRefreshToken }).from(calendarConnections).where(eq(calendarConnections.businessId, businessId)),
+      ];
+      const partner = await account();
+      await tx.insert(businessMemberships).values({ businessId, userId: partner, role: "business_owner" });
+      expect(await handOver(partner)).toEqual({ webhookEndpoints: 0, calendarConnections: 0 });
+      expect((await connections()).map((connection) => connection.status)).toEqual(["connected", "connected", "connected", "connected"]);
+
+      expect(await handOver(userId)).toEqual({ webhookEndpoints: 0, calendarConnections: 4 });
+      expect(await connections()).toEqual(Array.from({ length: 4 }, () => ({ status: "disconnected", token: null })));
+      const audits = await tx.select({ eventType: auditLogs.eventType, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, businessId), like(auditLogs.eventType, "%_connection.disconnected")));
+      expect(audits.map((audit) => `${audit.eventType} ${JSON.stringify(audit.payload)}`).sort()).toEqual([
+        'calendar_connection.disconnected {"reason":"handover","provider":"google"}',
+        'calendar_connection.disconnected {"reason":"handover","provider":"microsoft"}',
+        'scheduler_connection.disconnected {"reason":"handover","provider":"calcom"}',
+        'scheduler_connection.disconnected {"reason":"handover","provider":"calendly"}',
+      ]);
+      // The service books here again, and the caller's details go nowhere else.
+      expect(await book(at(2, 10))).not.toHaveProperty("bookedIn");
+      expect(fake.calls("book")).toEqual([]);
     });
   });
 
@@ -511,6 +795,85 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await book(nine);
       expect(await checkAvailability(worker, { businessId, serviceId, startsAt: nine, timezone })).toEqual({ slots: [], reason: "taken" });
       expect((await checkAvailability(worker, { businessId, serviceId, startsAt: ten, timezone })).slots).toHaveLength(1);
+    });
+  });
+
+  it("asks a scheduler that doesn't answer for the public page's next opening once a minute, not on every view", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      await link(await connect());
+      const view = async () => await cachedNextOpening(worker, { businessId, serviceId, durationMinutes: 30, timezone, hours: [] });
+      const { listOpenTimes } = fake.scheduler;
+      let asked = 0;
+      fake.scheduler.listOpenTimes = async () => { asked += 1; throw new SchedulerError("unavailable", "Cal.com didn't answer."); };
+      expect([await view(), await view(), await view()]).toEqual([null, null, null]);
+      expect(asked).toBe(1);
+      fake.scheduler.listOpenTimes = listOpenTimes;
+      fake.state.open = [at(1, 9)];
+      expect(await view()).toBeNull();
+      vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 61_000 });
+      expect(await view()).toBe(fake.state.open[0]);
+    });
+  });
+
+  it("counts a scheduler's bookings as the one staff member's time, also after a disconnect", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, serviceId, nativeServiceId, fake, app, worker, dashboard, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      const connectionId = await connect();
+      await link(connectionId);
+      fake.state.open = [at(2, 10), at(2, 14)];
+      const morning = await book(at(2, 10));
+      await book(at(2, 14));
+      const check = async (startsAt: string, service = nativeServiceId) => (await checkAvailability(worker, { businessId, serviceId: service, startsAt, timezone })).reason ?? "open";
+      // The copy lasts the event type's 45 minutes.
+      expect([await check(at(2, 9, 30)), await check(at(2, 10)), await check(at(2, 10, 30)), await check(at(2, 11))]).toEqual(["open", "taken", "taken", "open"]);
+      await expect(bookAppointment(worker, { businessId, serviceId: nativeServiceId, startsAt: at(2, 10, 30), timezone, contactPhone: "+14165550101", contactName: "Bo", sourceChannel: "voice" })).rejects.toMatchObject({ reason: "taken" });
+      await cancelAppointment(app, { userId, businessId, appointmentId: morning.appointmentId });
+      expect(await check(at(2, 10))).toBe("open");
+
+      // Disconnected: the service books here again, around what the scheduler still holds.
+      await disconnectScheduler(dashboard, { userId, businessId, connectionId });
+      expect([await check(at(2, 14), serviceId), await check(at(2, 15), serviceId)]).toEqual(["taken", "open"]);
+      // With a second person nobody here knows whose booking it is.
+      await tx.insert(staff).values({ businessId, name: "Alex", timezone });
+      expect(await check(at(2, 14), serviceId)).toBe("open");
+    });
+  });
+
+  it("leaves out the scheduler's times that the one staff member's own appointments hold", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, nativeServiceId, fake, worker, connect, link, book } = await seed(tx);
+      await openDaily(tx, businessId);
+      await link(await connect());
+      await bookAppointment(worker, { businessId, serviceId: nativeServiceId, startsAt: at(2, 10), timezone, contactPhone: "+14165550101", contactName: "Bo", sourceChannel: "voice" });
+      const date = DateTime.fromISO(at(2, 10)).setZone(timezone).toISODate()!;
+      const offered = async () => (await getAvailabilityForApi(worker, { businessId, apiKeyId: randomUUID() }, { serviceId, startDate: date })).map((slot) => slot.starts_at);
+      // 9:30 goes too: the event type's 45 minutes would run into 10:00.
+      fake.state.open = [at(2, 9), at(2, 9, 30), at(2, 10), at(2, 10, 30), at(2, 13)];
+      expect(await offered()).toEqual([at(2, 9), at(2, 10, 30), at(2, 13)]);
+      expect(await findOpenings(worker, { businessId, serviceName: "Consultation", date, timezone, hours: [] })).toMatchObject({ openings: [{ startsAt: at(2, 9) }, { startsAt: at(2, 10, 30) }, { startsAt: at(2, 13) }] });
+      expect(await checkAvailability(worker, { businessId, serviceId, startsAt: at(2, 10), timezone })).toEqual({ slots: [], reason: "taken" });
+      // A caller who heard the time before it went: the scheduler, which still offers it, isn't asked to book.
+      await expect(book(at(2, 9, 30))).rejects.toMatchObject({ reason: "taken" });
+      expect(fake.calls("book")).toEqual([]);
+
+      // A copy can move over its own time, and not onto the person's own appointment.
+      const { appointmentId } = await book(at(2, 13));
+      fake.state.open = [at(2, 9, 30), at(2, 13, 15)];
+      const move = async (startsAt: string) => await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt, change: { source: "caller" } });
+      await expect(move(at(2, 9, 30))).rejects.toMatchObject({ reason: "taken" });
+      await expect(move(at(2, 13, 15))).resolves.toMatchObject({ startsAt: new Date(at(2, 13, 15)) });
+
+      // Another account doesn't know the bookings of the one it replaced.
+      fake.state.account = "account-2";
+      await link(await connect());
+      fake.state.open = [at(2, 10), at(2, 13), at(2, 15)];
+      expect(await offered()).toEqual([at(2, 15)]);
+      // With a second person nobody here knows who would take it.
+      await tx.insert(staff).values({ businessId, name: "Alex", timezone });
+      clearSchedulerOpenTimesCache();
+      expect(await offered()).toEqual([at(2, 10), at(2, 13), at(2, 15)]);
     });
   });
 
@@ -620,6 +983,35 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(fake.calls("cancel")).toEqual([]);
       const [copy] = await tx.select().from(appointments).where(eq(appointments.id, appointmentId));
       expect(copy).toMatchObject({ status: "confirmed", calendarSyncState: "failed" });
+    });
+  });
+
+  it("shows the team the old booking of a Calendly move that can't be cancelled, until a later try cancels it", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect, link, book } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
+      await link(await connect());
+      const [startsAt, later] = [at(3, 9), at(3, 14)];
+      fake.state.open = [startsAt, later];
+      const { appointmentId } = await book(startsAt, { contactEmail: "ana@example.invalid" });
+      await rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: later, change: { source: "caller" } });
+      const replaced = (await outbox(tx, businessId, "calendar.syncAppointment")).map((message) => message.payload as Record<string, unknown>).find((payload) => payload.action === "cancelReplaced")!;
+      const shown = async () => (await tx.select({ state: appointments.calendarSyncState }).from(appointments).where(eq(appointments.id, appointmentId)))[0]?.state;
+      const cancel = fake.scheduler.cancel;
+      // Each failure fails the job, so it runs again. The team hears once.
+      for (const failure of [new SchedulerError("unavailable", "Calendly didn't answer."), new SchedulerError("limit", "Calendly cancellation failed with status 429.", 429), new SchedulerError("rejected", "Calendly cancellation failed with status 403.", 403)]) {
+        fake.scheduler.cancel = async () => { throw failure; };
+        await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced })).rejects.toBe(failure);
+        expect(await shown()).toBe("failed");
+      }
+      expect(await alerts(tx, businessId)).toEqual([{ subject: "Calendar sync failed", body: expect.stringContaining("Calendly didn't cancel the earlier booking of an appointment that was moved.") }]);
+      fake.scheduler.cancel = cancel;
+      await expect(syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced })).resolves.toMatchObject({ status: "completed" });
+      expect(fake.bookings.get("booking-1")?.status).toBe("cancelled");
+      expect(await shown()).toBe("not_required");
+      // A copy whose own cancellation Calendly refused keeps showing that.
+      await tx.update(appointments).set({ status: "canceled", calendarSyncState: "failed" }).where(eq(appointments.id, appointmentId));
+      await syncSchedulerAppointment(worker, { businessId, appointmentId, payload: replaced });
+      expect(await shown()).toBe("failed");
     });
   });
 

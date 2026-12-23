@@ -1223,6 +1223,9 @@
       "connect": "Poveži {{name}}",
       "reconnect": "Ponovo poveži {{name}}",
       "disconnect": "Prekini vezu",
+      "disconnectConfirmTitle": "Prekinuti vezu sa {{name}}?",
+      "disconnectConfirmDescription": "Vaše usluge više neće biti povezane sa {{name}} i ponovo će se zakazivati u {{appName}}. Postojeća zakazivanja ostaju, ali {{appName}} više neće pratiti njihove izmene u {{name}}.",
+      "disconnectCancel": "Otkaži",
       "disconnectedSuccess": "Veza sa {{name}} je prekinuta. Njegove usluge se ponovo zakazuju u {{appName}}.",
       "unavailable": "Nedostupno",
       "unavailableDescription": "{{name}} nije podešen za {{appName}}, pa njegove usluge primaju zahteve umesto da se zakazuju. Prekinite vezu da bi se ponovo zakazivale prema vašem radnom vremenu.",
@@ -1231,6 +1234,7 @@
       "needsAttention": "{{name}} zahteva pažnju",
       "reconnectRequired": "{{name}} je odbio pristup za {{appName}}, pa recepcioner prima zahteve za njegove usluge umesto da ih zakazuje. Ponovo ga povežite da biste tamo opet zakazivali.",
       "noWebhook": "{{name}} još ne šalje svoje izmene u {{appName}}, pa se zakazivanje otkazano ili pomereno tamo ovde prikazuje u roku od šest sati.",
+      "hostCalendars": "Kada više osoba prima zakazivanja, {{appName}} ne zna kog domaćina bira {{name}}. Povežite ovde i Google ili Outlook kalendar tih domaćina, da se druge usluge ne bi zakazivale u isto vreme.",
       "linkedNone": "Povezano. Otvorite ga da izaberete usluge koje se tamo zakazuju.",
       "linkedCount_one": "{{count}} usluga se zakazuje u {{name}}.",
       "linkedCount_few": "{{count}} usluge se zakazuju u {{name}}.",
@@ -1314,6 +1318,7 @@
     },
     "status": {
       "connected": "Povezano",
+      "noCalendar": "Povezano. Otvorite ga da izaberete kalendar koji treba proveravati.",
       "reconnectRequired": "Potrebno ponovno povezivanje",
       "syncing": "Sinhronizacija",
       "notConnected": "Još nije povezano"

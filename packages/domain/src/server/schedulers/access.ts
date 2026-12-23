@@ -1,8 +1,9 @@
 import { and, eq, isNull, ne, sql, type SQL } from "drizzle-orm";
 
-import { schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
+import { appointments, schedulerBookings, schedulerConnections, schedulerServiceLinks, services, staff, withBusinessTransaction, type DatabaseTransaction, type SchedulerLinkDetails, type SchedulerProvider } from "@lobbystack/db";
 import { SCHEDULER_LABELS, SchedulerError, type SchedulerClient } from "@lobbystack/providers/schedulers/types";
 
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { queueOperatorAlertInTransaction } from "../notifications";
 
@@ -18,6 +19,11 @@ export function schedulerLabel(provider: string): string {
  */
 export function notSchedulerStandIn(): SQL {
   return sql`not exists (select 1 from ${schedulerConnections} where ${schedulerConnections.businessId} = ${staff.businessId} and ${schedulerConnections.placeholderStaffId} = ${staff.id})`;
+}
+
+/** A condition on `appointments` that keeps copies of schedulers' bookings, whether or not the scheduler is still connected. */
+export function isSchedulerCopy(): SQL {
+  return sql`exists (select 1 from ${schedulerBookings} where ${schedulerBookings.businessId} = ${appointments.businessId} and ${schedulerBookings.appointmentId} = ${appointments.id})`;
 }
 
 /**
@@ -148,17 +154,30 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
 }
 
 /**
+ * A token that's still good, read in the transaction an API request with an
+ * Idempotency-Key runs in (`onRollback`). That request holds a database
+ * connection until it ends: waiting here for a second one from the same pool
+ * could hold up every request that needs one.
+ */
+async function tokenInRequest(context: DomainContext, target: ConnectionTarget): Promise<string | undefined> {
+  if (!context.onRollback || !context.schedulers || context.db === context.workerDb) return undefined;
+  const [connection] = await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => await tx.select({ status: schedulerConnections.status, token: schedulerConnections.encryptedAccessToken, expiresAt: schedulerConnections.tokenExpiresAt }).from(schedulerConnections).where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId))).limit(1));
+  return connection?.status === "connected" && connection.token && connection.expiresAt && connection.expiresAt.getTime() > Date.now() + 60_000 ? context.schedulers.open(connection.token) : undefined;
+}
+
+/**
  * Marks a connection whose grant the scheduler refused. Its services' bookings
  * become requests until an owner connects again; owners hear once.
  */
 export async function markSchedulerConnectionError(context: DomainContext, target: ConnectionTarget, message: string): Promise<void> {
+  const appName = await deploymentAppName(context.db);
   await withBusinessTransaction(context.db, { businessId: target.businessId, actorType: "worker" }, async (tx) => {
     const changed = await tx.update(schedulerConnections).set({ status: "error", lastError: message.slice(0, 500), updatedAt: new Date() })
       .where(and(eq(schedulerConnections.id, target.connectionId), eq(schedulerConnections.businessId, target.businessId), eq(schedulerConnections.status, "connected")))
       .returning({ id: schedulerConnections.id });
     if (changed.length) {
       const label = schedulerLabel(target.provider);
-      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused LobbyStack's access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
+      await queueOperatorAlertInTransaction(tx, { businessId: target.businessId, eventKind: "calendarSync", eventKey: `schedulerConnection:${target.connectionId}:error:${Date.now()}`, subject: `${label} needs to be connected again`, body: `${label} refused ${appName}'s access, so the receptionist takes appointment requests for its services instead of booking them. Open Integrations and connect ${label} again.` });
     }
   });
 }
@@ -174,7 +193,7 @@ export async function withSchedulerToken<T>(context: DomainContext, target: Conn
   const client = schedulerClientFor(worker, target.provider);
   try {
     try {
-      return await call(client, await schedulerAccessToken(worker, target, false));
+      return await call(client, await tokenInRequest(context, target) ?? await schedulerAccessToken(worker, target, false));
     } catch (error) {
       if (!(error instanceof SchedulerError) || error.kind !== "reconnect") throw error;
       // A token can be revoked before it expires: a new one may still work.

@@ -882,6 +882,7 @@ describe("LiveCallController delegation", () => {
     delegate(socket, "item_2", "Are you open today?", 3_000);
     await vi.advanceTimersByTimeAsync(30_000);
     expect(delegations.map((timing) => [timing.delegationId, timing.failed])).toEqual([["item_1", true], ["item_2", false]]);
+    expect(delegations[0]!.answer).toBe("The backend couldn't complete this request.");
     expect(sentOfType(socket, "session.commentary.append").map((event) => event.content)).toContain("We're open until 5.");
   });
 

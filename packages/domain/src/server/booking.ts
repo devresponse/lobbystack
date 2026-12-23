@@ -16,8 +16,8 @@ import { recordProductEventBestEffort } from "./productEvents";
 import { receptionistBookingHoursInTransaction } from "./receptionistHours";
 import { CANCELLATION_CONFIRMATION, heldForCall, rescheduleAppointmentReminderInTransaction } from "./notifications";
 import { emitWebhookEventInTransaction } from "./publicApi/webhooks";
-import { notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
-import { bookInScheduler, checkSchedulerTime, isSchedulerBookingInTransaction } from "./schedulers/booking";
+import { isSchedulerCopy, notSchedulerStandIn, schedulerBookingOfAppointmentInTransaction, schedulerRouteInTransaction } from "./schedulers/access";
+import { bookInScheduler, checkSchedulerTime, isPlainEmailAddress, isSchedulerBookingInTransaction } from "./schedulers/booking";
 import { rescheduleSchedulerCopy } from "./schedulers/reschedule";
 import { CANCELLATION_REQUEST } from "./voice";
 
@@ -30,7 +30,7 @@ type BookingInput = {
   timezone: string;
   contactPhone: string;
   contactName?: string;
-  /** The person's email address, which a service that books in a scheduler may need. */
+  /** The person's email address, which a service that books in a scheduler may need. Kept on a contact that has none. */
   contactEmail?: string;
   sourceChannel: string;
   preferredStaffId?: string;
@@ -123,7 +123,9 @@ function isCalendarFresh(reference: AvailabilityReference, staffId: string, now:
  */
 async function staffAvailabilityInTransaction(tx: DatabaseTransaction, reference: AvailabilityReference, input: { staffIds: string[]; ignoreAppointmentId?: string }) {
   if (!input.staffIds.length) return [];
-  const existing = await tx.select({ staffId: appointments.staffId, startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, reference.businessId), ne(appointments.status, "canceled"), input.ignoreAppointmentId ? ne(appointments.id, input.ignoreAppointmentId) : undefined, inArray(appointments.staffId, input.staffIds), lt(appointments.startsAt, reference.endsAt), gt(appointments.endsAt, reference.startsAt)));
+  // A copy of a scheduler's booking carries the scheduler's stand-in, since the scheduler picks the host. With one person on the team, it's theirs.
+  const only = reference.activeStaffIds.length === 1 ? reference.activeStaffIds[0] : undefined;
+  const existing = await tx.select({ staffId: appointments.staffId, startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, reference.businessId), ne(appointments.status, "canceled"), input.ignoreAppointmentId ? ne(appointments.id, input.ignoreAppointmentId) : undefined, or(inArray(appointments.staffId, input.staffIds), only ? isSchedulerCopy() : undefined), lt(appointments.startsAt, reference.endsAt), gt(appointments.endsAt, reference.startsAt)));
   const configured = reference.connections.filter((connection) => connection.selectedCalendarId && input.staffIds.some((id) => !connection.staffId || connection.staffId === id));
   const connectionIds = configured.filter((connection) => connection.status === "connected").map((connection) => connection.id);
   // Events LobbyStack wrote for its own appointments come back as busy blocks. Skip them:
@@ -139,7 +141,7 @@ async function staffAvailabilityInTransaction(tx: DatabaseTransaction, reference
     hours: reference.hours,
     closures: reference.closures,
     existingAppointments: [
-      ...existing.map((row) => ({ staffId: row.staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })),
+      ...existing.map((row) => ({ staffId: only ?? row.staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })),
       ...busy.flatMap((row) => { const owner = row.staffId ?? staffByConnection.get(row.connectionId); return (owner ? [owner] : input.staffIds).map((staffId) => ({ staffId, startsAt: row.startsAt.toISOString(), endsAt: row.endsAt.toISOString() })); }),
     ],
   });
@@ -239,7 +241,8 @@ export async function bookAppointment(
     const reference = selectedReference;
     const startsAt = reference.startsAt;
     const endsAt = reference.endsAt;
-    const { contact, created: contactCreated } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName });
+    const email = input.contactEmail?.trim();
+    const { contact, created: contactCreated } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName, email: email && isPlainEmailAddress(email) ? email : undefined, sourceChannel: input.sourceChannel });
     const contactId = contact.id;
     await recordSmsConsentAnswerInTransaction(tx, { businessId: input.businessId, contactId, phone: input.contactPhone, contact, answer: input.smsConsent, source: "appointment_booking" });
     const [appointment] = await tx.insert(appointments).values({
@@ -425,7 +428,9 @@ export async function cancelAppointment(
  * after the checks and can veto the change, for example to consume a caller's
  * verification. receptionistId: the receptionist whose call moves it, whose
  * own opening hours the new time must fit when it has them; the team moves
- * appointments by the business's.
+ * appointments by the business's. One booked before its service was linked to
+ * a scheduler stays where it is: the scheduler decides that service's times
+ * now, and doesn't have this appointment to move.
  */
 export async function rescheduleAppointmentInTransaction(
   tx: DatabaseTransaction,
@@ -433,6 +438,7 @@ export async function rescheduleAppointmentInTransaction(
 ): Promise<{ appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date } | null> {
   const row = (await tx.select({ id: appointments.id, serviceId: appointments.serviceId, staffId: appointments.staffId, durationMinutes: services.durationMinutes }).from(appointments).innerJoin(contacts, and(eq(appointments.contactId, contacts.id), eq(contacts.businessId, input.businessId))).innerJoin(services, and(eq(appointments.serviceId, services.id), eq(services.businessId, input.businessId))).where(and(eq(appointments.id, input.appointmentId), eq(appointments.businessId, input.businessId), input.callerPhone !== undefined ? eq(contacts.phone, input.callerPhone) : undefined)).limit(1))[0];
   if (!row) return null;
+  if (await schedulerRouteInTransaction(tx, { businessId: input.businessId, serviceId: row.serviceId })) throw new BookingUnavailableError("scheduler_unavailable", "This appointment isn't in the scheduler its service books in now.");
   // The appointment keeps its staff member unless the caller moves it to another one.
   const staffId = input.staffId ?? row.staffId;
   await lockStaff(tx, staffId);

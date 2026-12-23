@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import type { SchedulerConnectionViewModel, SchedulerLinkOptionsViewModel, SchedulersViewModel } from "@/lib/page-view-models";
 import { requestJson } from "@/lib/request-json";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ConfirmActionDialog } from "@/components/confirm-action-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -77,6 +78,7 @@ export function SchedulerDialog({ provider, state, open, onOpenChange, canManage
   const { t } = useTranslation("settings");
   const telemetry = useTelemetry();
   const queryClient = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
   const { connection, unavailable, needsAttention } = state;
   const name = NAMES[provider];
   const account = connection?.accountEmail ?? connection?.accountName;
@@ -90,20 +92,22 @@ export function SchedulerDialog({ provider, state, open, onOpenChange, canManage
     },
     onError: (error) => toast.error(error.message),
   });
-  return <Dialog onOpenChange={onOpenChange} open={open}><DialogContent className="w-full gap-0 p-0 sm:max-w-lg">
+  return <><Dialog onOpenChange={onOpenChange} open={open}><DialogContent className="w-full gap-0 p-0 sm:max-w-lg">
     <DialogHeader className="flex-row items-center gap-3 p-6 pb-4"><SchedulerLogo provider={provider} /><div className="flex flex-col gap-1"><DialogTitle>{name}</DialogTitle><DialogDescription>{unavailable ? t("integrations.scheduler.unavailableDescription", { name }) : t("integrations.scheduler.sheetDescription", { name })}</DialogDescription></div></DialogHeader>
     {unavailable ? null : <div className="flex flex-col gap-4 px-6 pb-6">
       {account ? <p className="type-body-muted">{t("integrations.scheduler.account", { account })}</p> : null}
       {needsAttention ? <SchedulerAlert provider={provider} /> : null}
       {connection && !needsAttention && !connection.webhook ? <p className="type-body-muted">{t("integrations.scheduler.noWebhook", { name })}</p> : null}
+      {connection && !needsAttention ? <p className="type-body-muted">{t("integrations.scheduler.hostCalendars", { name })}</p> : null}
       {connection && !needsAttention && open ? <SchedulerLinks businessId={businessId} canManage={canManage} connection={connection} connections={connections} name={name} /> : null}
       {!connection ? <Button disabled={!canManage} onClick={onConnect}>{t("integrations.scheduler.connect", { name })}</Button> : null}
     </div>}
     {connection ? <DialogFooter className="m-0 flex-row justify-between rounded-b-xl border-t px-6 py-4 sm:justify-between">
-      <Button disabled={!canManage || disconnect.isPending} onClick={() => disconnect.mutate()} size="sm" variant="ghost"><Trash2 data-icon="inline-start" />{t("integrations.scheduler.disconnect")}</Button>
+      <Button disabled={!canManage || disconnect.isPending} onClick={() => setConfirming(true)} size="sm" variant="ghost"><Trash2 data-icon="inline-start" />{t("integrations.scheduler.disconnect")}</Button>
       {unavailable ? null : <Button disabled={!canManage} onClick={onConnect} size="sm" variant={needsAttention ? "default" : "outline"}>{t("integrations.scheduler.reconnect", { name })}</Button>}
     </DialogFooter> : null}
-  </DialogContent></Dialog>;
+  </DialogContent></Dialog>
+  <ConfirmActionDialog cancelLabel={t("integrations.scheduler.disconnectCancel")} confirmLabel={t("integrations.scheduler.disconnect")} confirmVariant="destructive" description={t("integrations.scheduler.disconnectConfirmDescription", { name })} onConfirm={async () => { await disconnect.mutateAsync(); }} onOpenChange={setConfirming} open={confirming} pending={disconnect.isPending} title={t("integrations.scheduler.disconnectConfirmTitle", { name })} /></>;
 }
 
 type LinkChoice = Record<string, string>;
@@ -145,7 +149,7 @@ function SchedulerLinks({ connection, connections, businessId, canManage, name }
         <label className="truncate text-sm" htmlFor={`scheduler-link-${service.id}`}>{service.active ? service.name : t("integrations.scheduler.inactive", { service: service.name })}</label>
         <Select disabled={!canManage || save.isPending} items={items} onValueChange={(value) => setChoices((current) => ({ ...current, [service.id]: value ?? IN_APP }))} value={choices[service.id] ?? IN_APP}>
           <SelectTrigger id={`scheduler-link-${service.id}`} className="w-full"><SelectValue /></SelectTrigger>
-          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} value={item.value} disabled={eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
+          <SelectContent><SelectGroup>{items.map((item) => <SelectItem key={item.value} className="*:[div]:shrink *:[div]:whitespace-normal" value={item.value} disabled={eventTypes.some((eventType) => eventType.id === item.value && eventType.unsupported)}>{item.label}</SelectItem>)}</SelectGroup></SelectContent>
         </Select>
       </li>;
     })}</ul>

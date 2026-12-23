@@ -23998,7 +23998,7 @@
             "maxLength": 200
           },
           "contact_email": {
-            "description": "The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation. With contact_id and no contact_email, the contact's saved email is used.",
+            "description": "The customer's email address, saved on the contact when it has none. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation. With contact_id and no contact_email, the contact's saved email is used.",
             "type": "string",
             "maxLength": 254,
             "format": "email"

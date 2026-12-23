@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { and, asc, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { appointments, businesses, calendarConnections, contacts, services, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
-import { CALENDAR_SYNC_HORIZON_MS, markCalendarConnectionSync, queueUnsyncedAppointmentSyncs, recordProductEvent, repairSchedulerConnections, resolveCalendarAccessToken, syncSchedulerAppointment, updateAppointmentSyncState, updateAppointmentSyncStateInTransaction, upsertBusyBlocks, type DomainContext } from "@lobbystack/domain";
+import { CALENDAR_SYNC_HORIZON_MS, GOOGLE_EVENT_ID_MAX_LENGTH, markCalendarConnectionSync, queueUnsyncedAppointmentSyncs, recordProductEvent, repairSchedulerConnections, resolveCalendarAccessToken, syncSchedulerAppointment, updateAppointmentSyncState, updateAppointmentSyncStateInTransaction, upsertBusyBlocks, type DomainContext } from "@lobbystack/domain";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 import { redactOtelExceptionText } from "@lobbystack/telemetry/node";
 import { isCalendarProviderName, type CalendarProvider, type CalendarProviderName } from "@lobbystack/providers/calendars/types";
@@ -53,8 +53,8 @@ export async function syncAppointmentCalendar(dependencies: Dependencies, input:
     // for its owner's pick (an Outlook added beside Google, say) mustn't win and leave it unwritten.
     .innerJoin(calendarConnections, and(eq(calendarConnections.businessId, businessId), ne(calendarConnections.status, "disconnected"), isNotNull(calendarConnections.selectedCalendarId), or(isNull(calendarConnections.staffId), eq(calendarConnections.staffId, appointments.staffId))))
     .where(and(eq(appointments.id, appointmentId), eq(appointments.businessId, businessId)))
-    // A staff member's own calendar first; among the business's, the one connected first gets the appointments.
-    .orderBy(sql`(${calendarConnections.staffId} is not null) desc`, asc(calendarConnections.createdAt), asc(calendarConnections.id)).limit(1))[0];
+    // The calendar that has the appointment keeps it. Otherwise a staff member's own calendar first; among the business's, the one connected first gets the appointments.
+    .orderBy(sql`(length(${appointments.calendarExternalId}) > ${GOOGLE_EVENT_ID_MAX_LENGTH}) = (${calendarConnections.provider} = 'microsoft') desc`, sql`(${calendarConnections.staffId} is not null) desc`, asc(calendarConnections.createdAt), asc(calendarConnections.id)).limit(1))[0];
   const initial = await withBusinessTransaction(dependencies.domain.db, { businessId, actorType: "worker" }, load);
   if (!initial?.calendarId) {
     await updateAppointmentSyncState(dependencies.domain, { businessId, appointmentId, state: "not_required" });
@@ -74,13 +74,15 @@ export async function syncAppointmentCalendar(dependencies: Dependencies, input:
       if (!current?.calendarId) return { status: "skipped", entityId: appointmentId };
       if (current.connectionId !== initial.connectionId || current.calendarId !== initial.calendarId) throw new Error("Calendar selection changed during synchronization.");
       const clientEventId = `a${createHash("sha256").update(current.id).digest("hex").slice(0, 31)}`;
+      // An id from the other provider's calendar, which the business had before, names nothing in this one.
+      const eventId = current.externalEventId && (current.externalEventId.length > GOOGLE_EVENT_ID_MAX_LENGTH) === (current.provider === "microsoft") ? current.externalEventId : undefined;
       // Durable current state wins over a delayed or out-of-order job payload.
       if (current.status === "canceled" || current.status === "cancelled") {
         // Without a stored id the client id is all there is: Google uses it as the event's id, Outlook finds the event by it.
-        await provider.deleteEvent({ accessToken: token, calendarId: current.calendarId, eventId: current.externalEventId ?? clientEventId, ...(current.externalEventId ? {} : { clientEventId }) });
+        await provider.deleteEvent({ accessToken: token, calendarId: current.calendarId, eventId: eventId ?? clientEventId, ...(eventId ? {} : { clientEventId }) });
         await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "synced" });
       } else {
-        const external = await provider.upsertEvent({ accessToken: token, calendarId: current.calendarId, clientEventId, ...(current.externalEventId ? { eventId: current.externalEventId } : {}), title: current.serviceName, startsAt: current.startsAt.toISOString(), endsAt: current.endsAt.toISOString(), ...(current.contactName ? { description: `Appointment for ${current.contactName}` } : {}) });
+        const external = await provider.upsertEvent({ accessToken: token, calendarId: current.calendarId, clientEventId, ...(eventId ? { eventId } : {}), title: current.serviceName, startsAt: current.startsAt.toISOString(), endsAt: current.endsAt.toISOString(), ...(current.contactName ? { description: `Appointment for ${current.contactName}` } : {}) });
         await updateAppointmentSyncStateInTransaction(tx, { businessId, appointmentId, state: "synced", externalEventId: external.externalEventId });
       }
       return { status: "completed", entityId: appointmentId };

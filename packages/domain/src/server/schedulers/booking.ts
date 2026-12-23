@@ -1,11 +1,12 @@
 import { createHash } from "node:crypto";
-import { and, eq, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { appointments, auditLogs, contacts, enqueueOutbox, schedulerBookings, schedulerConnections, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
 import type { SchedulerBooking } from "@lobbystack/providers/schedulers/types";
 import { SchedulerError } from "@lobbystack/providers/schedulers/types";
 import type { AvailabilitySlot } from "@lobbystack/shared";
+import { logEvent } from "@lobbystack/telemetry/node";
 
 import { BookingUnavailableError } from "../../availability";
 import type { ApiAudit } from "../appointmentChangeAudit";
@@ -14,7 +15,7 @@ import { findOrCreateContactByPhone } from "../contacts";
 import { recordSmsConsentAnswerInTransaction, type SmsConsentAnswer } from "../contactSmsConsent";
 import type { DomainContext } from "../context";
 import { emitWebhookEventInTransaction } from "../publicApi/webhooks";
-import { schedulerLabel, withSchedulerToken, type SchedulerRoute } from "./access";
+import { asSchedulerWorker, isSchedulerCopy, notSchedulerStandIn, schedulerLabel, withSchedulerToken, type SchedulerRoute } from "./access";
 
 /**
  * Booking a service that books in a scheduler needs the person's email
@@ -100,6 +101,29 @@ export async function schedulerOpenTimes(context: DomainContext, route: Schedule
   return await settle(times, key);
 }
 
+/**
+ * Whether a start leaves the business's one staff member free, for starts
+ * from startsAt to endsAt. The scheduler sees neither their appointments here
+ * nor another scheduler's copies; its own copies are its to judge, so a copy
+ * can move over its own time. With several people, nobody here knows which
+ * host the scheduler picks, so its times stand.
+ */
+async function freeHere(context: DomainContext, route: SchedulerRoute, input: { businessId: string; startsAt: string; endsAt: string }): Promise<(start: string) => boolean> {
+  const length = route.durationMinutes * 60_000;
+  const held = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
+    const team = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true), notSchedulerStandIn())).limit(2);
+    if (team.length !== 1) return [];
+    const elsewhere = and(isSchedulerCopy(), route.placeholderStaffId ? ne(appointments.staffId, route.placeholderStaffId) : undefined);
+    return await tx.select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, input.businessId), ne(appointments.status, "canceled"), or(eq(appointments.staffId, team[0]!.id), elsewhere), lt(appointments.startsAt, new Date(Date.parse(input.endsAt) + length)), gt(appointments.endsAt, new Date(input.startsAt))));
+  });
+  return (start) => !held.some((row) => row.startsAt.getTime() < Date.parse(start) + length && row.endsAt.getTime() > Date.parse(start));
+}
+
+/** The scheduler's open times that LobbyStack can book: those that leave the one staff member free. */
+async function bookableTimes(context: DomainContext, route: SchedulerRoute, input: Parameters<typeof schedulerOpenTimes>[2]): Promise<string[]> {
+  return (await schedulerOpenTimes(context, route, input)).filter(await freeHere(context, route, input));
+}
+
 /** The local day around a time in the business's zone, as the window open times are asked for. */
 export function localDayWindow(startsAt: string, timezone: string): { startsAt: string; endsAt: string } | undefined {
   const local = DateTime.fromISO(startsAt, { zone: "utc" }).setZone(timezone);
@@ -118,7 +142,7 @@ export async function schedulerDayOpenings(context: DomainContext, route: Schedu
   if (!day.isValid) return { openings: [], reason: "taken" };
   let times: string[];
   try {
-    times = await schedulerOpenTimes(context, route, { businessId: input.businessId, startsAt: day.toUTC().toISO()!, endsAt: day.plus({ days: 1 }).toUTC().toISO()! });
+    times = await bookableTimes(context, route, { businessId: input.businessId, startsAt: day.toUTC().toISO()!, endsAt: day.plus({ days: 1 }).toUTC().toISO()! });
   } catch (error) {
     if (error instanceof BookingUnavailableError) return { openings: [], reason: "scheduler_unavailable" };
     throw error;
@@ -141,7 +165,7 @@ export async function schedulerOpenings(context: DomainContext, route: Scheduler
   const times: string[] = [];
   for (let from = start; from < end && !(input.first && times.length); from = from.plus({ days: 7 })) {
     const to = DateTime.min(from.plus({ days: 7 }), end);
-    times.push(...await schedulerOpenTimes(context, route, { businessId: input.businessId, startsAt: from.toUTC().toISO()!, endsAt: to.toUTC().toISO()! }));
+    times.push(...await bookableTimes(context, route, { businessId: input.businessId, startsAt: from.toUTC().toISO()!, endsAt: to.toUTC().toISO()! }));
   }
   return times;
 }
@@ -156,7 +180,7 @@ export async function checkSchedulerTime(context: DomainContext, route: Schedule
   if (!Number.isFinite(start) || !window) throw new Error("A valid appointment time is required.");
   let times: string[];
   try {
-    times = await schedulerOpenTimes(context, route, { businessId: input.businessId, ...window, ...(input.fresh ? { fresh: true } : {}), ...(input.rescheduleBookingId ? { rescheduleBookingId: input.rescheduleBookingId } : {}) });
+    times = await bookableTimes(context, route, { businessId: input.businessId, ...window, ...(input.fresh ? { fresh: true } : {}), ...(input.rescheduleBookingId ? { rescheduleBookingId: input.rescheduleBookingId } : {}) });
   } catch (error) {
     if (error instanceof BookingUnavailableError) return { slots: [], reason: "scheduler_unavailable" };
     throw error;
@@ -231,6 +255,8 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   const name = input.contactName?.trim() || await contactNameOf(context, input) || "Customer";
   const startsAt = new Date(input.startsAt).toISOString();
   const attendee = { name, ...(email ? { email } : {}), phone: input.contactPhone, timezone: input.timezone };
+  // Taken here since the caller heard it, which the scheduler can't know.
+  if (!(await freeHere(context, route, { businessId: input.businessId, startsAt, endsAt: startsAt }))(startsAt)) throw new BookingUnavailableError("taken", "That appointment time is no longer available.");
   let booking: SchedulerBooking;
   try {
     booking = await withSchedulerToken(context, target(route, input.businessId), async (client, accessToken) => await client.book({
@@ -249,10 +275,12 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
   }
   forgetSchedulerOpenTimes(route.connectionId);
   const made = booking;
-  const cancelThere = async () => {
-    await withSchedulerToken(context, target(route, input.businessId), async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason: "The booking could not be completed." })).catch(() => undefined);
-    forgetSchedulerOpenTimes(route.connectionId);
-  };
+  const cancelThere = async () => await cancelUnkeptBooking(context, target(route, input.businessId), made.id, "The booking could not be completed.");
+  // The event type was made to need the host's confirmation after it was linked: nobody hears that a time is theirs while the host can still refuse it.
+  if (made.status === "pending") {
+    await cancelThere();
+    throw unavailable(route);
+  }
   let copy: Awaited<ReturnType<typeof recordSchedulerCopy>>;
   try {
     copy = await recordSchedulerCopy(context, route, input, booking, email);
@@ -265,11 +293,22 @@ export async function bookInScheduler(context: DomainContext, route: SchedulerRo
 }
 
 /**
+ * Cancels a booking LobbyStack made in the scheduler and can't keep. An API
+ * request's transaction can be over by then, so the token is read outside it.
+ * When this fails too, only the log says which time the scheduler still holds.
+ */
+export async function cancelUnkeptBooking(context: DomainContext, connection: ReturnType<typeof target>, bookingId: string, reason: string): Promise<void> {
+  await withSchedulerToken(asSchedulerWorker(context), connection, async (client, accessToken) => await client.cancel({ accessToken, bookingId, reason }))
+    .catch((error: unknown) => logEvent("error", "scheduler.cancel_failed", { businessId: connection.businessId, connectionId: connection.connectionId, bookingId, error }));
+  forgetSchedulerOpenTimes(connection.connectionId);
+}
+
+/**
  * The booking LobbyStack asked for, if the scheduler made it although the
  * call failed, and no copy has it yet; null when there's none or the
  * scheduler can't say.
  */
-async function bookingMadeAnyway(context: DomainContext, route: SchedulerRoute, businessId: string, input: { startsAt: string; name: string; email?: string }): Promise<SchedulerBooking | null> {
+export async function bookingMadeAnyway(context: DomainContext, route: SchedulerRoute, businessId: string, input: { startsAt: string; name: string; email?: string }): Promise<SchedulerBooking | null> {
   const account = { id: route.accountId, ...(route.organizationId ? { organizationId: route.organizationId } : {}) };
   const endsAt = new Date(Date.parse(input.startsAt) + route.durationMinutes * 60_000).toISOString();
   const found = await withSchedulerToken(context, target(route, businessId), async (client, accessToken) => await client.findBooking({
@@ -290,9 +329,7 @@ async function contactNameOf(context: DomainContext, input: { businessId: string
 async function recordSchedulerCopy(context: DomainContext, route: SchedulerRoute, input: SchedulerBookingInput, booking: SchedulerBooking, email: string | undefined) {
   return await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: input.userId ? "operator" : "worker" }, async (tx) => {
     const staffId = await ensurePlaceholderStaffInTransaction(tx, { businessId: input.businessId, connectionId: route.connectionId, provider: route.provider, timezone: input.timezone });
-    const { contact, created } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName });
-    // The address the scheduler emails; one already on file stays.
-    if (email) await tx.update(contacts).set({ email, updatedAt: new Date() }).where(and(eq(contacts.id, contact.id), eq(contacts.businessId, input.businessId), isNull(contacts.email)));
+    const { contact, created } = await findOrCreateContactByPhone(tx, { businessId: input.businessId, phone: input.contactPhone, name: input.contactName, email, sourceChannel: input.sourceChannel });
     await recordSmsConsentAnswerInTransaction(tx, { businessId: input.businessId, contactId: contact.id, phone: input.contactPhone, contact, answer: input.smsConsent, source: "appointment_booking" });
     const [appointment] = await tx.insert(appointments).values({
       businessId: input.businessId,

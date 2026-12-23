@@ -1194,6 +1194,9 @@
       "connect": "Connect {{name}}",
       "reconnect": "Reconnect {{name}}",
       "disconnect": "Disconnect",
+      "disconnectConfirmTitle": "Disconnect {{name}}?",
+      "disconnectConfirmDescription": "Your services will no longer be linked to {{name}} and will book in {{appName}} again. Bookings already made stay, but {{appName}} will no longer follow their changes in {{name}}.",
+      "disconnectCancel": "Cancel",
       "disconnectedSuccess": "{{name}} disconnected. Its services book in {{appName}} again.",
       "unavailable": "Unavailable",
       "unavailableDescription": "{{name}} isn't set up for {{appName}}, so its services take requests instead of booking. Disconnect it to have them book from your opening hours again.",
@@ -1202,6 +1205,7 @@
       "needsAttention": "{{name}} needs attention",
       "reconnectRequired": "{{name}} refused {{appName}}'s access, so the receptionist takes requests for its services instead of booking them. Reconnect it to book there again.",
       "noWebhook": "{{name}} isn't sending its changes to {{appName}} yet, so a booking cancelled or moved there shows here within six hours.",
+      "hostCalendars": "When several people take appointments, {{appName}} can't tell which host {{name}} picks. Connect the hosts' own Google or Outlook calendar here too, so other services aren't booked at the same time.",
       "linkedNone": "Connected. Open it to choose the services that book there.",
       "linkedCount_one": "{{count}} service books in {{name}}.",
       "linkedCount_other": "{{count}} services book in {{name}}.",
@@ -1284,6 +1288,7 @@
     },
     "status": {
       "connected": "Connected",
+      "noCalendar": "Connected. Open it to choose the calendar to check.",
       "reconnectRequired": "Reconnect required",
       "syncing": "Synchronizing",
       "notConnected": "Not connected yet"

@@ -3,7 +3,7 @@ import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 
 import { enqueueOutbox, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
-import { apiKeys, auditLogs, businessInvitations, businessMemberships, businesses, calendarConnections, receptionistProfiles, staff, users, webhookEndpoints } from "@lobbystack/db";
+import { apiKeys, auditLogs, businessInvitations, businessMemberships, businesses, calendarConnections, receptionistProfiles, schedulerConnections, staff, users, webhookEndpoints } from "@lobbystack/db";
 import { accountBusinessCap, brandAccountLimits, currentBrand, defaultAppointmentChangePolicy, defaultReceptionistName, highestBusinessCap, isRuntimeLocale, normalizeAuthEmail, parseDeploymentMode, receptionistsAreListings, runtimeLocales, type BillingAccounts, type BusinessDetails, type InterfaceLocale, type RuntimeLocale } from "@lobbystack/shared";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
@@ -11,6 +11,7 @@ import { saveBusinessDetailsInTransaction } from "./businessDetails";
 import { disconnectCalendarInTransaction } from "./calendar";
 import type { DomainContext } from "./context";
 import { onboardingStageAfterName } from "./onboarding";
+import { disconnectSchedulerInTransaction } from "./schedulers/connections";
 import { queueStarterFactsRefreshInTransaction } from "./starterKnowledgeTracking";
 import { loadBillingContext, planInForce, type PlanInForce } from "./usage";
 
@@ -507,15 +508,16 @@ export async function inviteMember(
   });
 }
 
-/** What a handover turned off, so the dashboard can tell the new owner. */
+/** What a handover turned off, so the dashboard can tell the new owner. Cal.com and Calendly count among the calendars. */
 export type HandoverTurnedOff = { webhookEndpoints: number; calendarConnections: number };
 
 /**
  * Stops the business's data reaching whoever set it up: the webhook endpoints
  * the sender made in the dashboard or with their API keys, those any partner's
  * platform key made (the handover unlinks every partner), and the calendars
- * the sender connected. The new owner can turn the endpoints back on and
- * connect their own calendar.
+ * and schedulers the sender connected: a linked service sends each customer's
+ * name, number and email to that account. The new owner can turn the
+ * endpoints back on and connect their own accounts.
  */
 async function turnOffSenderConnections(tx: DatabaseTransaction, input: { businessId: string; senderUserId: string; ownerUserId: string }): Promise<HandoverTurnedOff> {
   const now = new Date();
@@ -531,12 +533,14 @@ async function turnOffSenderConnections(tx: DatabaseTransaction, input: { busine
     const connection = await disconnectCalendarInTransaction(tx, { businessId: input.businessId, connectionId: id });
     if (connection) disconnected.push({ id, provider: connection.provider });
   }
+  const schedulers = await tx.select({ id: schedulerConnections.id }).from(schedulerConnections).where(and(eq(schedulerConnections.businessId, input.businessId), eq(schedulerConnections.connectedByUserId, input.senderUserId), ne(schedulerConnections.status, "disconnected")));
+  for (const { id } of schedulers) await disconnectSchedulerInTransaction(tx, { businessId: input.businessId, connectionId: id, userId: input.ownerUserId, reason: "handover" });
   const audits = [
     ...endpoints.map(({ id }) => ({ businessId: input.businessId, actorUserId: input.ownerUserId, eventType: "webhook_endpoint.updated", entityType: "webhook_endpoint", entityId: id, payload: { actor: "system", reason: "handover", fields: ["status"] } })),
     ...disconnected.map(({ id, provider }) => ({ businessId: input.businessId, actorUserId: input.ownerUserId, eventType: "calendar_connection.disconnected", entityType: "calendar_connection", entityId: id, payload: { provider, reason: "handover" } })),
   ];
   if (audits.length) await tx.insert(auditLogs).values(audits);
-  return { webhookEndpoints: endpoints.length, calendarConnections: disconnected.length };
+  return { webhookEndpoints: endpoints.length, calendarConnections: disconnected.length + schedulers.length };
 }
 
 export async function acceptInvitation(

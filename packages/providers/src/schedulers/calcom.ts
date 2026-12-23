@@ -286,6 +286,15 @@ export class CalcomSchedulerClient implements SchedulerClient {
     return { id: String(id) };
   }
 
+  async isWebhookActive(input: { accessToken: string; webhookId: string }): Promise<boolean> {
+    try {
+      return record((await this.call(input.accessToken, `/webhooks/${encodeURIComponent(input.webhookId)}`, "webhook lookup")).payload.data).active === true;
+    } catch (error) {
+      if (error instanceof SchedulerError && error.responseStatus === 404) return false;
+      throw error;
+    }
+  }
+
   async deleteWebhook(input: { accessToken: string; webhookId: string }): Promise<void> {
     try {
       await this.call(input.accessToken, `/webhooks/${encodeURIComponent(input.webhookId)}`, "webhook removal", { method: "DELETE" });

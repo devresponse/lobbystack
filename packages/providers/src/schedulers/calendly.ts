@@ -356,6 +356,11 @@ export class CalendlySchedulerClient implements SchedulerClient {
     }
   }
 
+  async isWebhookActive(input: { accessToken: string; webhookId: string }): Promise<boolean> {
+    const uri = apiUri(input.webhookId);
+    return uri !== undefined && (await this.resource(input.accessToken, uri, "webhook lookup"))?.state === "active";
+  }
+
   async deleteWebhook(input: { accessToken: string; webhookId: string }): Promise<void> {
     const uri = apiUri(input.webhookId);
     if (!uri) return;

@@ -179,8 +179,9 @@ const REPAIR_SPACING_MS = 3_000;
  * again, since a webhook that never arrived leaves a cancelled or moved
  * booking looking current, retries cancellations it still owes, brings the
  * linked services in step with their event types, and subscribes to its
- * webhooks again when that failed before. Jobs are spaced out to stay under
- * the scheduler's rate limits. Returns how many were queued.
+ * webhooks again when that failed before or the scheduler turned them off, as
+ * Calendly does after a day of failed deliveries. Jobs are spaced out to stay
+ * under the scheduler's rate limits. Returns how many were queued.
  */
 export async function repairSchedulerConnections(context: DomainContext, input: { businessId: string; now?: Date }): Promise<number> {
   // A deployment without a scheduler's variables has nothing to reach.
@@ -222,10 +223,13 @@ export async function repairSchedulerConnections(context: DomainContext, input: 
     }
     return { connections, queued };
   });
-  for (const connection of due.connections) {
-    await refreshSchedulerLinks(context, { businessId: input.businessId, connectionId: connection.id }).catch(() => undefined);
-    if (connection.webhookId || !isSchedulerProviderName(connection.provider)) continue;
-    await ensureSchedulerWebhook(context, { businessId: input.businessId, connectionId: connection.id, provider: connection.provider }).catch(() => undefined);
+  for (const { id: connectionId, provider, webhookId } of due.connections) {
+    await refreshSchedulerLinks(context, { businessId: input.businessId, connectionId }).catch(() => undefined);
+    if (!isSchedulerProviderName(provider)) continue;
+    const target = { businessId: input.businessId, connectionId, provider };
+    // One that can't be read right now may well still deliver, so it stays.
+    if (webhookId && await withSchedulerToken(context, target, async (client, accessToken) => await client.isWebhookActive({ accessToken, webhookId })).catch(() => true)) continue;
+    await ensureSchedulerWebhook(context, target).catch(() => undefined);
   }
   return due.queued;
 }

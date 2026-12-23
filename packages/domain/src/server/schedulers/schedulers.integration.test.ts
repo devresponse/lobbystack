@@ -144,6 +144,7 @@ function fakeScheduler(provider: "calcom" | "calendly", eventTypes: SchedulerEve
     },
     createWebhook: async (input) => { record("createWebhook", input); return { id: `hook-${asked.filter((item) => item.call === "createWebhook").length}` }; },
     deleteWebhook: async (input) => { record("deleteWebhook", input); },
+    isWebhookActive: async () => true,
     readWebhook: (input) => input.headers.get("x-test-signature") === input.secret ? { event: "test", bookingIds: (JSON.parse(input.rawBody) as { ids: string[] }).ids } : null,
   };
   return { scheduler, asked, bookings, state, calls: (call: string) => asked.filter((item) => item.call === call).map((item) => item.input) };
@@ -545,6 +546,26 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(Math.abs(queued[0]!.availableAt.getTime() - queued[1]!.availableAt.getTime())).toBe(3000);
       expect(fake.calls("createWebhook")).toHaveLength(2);
       expect(await repairSchedulerConnections(worker, { businessId, now: new Date(now.getTime() + 60 * 60_000) })).toBe(0);
+    });
+  });
+
+  it("subscribes again every six hours when the scheduler turned the webhook off, and leaves one that works or can't be read", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, fake, worker, connect } = await seed(tx, "calendly");
+      const connectionId = await connect();
+      let hours = 0;
+      const checked = async () => {
+        await repairSchedulerConnections(worker, { businessId, now: new Date(Date.now() + (hours += 7) * 3_600_000) });
+        return (await tx.select({ webhookId: schedulerConnections.webhookId }).from(schedulerConnections).where(eq(schedulerConnections.id, connectionId)))[0]?.webhookId;
+      };
+      expect(await checked()).toBe("hook-1");
+      fake.scheduler.isWebhookActive = async () => { throw new SchedulerError("unavailable", "Calendly didn't answer."); };
+      expect(await checked()).toBe("hook-1");
+      fake.scheduler.isWebhookActive = async (input) => input.webhookId !== "hook-1";
+      expect(await checked()).toBe("hook-2");
+      // The one that was turned off still holds the address, so it goes first.
+      expect(fake.asked.map((item) => item.call)).toEqual(["createWebhook", "deleteWebhook", "createWebhook"]);
+      expect(await checked()).toBe("hook-2");
     });
   });
 

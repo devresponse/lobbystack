@@ -181,6 +181,21 @@ describe("CalcomSchedulerClient", () => {
     await expect(client().deleteWebhook({ accessToken: "access", webhookId: "77" })).resolves.toBeUndefined();
   });
 
+  it("says whether a webhook still delivers, and nothing when Cal.com doesn't answer", async () => {
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ status: "success", data: { id: 77, active: true } }))
+      .mockResolvedValueOnce(Response.json({ status: "success", data: { id: 77, active: false } }))
+      .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    vi.stubGlobal("fetch", request);
+    const active = async () => await client().isWebhookActive({ accessToken: "access", webhookId: "77" });
+    await expect(active()).resolves.toBe(true);
+    expect(sent(request)).toMatchObject({ url: `${api}/webhooks/77`, init: { method: "GET" } });
+    await expect(active()).resolves.toBe(false);
+    await expect(active()).resolves.toBe(false);
+    await expect(active()).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
   it("reads a delivery only with the connection's signature, naming the booking and the one it replaced", () => {
     const rawBody = JSON.stringify({ triggerEvent: "BOOKING_RESCHEDULED", payload: { uid: "new", rescheduleUid: "old", attendees: [{ email: "ana@example.invalid" }] } });
     const signature = createHmac("sha256", "hook-secret").update(rawBody).digest("hex");

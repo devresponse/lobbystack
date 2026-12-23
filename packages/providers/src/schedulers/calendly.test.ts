@@ -198,6 +198,22 @@ describe("CalendlySchedulerClient", () => {
     await expect(client().createWebhook({ accessToken: "access", account: { id: user }, url: "https://app.example/x", secret: "s" })).rejects.toMatchObject({ kind: "rejected" });
   });
 
+  it("says whether a webhook still delivers, and nothing when Calendly doesn't answer", async () => {
+    const hook = `${api}/webhook_subscriptions/W1`;
+    const request = vi.fn()
+      .mockResolvedValueOnce(Response.json({ resource: { uri: hook, state: "active" } }))
+      .mockResolvedValueOnce(Response.json({ resource: { uri: hook, state: "disabled" } }))
+      .mockResolvedValueOnce(Response.json({ title: "Resource Not Found" }, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({}, { status: 503 }));
+    vi.stubGlobal("fetch", request);
+    const active = async () => await client().isWebhookActive({ accessToken: "access", webhookId: hook });
+    await expect(active()).resolves.toBe(true);
+    expect(sent(request)).toMatchObject({ url: hook, init: { method: "GET" } });
+    await expect(active()).resolves.toBe(false);
+    await expect(active()).resolves.toBe(false);
+    await expect(active()).rejects.toMatchObject({ kind: "unavailable" });
+  });
+
   it("reads a delivery only with a current signature from the connection's key", () => {
     const now = new Date("2026-12-10T17:00:00Z");
     const rawBody = JSON.stringify({ event: "invitee.canceled", payload: { uri: invitee, event, rescheduled: false } });

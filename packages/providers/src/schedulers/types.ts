@@ -142,6 +142,8 @@ export interface SchedulerClient {
   getBooking(input: { accessToken: string; bookingId: string; inviteeId?: string }): Promise<SchedulerBooking | null>;
   /** Subscribes `url` to the account's cancellations and moves, signed with `secret`. */
   createWebhook(input: { accessToken: string; account: SchedulerAccount; url: string; secret: string }): Promise<{ id: string }>;
+  /** Whether a subscription still delivers: false once the scheduler turned it off or no longer has it. */
+  isWebhookActive(input: { accessToken: string; webhookId: string }): Promise<boolean>;
   /** Removes a subscription; one already gone counts as removed. */
   deleteWebhook(input: { accessToken: string; webhookId: string }): Promise<void>;
   /** The booking ids a delivery names, or null when its signature doesn't match `secret`. */

@@ -82,7 +82,7 @@ These need the maintainer's decision, a lawyer, or a try on a deployment. None b
 
 **Behavior worth a decision**
 
-- **Replies come from the business's newest number,** not the number the customer texted, when a business has more than one.
+- **Replies come from the business's newest number,** not the number the customer texted, when a business has more than one. (Since fork PR #382 they come from the number the customer last texted.)
 - **The team's texts in a conversation no receptionist answered** keep it with the team when **Answer texts**, or a receptionist's own switch, goes on, but not when the deployment's switch goes on or a texted code moves the conversation to a receptionist that answers: the receptionist then answers the customer's next text unless someone uses **Take over**.
 - **The caps now count replies written, sent or not,** which is stricter than the 20 an hour and 50 a day per conversation and 300 per business the maintainer set for replies; the alternative would bring back the unbounded runs.
 - **A try that stopped mid-reply is lost,** and the team gets the conversation rather than a reply, since nobody knows what the model did.

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -263,5 +263,95 @@ describe("texts the team sends", () => {
     // The thread reloads with the reason, and keeps the draft.
     expect(await screen.findByText("page.smsHold.optedOut")).toBeTruthy();
     expect((screen.getByPlaceholderText("page.smsHoldPlaceholder") as HTMLInputElement).value).toBe("We can see you Friday at 3.");
+  });
+});
+
+describe("a long conversation", () => {
+  const names: Record<string, string> = { first: "Ada Texter", second: "Ben Texter" };
+  const text = (conversationId: string, body: string, values: Record<string, unknown> = {}) => ({ id: `${conversationId}-${body}`, conversationId, contactName: names[conversationId], contactPhone: "+14165550134", visitorName: null, visitorEmail: null, channel: "sms", messageChannel: "sms", automationState: "ai_active", body, direction: "inbound", status: "received", createdAt: "2026-09-01T12:00:00Z", ...values });
+
+  // jsdom lays nothing out, so each message counts as 100px here, and any more by its picture, in a window of 200px.
+  let pictureHeight = 0;
+  beforeEach(() => {
+    pictureHeight = 0;
+    const scrollTops = new WeakMap<HTMLElement, number>();
+    Object.defineProperties(HTMLElement.prototype, {
+      clientHeight: { configurable: true, get: () => 200 },
+      scrollHeight: { configurable: true, get(this: HTMLElement) { return this.childElementCount * 100 + pictureHeight; } },
+      scrollTop: { configurable: true, get(this: HTMLElement) { return scrollTops.get(this) ?? 0; }, set(this: HTMLElement, value: number) { scrollTops.set(this, Math.min(value, this.scrollHeight - this.clientHeight)); } },
+    });
+  });
+  afterEach(() => { for (const name of ["clientHeight", "scrollHeight", "scrollTop"]) Reflect.deleteProperty(HTMLElement.prototype, name); });
+
+  /** Shows the inbox with these threads and opens the first, as the server returns them on each load; a reply joins it. */
+  async function openFirst(threads: { first: Array<ReturnType<typeof text>>; second?: Array<ReturnType<typeof text>> }) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    clients.push(client);
+    client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true }] });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const conversationId = new URL(url, "http://admin.test").searchParams.get("conversationId") as "first" | "second" | null;
+      if (init?.method === "POST") threads.first.push(text("first", "On my way", { direction: "outbound", status: "queued" }));
+      return Response.json(conversationId ? { messages: threads[conversationId] } : { messages: Object.values(threads).map((messages) => messages.at(-1)), hasNext: false });
+    }));
+    render(<QueryClientProvider client={client}><LiveMessagesSurface /></QueryClientProvider>);
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Texter/ }));
+    const thread = (await screen.findByText(threads.first[0]!.body)).closest<HTMLElement>(".overflow-y-auto")!;
+    return {
+      thread,
+      receive: async (body: string) => {
+        threads.first.push(text("first", body));
+        await client.invalidateQueries({ queryKey: ["messages", "business"] });
+        await waitFor(() => expect(thread.childElementCount).toBe(threads.first.length));
+      },
+      scrollTo: (top: number) => { thread.scrollTop = top; fireEvent.scroll(thread); },
+    };
+  }
+
+  it("opens at its newest message and follows new ones, unless the reader scrolled up", async () => {
+    const { thread, receive, scrollTo } = await openFirst({ first: ["One", "Two", "Three", "Four", "Five"].map((body) => text("first", body)) });
+    expect(thread.scrollTop).toBe(300);
+    await receive("Six");
+    expect(thread.scrollTop).toBe(400);
+
+    scrollTo(100);
+    await receive("Seven");
+    expect(thread.scrollTop).toBe(100);
+
+    // Their own reply shows wherever they were, and the thread follows again.
+    await userEvent.type(screen.getByPlaceholderText("page.composerPlaceholderSms"), "On my way");
+    await userEvent.click(screen.getByRole("button", { name: "page.send" }));
+    await waitFor(() => expect(thread.childElementCount).toBe(8));
+    expect(thread.scrollTop).toBe(600);
+    await receive("Nine");
+    expect(thread.scrollTop).toBe(700);
+  });
+
+  it("opens the next conversation at its newest message, wherever the reader was in this one", async () => {
+    const { thread, scrollTo } = await openFirst({ first: ["One", "Two", "Three", "Four"].map((body) => text("first", body)), second: ["Hi", "Hello", "Are you open?", "Thanks", "Bye"].map((body) => text("second", body)) });
+    scrollTo(0);
+
+    await userEvent.click(screen.getByRole("button", { name: /Ben Texter/ }));
+
+    await screen.findByText("Are you open?");
+    expect(thread.scrollTop).toBe(300);
+  });
+
+  it("stays at its newest message as the picture there loads, unless the reader scrolled up", async () => {
+    const { thread, scrollTo } = await openFirst({ first: [text("first", "One"), text("first", "Two"), text("first", "Is this the right door?", { media: [{ contentType: "image/jpeg" }] })] });
+    const picture = screen.getByRole("img", { name: "page.media.picture" });
+    pictureHeight = 250;
+    fireEvent.load(picture);
+    expect(thread.scrollTop).toBe(350);
+
+    scrollTo(50);
+    fireEvent.load(picture);
+    expect(thread.scrollTop).toBe(50);
+  });
+
+  it("wraps a long link inside its bubble, and in the translation under it", async () => {
+    const link = `https://maple.example/p/${"a".repeat(90)}`;
+    await openFirst({ first: [text("first", `Voici : ${link}`, { translation: `Here it is: ${link}`, translationLocale: "en", sourceLocale: "fr" }), text("first", "Merci")] });
+    expect(screen.getByText(`Voici : ${link}`).className).toContain("break-words");
+    expect(screen.getByText(`Here it is: ${link}`).className).toContain("break-words");
   });
 });

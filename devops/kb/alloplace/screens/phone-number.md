@@ -36,7 +36,7 @@ The dialog that opens from **Get number** or **Request change**. It starts with 
 
 Shown under each number when the business has several AI agents.
 
-- **Answered by**: The receptionist that answers calls to this number. New text conversations on it, and WhatsApp chats when the number is on WhatsApp too, are listed under that receptionist on the **Messages** screen, and where your receptionist answers them, that receptionist does. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. The choice saves as soon as you make it, and a message confirms who answers the number now.
+- **Answered by**: The receptionist that answers calls to this number. New text conversations on it, and new WhatsApp chats when the number is on WhatsApp too, are listed under that receptionist on the **Messages** screen, and where your receptionist answers them, that receptionist does. While it's paused, the default receptionist answers, and a note under the field says so. If the receptionist chosen was archived, the default receptionist answers, and a note asks you to pick another one. People who texted or wrote on WhatsApp before stay with the receptionist they have. The choice saves as soon as you make it, and a message confirms who answers the number now.
 
 ## How to get a phone number, on the Phone Number screen
 
@@ -56,7 +56,7 @@ Shown under each number when the business has several AI agents.
 ## How to choose who answers a number, on the Phone Number screen
 
 1. Find **Answered by** under the number. It shows only when the business has several AI agents.
-2. Choose the receptionist. A message confirms that calls and texts to the number go to that receptionist now.
+2. Choose the receptionist. A message confirms that calls and new text conversations on the number go to that receptionist now. People who texted before stay with the receptionist they have.
 
 ## How to keep a number that's set to be released, on the Phone Number screen
 

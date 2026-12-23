@@ -8224,7 +8224,7 @@
       "patch": {
         "operationId": "updatePhoneNumber",
         "summary": "Choose who answers a number",
-        "description": "Points one of the business's numbers that isn't released at a receptionist that isn't archived: its calls and texts go to it from the next one on. Sending the receptionist it has changes nothing. A 409 for an archived receptionist.",
+        "description": "Points one of the business's numbers that isn't released at a receptionist that isn't archived: its calls and new text conversations go to it from the next one on, and people who texted before stay with the receptionist they have. Sending the receptionist it has changes nothing. A 409 for an archived receptionist.",
         "tags": [
           "Phone numbers"
         ],
@@ -32444,7 +32444,7 @@
                 "type": "null"
               }
             ],
-            "description": "The receptionist that answers its calls and texts; null, the default receptionist. A paused or archived one's go to the default receptionist."
+            "description": "The receptionist that answers its calls and new text conversations; null, the default receptionist. A paused or archived one's go to the default receptionist."
           },
           "status": {
             "type": "string",
@@ -32552,7 +32552,7 @@
           "receptionist_id": {
             "type": "string",
             "format": "uuid",
-            "description": "The receptionist that answers it from the next call or text on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."
+            "description": "The receptionist that answers it from the next call or new text conversation on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."
           }
         },
         "required": [

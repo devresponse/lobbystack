@@ -107,6 +107,37 @@ describe("finding a business's other receptionists", () => {
     });
   });
 
+  it.skipIf(!testUrl)("matches letters with or without their accents, whichever side has them", async () => {
+    await rollbackTest(async (tx) => {
+      const { names } = await seed(tx, [
+        { name: "Plateau condo", order: 1, place: { streetNumber: "1200", streetName: "Boulevard René-Lévesque", city: "Montréal", stateOrProvince: "QC" } },
+        { name: "Quebec office", order: 2, description: "Cafe on the corner" },
+      ]);
+      for (const query of ["Montreal", "MONTRÉAL", "Rene Levesque", "rené-lévesque montréal"]) expect(await names({ query }), query).toEqual(["Plateau condo"]);
+      expect(await names({ query: "Québec café" })).toEqual(["Quebec office"]);
+    });
+  });
+
+  it.skipIf(!testUrl)("gives the very street or unit number asked for before the longer numbers that hold it, and reads 1504-100 as unit 1504 at 100", async () => {
+    await rollbackTest(async (tx) => {
+      const home = (order: number, streetNumber: string, unitNumber?: string): Desk => ({ name: `Home ${order}`, order, place: { streetNumber, streetName: "Main Street", ...(unitNumber ? { unitNumber } : {}) } });
+      const { find, names } = await seed(tx, [home(1, "1100"), home(2, "2100"), home(3, "3100"), home(4, "4100"), home(5, "5100"), home(6, "6100", "1504"), home(7, "100"), home(8, "100", "1504"), home(9, "9000", "3B")]);
+      const asked = await find({ query: "100 Main Street" });
+      expect(asked.receptionists.map((found) => found.name)).toEqual(["Home 7", "Home 8", "Home 1", "Home 2", "Home 3"]);
+      expect(asked.more).toBe(true);
+      expect(await names({ query: "1504-100 Main Street" })).toEqual(["Home 8", "Home 6"]);
+      expect(await names({ query: "#1504 – 100 Main" })).toEqual(["Home 8", "Home 6"]);
+      expect(await names({ query: "3b-9000 main" })).toEqual(["Home 9"]);
+    });
+  });
+
+  it.skipIf(!testUrl)("keeps a name with a dash whole", async () => {
+    await rollbackTest(async (tx) => {
+      const { names } = await seed(tx, [{ name: "Wing A, floor 1", order: 1 }, { name: "A-1 Rentals", order: 2 }]);
+      expect(await names({ query: "A-1" })).toEqual(["A-1 Rentals"]);
+    });
+  });
+
   it.skipIf(!testUrl)("finds nobody for a query without a word on other brands, where only words search", async () => {
     await rollbackTest(async (tx) => {
       const { names } = await seed(tx, [HARBOUR, KITSILANO]);

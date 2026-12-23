@@ -9,10 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { billingIntervals, billingProfileSchema, brandBillingPlans, brandPlanDisplay, perMonthCents, resolveBillingPacks, resolveBillingPlans, type BillingDisplay, type BillingPlanList, type BrandBillingPlan, type CloudBillingPlanSlug, type PlanDisplayEntry } from "@lobbystack/shared";
 
 import { createI18nInstance } from "@/i18n";
-import { formatMoney } from "@/lib/billing-plans";
+import { formatMoney, includedLines } from "@/lib/billing-plans";
 import { localeResources } from "@/lib/i18n-resources";
 import { offersFree } from "@/lib/plan-display";
-import type { SupportedLocale } from "@/lib/locale";
+import { intlLocale, type SupportedLocale } from "@/lib/locale";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
 import exampleFile from "../../../../packages/shared/src/brands/testing/plans-and-packs.billing.json";
 import realInfoBotFile from "../../../../brands/realinfobot/billing.json";
@@ -426,5 +426,17 @@ describe("the receptionist's replies to texts on the plan screens", () => {
     const offers = resolveBillingPacks(billingProfileSchema.parse(realInfoBotFile)).map((entry) => ({ code: entry.code, names: entry.names, minutes: entry.voice_sec / 60, voiceSeconds: entry.voice_sec, days: entry.days, amountCents: entry.price.cents, currency: entry.price.currency, smsSegments: entry.sms_seg, outboundCalls: entry.calls_out, chatUnits: entry.chat_units, knowledgeStorageBytes: entry.kb_bytes, numbers: entry.numbers, receptionists: entry.receptionists, aiSmsSegments: entry.ai_sms_seg, checkoutAvailable: true }));
     renderPlanStep("en", { plans: brandPlanList("realinfobot"), planDisplay: realInfoBot, packOffers: offers, packCheckout, textRepliesEnabled: true });
     expect(cardBullets(document.body)[0]).toEqual(["Try it: 1 listing, 180 days", ["Your sign answers every inquiry, day or night", "250 voice minutes included", "1 dedicated business number", "1,000 AI reply SMS segments", "Active 180 days, then it expires"]]);
+  });
+});
+
+describe("what Settings > Plan says a plan or a pack includes", () => {
+  it.each(locales)("writes a large allowance with the thousands separator in %s", (locale) => {
+    const i18n = i18nFor(locale);
+    const large = { ...brandPlanList("alloplace").plans.find((plan) => plan.slug === "pro")!.included, voiceSeconds: 12_000 * 60, outboundCallAttempts: 12_000, alertSmsSegments: 12_000, aiSmsSegments: 12_000 };
+    const lines = includedLines(large, (key, options) => i18n.t(`settings:${key}`, options ?? {}), locale, true).filter((line) => line.key !== "receptionists" && line.key !== "knowledgeStorageBytes");
+    const amount = (12_000).toLocaleString(intlLocale(locale));
+    expect(amount).not.toBe("12000");
+    expect(lines).toHaveLength(4);
+    for (const line of lines) expect(line.text).toContain(`${amount} `);
   });
 });

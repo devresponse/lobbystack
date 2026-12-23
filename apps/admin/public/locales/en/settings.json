@@ -613,16 +613,16 @@
       "paygMonthlySuffix": "+ pay-as-you-go usage",
       "includedTitle": "What's included:",
       "includedStorageLabel": "storage",
-      "includedVoice_one": "{{count}} voice minute",
-      "includedVoice_other": "{{count}} voice minutes",
+      "includedVoice_one": "{{amount}} voice minute",
+      "includedVoice_other": "{{amount}} voice minutes",
       "includedReceptionists_one": "{{count}} receptionist",
       "includedReceptionists_other": "{{count}} receptionists",
-      "includedSms_one": "{{count}} SMS alert",
-      "includedSms_other": "{{count}} SMS alerts",
-      "includedAiSms_one": "{{count}} AI reply SMS segment",
-      "includedAiSms_other": "{{count}} AI reply SMS segments",
-      "includedOutbound_one": "{{count}} transfer attempt",
-      "includedOutbound_other": "{{count}} transfer attempts",
+      "includedSms_one": "{{amount}} SMS alert",
+      "includedSms_other": "{{amount}} SMS alerts",
+      "includedAiSms_one": "{{amount}} AI reply SMS segment",
+      "includedAiSms_other": "{{amount}} AI reply SMS segments",
+      "includedOutbound_one": "{{amount}} transfer attempt",
+      "includedOutbound_other": "{{amount}} transfer attempts",
       "includedStorageCustom": "Custom storage allowance",
       "includedVoiceCustom": "Custom voice allowance",
       "includedReceptionistsCustom": "Custom receptionist allowance",
@@ -1061,10 +1061,10 @@
     },
     "answeredBy": {
       "label": "Answered by",
-      "hint": "Calls and texts to this number go to the receptionist you pick. While it's paused, {{name}} answers them.",
-      "saved": "Calls and texts to {{number}} go to {{name}} now.",
+      "hint": "Calls and new text conversations on this number go to the receptionist you pick. While it's paused, {{name}} answers them. People who texted before stay with the receptionist they have.",
+      "saved": "Calls and new text conversations on {{number}} go to {{name}} now. People who texted before stay with the receptionist they have.",
       "otherNumbers": "Other numbers",
-      "otherNumbersDescription": "Each number's calls and texts go to the receptionist you pick."
+      "otherNumbersDescription": "Each number's calls and new text conversations go to the receptionist you pick."
     }
   },
   "appearance": {

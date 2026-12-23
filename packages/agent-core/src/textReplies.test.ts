@@ -95,13 +95,38 @@ describe("toSmsText", () => {
     const started = performance.now();
     const cut = toSmsText(marks);
     expect(performance.now() - started).toBeLessThan(1_000);
-    expect(cut).toMatchObject({ text: "", cut: true });
+    expect(cut).toMatchObject({ text: `Wow${"!".repeat(606)}...`, cut: true });
   });
 
   it("cuts a sentence too long to fit at its last word that does", () => {
     const cut = toSmsText(Array.from({ length: 200 }, () => "word").join(" "));
     expect(cut.text.endsWith("word...")).toBe(true);
     expect(cut.segments).toBeLessThanOrEqual(TEXT_REPLY_MAX_SEGMENTS);
+  });
+
+  it("ends a Chinese or Japanese sentence at its own mark, which no space follows", () => {
+    // 67 UCS-2 characters a segment, so 268 in all.
+    const chinese = "我们周一至周五上午九点到下午六点营业。周六开门吗？开门！".repeat(12);
+    const japanese = "診療時間は午前九時から午後五時までです。".repeat(14);
+    for (const reply of [chinese, japanese]) {
+      expect(reply.length).toBeGreaterThan(268);
+      for (const options of [{}, { aiLabel: label("en") }]) {
+        const sms = toSmsText(reply, options);
+        const words = sms.text.replace("Maple Family Clinic's AI assistant: ", "");
+        expect(sms).toMatchObject({ cut: true, segments: TEXT_REPLY_MAX_SEGMENTS });
+        expect(reply.startsWith(words)).toBe(true);
+        expect(words).toMatch(/[。！？]$/);
+      }
+    }
+  });
+
+  it("cuts inside a sentence when not even one of its words fits, so no reply comes out without its words", () => {
+    // One sentence with commas alone, as Chinese is often written.
+    const sentence = "周一至周五上午九点开门，请带上您的保险卡，".repeat(16);
+    expect(toSmsText(sentence)).toMatchObject({ text: `${sentence.slice(0, 265)}...`, cut: true, segments: 4 });
+    // On a first reply too, which was the AI label and nothing else.
+    const first = "Maple Family Clinic's AI assistant: ";
+    expect(toSmsText(sentence, { aiLabel: label("en") })).toMatchObject({ text: `${first}${sentence.slice(0, 265 - first.length)}...`, cut: true, labeled: true });
   });
 
   it("leaves a short reply whole", () => {
@@ -204,6 +229,40 @@ describe("the reminder question", () => {
     expect(toSmsText("You're booked.", { question: TEXT_REMINDER_QUESTION, links: [{ packageName: "Move-in package", url: "https://app.example.test/d/a" }] }).text).toBe(`You're booked. ${TEXT_REMINDER_QUESTION}\n\nMove-in package: https://app.example.test/d/a`);
     expect(toSmsText("", { question: TEXT_REMINDER_QUESTION }).text).toBe("");
     expect(toSmsText(`Booked. ${TEXT_REMINDER_QUESTION}`, { question: TEXT_REMINDER_QUESTION }).text).toBe(`Booked. ${TEXT_REMINDER_QUESTION}`);
+  });
+});
+
+describe("the reminder question beside words that don't leave it room", () => {
+  // One letter outside GSM-7, such as ê, puts the whole text in UCS-2, where the French question leaves about 60 characters.
+  it("is left out, so a booking's day and time are never cut for it", () => {
+    for (const [locale, reply] of [
+      ["fr", "Merci, François. Votre nettoyage est réservé le mardi 12 janvier à 14 h avec Dre Lee."],
+      ["es", "Gracias, José. Su cita de limpieza está confirmada para el martes 12 de enero a las 2:00 p. m. con la Dra. Lee."],
+      ["sr", "Odlično, Marija. Zakazali smo vam čišćenje zuba za utorak, 12. januar 2027. u 14:00 kod dr Lee."],
+      ["en", "Thanks, François! Your cleaning with Dr. Lee is booked for Tuesday, January 12, 2027 at 2:00 PM."],
+    ] as const) {
+      const sms = toSmsText(reply, { aiLabel: label(locale), question: reminderQuestion(locale) });
+      expect(sms, locale).toMatchObject({ cut: false, labeled: true });
+      expect(sms.text.endsWith(reply), locale).toBe(true);
+      expect(sms.asked, locale).toBeUndefined();
+    }
+  });
+
+  it("is left out of a reply too long on its own as well, which keeps every sentence that fits", () => {
+    const visit = "Votre nettoyage est réservé le mardi 12 janvier à 14 h avec Dre Lee.";
+    const sms = toSmsText(`Merci, François. ${visit} ${"Apportez votre carte d'assurance maladie et vos radiographies. ".repeat(6)}`, { question: reminderQuestion("fr") });
+    expect(sms).toMatchObject({ cut: true, segments: 4 });
+    expect(sms.text).toContain(visit);
+    expect(sms.text).not.toContain("STOP");
+    expect(sms.asked).toBeUndefined();
+  });
+
+  it("takes no room from a package's link", () => {
+    // The two links fit in 4 segments, and wouldn't beside the question.
+    const links = ["a", "b"].map((letter) => ({ packageName: `${letter.toUpperCase()} ${"package ".repeat(14).trim()}`, url: `https://app.example.test/d/${letter.repeat(70)}` }));
+    const sms = toSmsText("C'est fait.", { question: reminderQuestion("fr"), links });
+    expect(sms).toMatchObject({ links: 2, cut: false });
+    expect(sms.asked).toBeUndefined();
   });
 });
 

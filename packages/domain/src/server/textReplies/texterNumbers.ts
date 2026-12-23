@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
 import type { TextChannel } from "@lobbystack/shared";
 
-import { businessSmsNumber, isSharedSmsSender } from "../smsSender";
+import { isSharedSmsSender, replySmsNumber } from "../smsSender";
 import { onlineWhatsAppNumberInTransaction } from "../whatsapp/senders";
 import { isCanadianLocalNumber, isCanadianOrUsLocalNumber } from "./numbers";
 
@@ -23,16 +23,16 @@ export async function isDeploymentNumber(tx: DatabaseTransaction, phone: string 
 }
 
 /**
- * Whether the receptionist may text in a conversation: the business texts
- * from a Canadian local number of its own, and the conversation's contact
- * has a Canadian local phone that isn't the deployment's. False for a
+ * Whether the receptionist may text in a conversation: a reply there leaves
+ * from a Canadian local number of the business's own, and its contact has a
+ * Canadian local phone that isn't the deployment's. False for a
  * conversation without a contact, or one the business doesn't have. On
  * WhatsApp the business's number there may be any that is online, and the
  * customer's phone Canadian or US.
  */
 export async function textReplyNumbersAllowInTransaction(tx: DatabaseTransaction, input: { businessId: string; conversationId: string; channel?: TextChannel }): Promise<boolean> {
   const whatsapp = input.channel === "whatsapp";
-  if (!(whatsapp ? await onlineWhatsAppNumberInTransaction(tx, input) : isCanadianLocalNumber(await businessSmsNumber(tx, input.businessId)))) return false;
+  if (!(whatsapp ? await onlineWhatsAppNumberInTransaction(tx, input) : isCanadianLocalNumber(await replySmsNumber(tx, input)))) return false;
   const [conversation] = await tx.select({ phone: contacts.phone })
     .from(conversations)
     .innerJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, conversations.businessId)))

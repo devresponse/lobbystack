@@ -4,6 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import en from "../../public/locales/en/messages.json";
+import es from "../../public/locales/es/messages.json";
+import fr from "../../public/locales/fr/messages.json";
+import sr from "../../public/locales/sr/messages.json";
 import { LiveMessagesSurface } from "./live-messages-surface";
 import { testNavigation } from "@/lib/navigation-testing";
 import { createRecordedBrowserTelemetry } from "@/lib/telemetry-testing";
@@ -81,6 +85,14 @@ describe("a text conversation the receptionist answers", () => {
     expect(screen.queryByRole("button", { name: "page.joinChat" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "page.automationResumeAi" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/messages?businessId=business", expect.objectContaining({ method: "PATCH", body: JSON.stringify({ conversationId: "texts", automationState: "ai_active" }) })));
+  });
+
+  it("says the AI is paused once the team has it, as a state and not a button's words", async () => {
+    const latest = message("m1", "Ok thanks", "inbound", { automationState: "human_handoff" });
+    show(latest, { messages: [latest], textReplies: true, smsReplyHold: null });
+    await userEvent.click(await screen.findByRole("button", { name: /Ada Texter/ }));
+    expect(await screen.findByText("page.automationHumanHandoff")).toBeTruthy();
+    expect([en, fr, es, sr].map(({ page }) => page.automationHumanHandoff)).toEqual(["AI paused", "IA en pause", "IA en pausa", "AI pauziran"]);
   });
 
   it("has no AI controls where nothing answers the business's texts", async () => {

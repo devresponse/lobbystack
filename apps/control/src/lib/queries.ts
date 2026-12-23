@@ -19,6 +19,15 @@ async function one<Row>(db: Queryable, text: string, values: unknown[] = []): Pr
 /** A call's length: what the phone company billed, else from start to end. */
 const CALL_SECONDS = "coalesce(c.provider_duration_seconds::float8, greatest(0, extract(epoch from (c.ended_at - c.started_at)))::float8, 0)";
 
+/**
+ * Whether a month's replies to texts stopped, which counts only once some were
+ * sent: billing marks them used up from the first day on a plan that includes
+ * none, such as Free. A pack's replies last its whole length, so on a pack the
+ * ones sent in an earlier month count.
+ */
+const AI_REPLIES_STOPPED = `(ai_sms_blocked and (ai_sms_segments_used > 0
+  or (plan_at_snapshot = 'prepaid' and exists (select 1 from billing_packs p where p.business_id = billing_usage_months.business_id and p.ai_sms_used > 0))))`;
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (value: string): boolean => UUID.test(value);
 
@@ -391,12 +400,7 @@ export type UsageMonthRow = {
   overage_spend_cents: number;
 };
 
-/**
- * The business's metered usage as billing counts it, newest month first.
- * Replies to texts count as stopped only once some were sent: billing marks
- * them used up from the first day on a plan that includes none, such as
- * Free. The same holds wherever this file counts what stopped a business.
- */
+/** The business's metered usage as billing counts it, newest month first. */
 export async function businessUsageMonths(db: Queryable, businessId: string): Promise<UsageMonthRow[]> {
   return await all<UsageMonthRow>(db, `
     select period_key, plan_at_snapshot, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used, ai_sms_segments_used,
@@ -405,7 +409,7 @@ export async function businessUsageMonths(db: Queryable, businessId: string): Pr
         case when alert_sms_blocked then 'texts' end,
         case when outbound_call_attempts_blocked then 'transfers' end,
         case when chat_ai_tokens_blocked then 'chat' end,
-        case when (ai_sms_blocked and ai_sms_segments_used > 0) then 'AI replies' end), '') as blocked,
+        case when ${AI_REPLIES_STOPPED} then 'AI replies' end), '') as blocked,
       overage_spend_cents
     from billing_usage_months where business_id = $1::uuid
     order by period_key desc limit 12
@@ -622,7 +626,7 @@ export async function usageByBusiness(db: Queryable, month: string, limit = 100)
     a as (select business_id, count(*)::int as n from appointments, bounds where created_at >= bounds.start and created_at < bounds.stop group by 1),
     um as (
       select business_id, voice_seconds_used, alert_sms_segments_used, outbound_call_attempts_used, chat_ai_tokens_used, ai_sms_segments_used, overage_spend_cents,
-        (voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or (ai_sms_blocked and ai_sms_segments_used > 0)) as blocked
+        (voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or ${AI_REPLIES_STOPPED}) as blocked
       from billing_usage_months where period_key = $1
     )
     select b.id, b.name, b.status, coalesce(c.calls, 0) as calls, coalesce(c.minutes, 0) as minutes, coalesce(t.n, 0) as texts,
@@ -685,7 +689,7 @@ export async function costByMonth(db: Queryable, months = 12): Promise<CostByMon
     ),
     usage as (
       select period_key as month, sum(overage_spend_cents)::float8 as overage_cents,
-        count(*) filter (where voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or (ai_sms_blocked and ai_sms_segments_used > 0))::int as blocked_businesses
+        count(*) filter (where voice_blocked or alert_sms_blocked or outbound_call_attempts_blocked or chat_ai_tokens_blocked or ${AI_REPLIES_STOPPED})::int as blocked_businesses
       from billing_usage_months, since where period_key >= since.month group by 1
     )
     select coalesce(costs.month, usage.month) as month, coalesce(total_cost_usd, 0) as total_cost_usd, coalesce(voice_cost_usd, 0) as voice_cost_usd,

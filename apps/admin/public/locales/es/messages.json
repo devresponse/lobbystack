@@ -29,7 +29,7 @@
     "composerPlaceholderWhatsapp": "Responder por WhatsApp...",
     "composerPlaceholderWeb": "Responder por la web...",
     "automationAiActive": "IA activa",
-    "automationHumanHandoff": "Pausar IA",
+    "automationHumanHandoff": "IA en pausa",
     "automationResumeAi": "Reanudar IA",
     "handoffActiveTitle": "IA activa",
     "handoffActiveDescription": "Si una persona responde, esta conversación pasará a atención humana.",

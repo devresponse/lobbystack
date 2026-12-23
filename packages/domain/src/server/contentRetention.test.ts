@@ -41,6 +41,7 @@ beforeEach(() => {
   const selectChain = { from: () => selectChain, innerJoin: () => selectChain, where: () => selectChain,
     orderBy: () => selectChain, limit: async () => selected, then: (resolve: (rows: unknown[]) => unknown) => Promise.resolve(directlySelected).then(resolve) };
   const tx = {
+    execute: async () => ({ rows: [] }),
     select: () => { selectCalls += 1; return selectChain; },
     insert: (table: unknown) => ({ values: (values: Values) => {
       const entry: { table: unknown; values: Values; conflict?: Values } = { table, values };

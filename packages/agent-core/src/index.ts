@@ -3,7 +3,7 @@ export { describeAgentFailure, EmptyReplyError, type AgentFailure, type AgentFai
 export { buildAgentInstructions, buildLiveInstructions, liveLanguage } from "./instructions";
 export { agentModelId, callSummaryEnvironment, createAgentModel, describeAgentUsage, liveDelegationEnvironment, translationEnvironment } from "./model";
 export { createReceptionistTools, type AgentChannel, type AgentToolContext, type BookingHooks, type CallControl, type KeypadPasscodeCheck, type KeypadPasscodeOutcome, type LiveChannel } from "./tools";
-export { TEXT_REPLY_MAX_SEGMENTS, toSmsText, type SmsText, type SmsTextOptions } from "./textReplies";
+export { reminderQuestion, TEXT_REPLY_MAX_SEGMENTS, toSmsText, type SmsText, type SmsTextOptions } from "./textReplies";
 export type { TextReplyHooks } from "./textTools";
 export { createTextReplyWriter, TEXT_MEDIA_NOTE, TEXT_PICTURES_NOTE, TEXT_REPLY_TIMEOUT_MS, TEXT_UNSEEN_MEDIA_NOTE, writeTextReply, type TextPicture, type TextReplyOutcome, type TextReplyWriter, type TextReplyWriting, type TextReplyWritingInput, type TextTurn } from "./textReplyWriter";
 export { KnownWebAddresses } from "./webAddresses";

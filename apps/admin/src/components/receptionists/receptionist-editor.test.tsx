@@ -110,6 +110,19 @@ describe("adding a receptionist", () => {
   });
 });
 
+describe("closing the dialog", () => {
+  it("keeps what was typed when someone clicks beside it, and closes with Escape", async () => {
+    const { onOpenChange } = renderEditor();
+    await userEvent.type(field("Name"), "Gastown store");
+    await userEvent.click(document.querySelector("[data-slot='dialog-overlay']")!);
+    await userEvent.click(document.body);
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(field("Name").value).toBe("Gastown store");
+    await userEvent.keyboard("{Escape}");
+    expect(onOpenChange.mock.calls.map(([open]) => open as boolean)).toEqual([false]);
+  });
+});
+
 describe("a save the dialog blocks", () => {
   // The dialog scrolls: a mark below the fold, such as a listing's price, was left unseen.
   it("moves to the first field it marks", async () => {
@@ -402,6 +415,14 @@ describe("a listing", () => {
     expect(screen.getByText("Where this listing is. Its chats and calls give this address, never the business page's.")).toBeTruthy();
     expect(field("About this listing").value).toBe("");
     expect(screen.queryByLabelText("About this location")).toBeNull();
+  });
+
+  it("gives a home's examples for its name, what it helps with and its page address, not a clinic's", () => {
+    renderEditor({ listings: true, receptionists: [FRONT_DESK], businessSlug: "homes" });
+    expect(screen.getByText("Visitors see it when they choose who to talk to, such as 42 Aspen Crescent.")).toBeTruthy();
+    expect(screen.getByText("One line under its name, such as 4-bedroom family home, open house Saturday 2 to 4.")).toBeTruthy();
+    expect(field("Page address").placeholder).toBe("42-aspen-crescent");
+    expect(screen.getByRole("dialog").textContent).not.toMatch(/clinic|kitsilano/i);
   });
 
   it("won't add a listing without its address, and says so on the street until it has one", async () => {

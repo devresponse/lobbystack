@@ -273,13 +273,14 @@ describe("writeTextReply", () => {
       expect(writing.outcome).toMatchObject({ sms: { text: "C'est réservé pour un examen général le mardi 6 octobre à 10 h. Pouvons-nous vous texter au sujet de vos rendez-vous, comme un rappel la veille ? Des frais de messagerie et de données peuvent s'appliquer. Répondez STOP pour vous désabonner ou HELP pour obtenir de l'aide." } });
     });
 
-    it("keeps the whole question when the reply is too long, and cuts the words instead", async () => {
-      const long = `You're booked for a General Checkup on Tuesday at 10. ${"Please bring your health card and arrive ten minutes early so we can update your file. ".repeat(8)}`;
-      const writing = await write(long);
-      const sms = writing.outcome.kind === "reply" ? writing.outcome.sms : undefined;
-      expect(sms).toMatchObject({ cut: true, asked: true });
-      expect(sms?.text.endsWith(` ${question}`)).toBe(true);
-      expect(sms?.segments).toBeLessThanOrEqual(4);
+    it("leaves the question out when the reply has no room for it whole, and cuts none of the words for it", async () => {
+      const long = `You're booked for a General Checkup on Tuesday at 10. ${"Please bring your health card and arrive ten minutes early so we can update your file. ".repeat(6)}`.trim();
+      expect((await write(long)).outcome).toEqual({ kind: "reply", sms: expect.objectContaining({ text: long, cut: false }) });
+      expect((await write(long)).outcome).not.toHaveProperty("sms.asked");
+      // The words alone are too long: they are cut to fit by themselves.
+      const longer = await write(`${long} ${long}`);
+      expect(longer.outcome).toMatchObject({ sms: { cut: true, text: expect.stringMatching(/^You're booked for a General Checkup on Tuesday at 10\. .*update your file\.$/) } });
+      expect(longer.outcome).not.toHaveProperty("sms.asked");
     });
 
     it("asks nothing after a scheduler's booking, one under another number, one booked on an earlier text, or once the customer answered", async () => {
@@ -291,6 +292,20 @@ describe("writeTextReply", () => {
       expect(await said(await write("You're booked, and you'll get texts about your appointments.", { steps: [toolCall("bookAppointment", book), toolCall("recordTextPreference", { answer: "agreed" })] }))).toBe("You're booked, and you'll get texts about your appointments.");
       // Nothing booked: nothing to ask about.
       expect(await said(await write("Which day works for you?", { steps: [] }))).toBe("Which day works for you?");
+    });
+
+    it("asks in the next reply a customer whose booking's reply had no room for the question", async () => {
+      const said = async (words: string, values: Parameters<typeof write>[1] = {}) => {
+        const { outcome } = await write(words, { steps: [], bookedByText: true, history: [{ role: "assistant", content: "Merci, François. C'est réservé pour mardi à 14 h." }, { role: "user", content: "Thanks!" }], ...values });
+        return outcome.kind === "reply" ? outcome.sms.text : "";
+      };
+      expect(await said("You're welcome! See you Tuesday.")).toBe(`You're welcome! See you Tuesday. ${question}`);
+      // Beside another question, a yes could answer either; and what the reply just did comes first.
+      for (const asks of ["Sure. Which day suits you?", "بالتأكيد. أي يوم يناسبك؟"]) expect(await said(asks)).toBe(asks);
+      expect(await said("Your mother is booked.", { steps: [toolCall("bookAppointment", { ...book, contactPhone: "+14165550199" })] })).toBe("Your mother is booked.");
+      // Asked once in the conversation, answered or not.
+      expect(await said("You're welcome!", { history: [{ role: "assistant", content: `C'est réservé. ${question}` }, { role: "user", content: "Thanks!" }] })).toBe("You're welcome!");
+      expect(await said("You're welcome!", { textConsent: "declined" })).toBe("You're welcome!");
     });
 
     it("adds no second question when the model asked it anyway", async () => {

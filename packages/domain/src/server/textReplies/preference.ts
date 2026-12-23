@@ -1,6 +1,6 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 
-import { contacts, conversations, type DatabaseTransaction } from "@lobbystack/db";
+import { appointments, contacts, conversations, schedulerBookings, type DatabaseTransaction } from "@lobbystack/db";
 
 import { recordSmsConsentAnswerInTransaction, type SmsConsentOnFile } from "../contactSmsConsent";
 
@@ -14,6 +14,19 @@ import { recordSmsConsentAnswerInTransaction, type SmsConsentOnFile } from "../c
 
 /** Where an answer given by text comes from, as the contact's page and its consent event show it. */
 export const TEXT_PREFERENCE_SOURCE = "assistant:text_preference";
+
+/**
+ * Whether a visit the contact booked by text is still to come: a booking
+ * whose reply had no room for the question leaves it to the next reply. One
+ * in Cal.com or Calendly asks nothing: they confirm and remind by email.
+ */
+export async function hasTextBookingAheadInTransaction(tx: DatabaseTransaction, input: { businessId: string; contactId: string; now: Date }): Promise<boolean> {
+  const [booking] = await tx.select({ id: appointments.id }).from(appointments)
+    .leftJoin(schedulerBookings, and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.businessId, appointments.businessId)))
+    .where(and(eq(appointments.businessId, input.businessId), eq(appointments.contactId, input.contactId), eq(appointments.sourceChannel, "sms"), eq(appointments.status, "confirmed"), gt(appointments.startsAt, input.now), isNull(schedulerBookings.appointmentId)))
+    .limit(1);
+  return booking !== undefined;
+}
 
 /**
  * Saves the answer the customer texted about texts about their appointments,

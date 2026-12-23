@@ -47,11 +47,11 @@ describe("original billing overview behavior", () => {
     setup({ plan: "pro", interval: "annual", plans, limits: { ...builtInBillingPlanLimits.pro, voiceSecondsIncluded: 36_000, alertSmsSegmentsIncluded: 1, knowledgeStorageBytes: 2 * 1024 ** 3 } });
     expect(screen.getByText("CA$96")).toBeTruthy();
     expect(screen.getByText("billing.currentPlan.annualEffectiveSuffix")).toBeTruthy();
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 600 });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 1 });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedOutbound", { count: 100 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 600, amount: "600" });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 1, amount: "1" });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedOutbound", { count: 100, amount: "100" });
     expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedStorage", { amount: "2", unit: "GB" });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedReceptionists", { count: 5 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedReceptionists", { count: 5, amount: "5" });
     // Receptionists come right after the voice minutes.
     const lines = translate.mock.calls.map(([key]) => key).filter((key) => /^billing\.currentPlan\.included(Voice|Receptionists|Outbound)$/.test(key));
     expect(lines.slice(0, 3)).toEqual(["billing.currentPlan.includedVoice", "billing.currentPlan.includedReceptionists", "billing.currentPlan.includedOutbound"]);
@@ -61,10 +61,10 @@ describe("original billing overview behavior", () => {
     setup({ plan: "starter", promoPlan, limits: { ...builtInBillingPlanLimits.starter, voiceSecondsIncluded: 18_000, knowledgeStorageBytes: 10 * 1024 ** 2, includedReceptionists: 3 } });
     expect(screen.getByText("Salons Plus")).toBeTruthy();
     expect(screen.getByText("$25")).toBeTruthy();
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 300 });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedReceptionists", { count: 3 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 300, amount: "300" });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedReceptionists", { count: 3, amount: "3" });
     expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedStorage", { amount: "10", unit: "MB" });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 50 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 50, amount: "50" });
   });
   it("says when a promo plan ends and what the subscription becomes", () => {
     const promoPlan: BillingPromoPlanView = { plan: "salons-plus", tier: "starter", names: { en: "Salons Plus" }, discount: null, currency: "usd", ends: "2026-12-01T12:00:00.000Z", endsWith: "tier", prices: [{ interval: "monthly", cents: 2_500, perMonth: 2_500 }] };
@@ -221,7 +221,7 @@ describe("original billing overview behavior", () => {
   });
   it("lists the plan's replies to texts where the deployment answers them, and none where it doesn't or the plan includes none", () => {
     setup({ plan: "pro", extra: { textRepliesEnabled: true } });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 500 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 500, amount: "500" });
     // They follow the alert texts.
     const lines = translate.mock.calls.map(([key]) => key).filter((key) => /^billing\.currentPlan\.included(Sms|AiSms|Storage)$/.test(key));
     expect(lines.slice(0, 3)).toEqual(["billing.currentPlan.includedSms", "billing.currentPlan.includedAiSms", "billing.currentPlan.includedStorage"]);
@@ -258,9 +258,9 @@ describe("a business on prepaid packs", () => {
     expect(translate).not.toHaveBeenCalledWith("billing.currentPlan.planChangesOn", expect.anything());
     expect(screen.queryByText("billing.currentPlan.paygMonthlySuffix")).toBeNull();
     // What it includes for its whole length, as a plan's are for its month.
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 500 });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 300 });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedOutbound", { count: 120 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedVoice", { count: 500, amount: "500" });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedSms", { count: 300, amount: "300" });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedOutbound", { count: 120, amount: "120" });
     expect(screen.queryByText("billing.currentPlan.includedVoiceCustom")).toBeNull();
     expect(screen.queryByText("billing.currentPlan.includedSmsCustom")).toBeNull();
     // The pack is the plan, so it isn't listed again.
@@ -269,7 +269,7 @@ describe("a business on prepaid packs", () => {
 
   it("lists what its packs give of replies to texts for their whole length, where the deployment answers texts", () => {
     setup({ plan: "prepaid", extra: { textRepliesEnabled: true, usageStatus: usageStatus({ ...packUsage, aiSmsSegments: allowance(1_000, 4) }), packs: [held()] } });
-    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 1_000 });
+    expect(translate).toHaveBeenCalledWith("billing.currentPlan.includedAiSms", { count: 1_000, amount: "1,000" });
     cleanup(); translate.mockClear();
     // Packs that give none list none.
     setup({ plan: "prepaid", extra: { textRepliesEnabled: true, usageStatus: usageStatus({ ...packUsage, aiSmsSegments: allowance(0, 0) }), packs: [held()] } });

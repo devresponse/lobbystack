@@ -544,7 +544,7 @@ export function WidgetChatClient({ widgetKey, initialColor, challengeSiteKey }: 
       setChecking(false);
       if (failed) return setSubmitError(failed);
       followThreadRef.current = true;
-      return setDraft((current) => current.trim() === content ? "" : current);
+      return setDraft((current) => current.startsWith(draft) ? current.slice(draft.length).trimStart() : current);
     }
     // The receptionist answers only a session that passed the check, which
     // has usually finished while the visitor typed. The message stays in the

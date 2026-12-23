@@ -384,7 +384,6 @@ export function withoutTextPackageLinks(body: string): string {
   return body.replace(TEXT_PACKAGE_LINK_LINE, (_line, name: string) => `(The download link for ${name} was texted here.)`);
 }
 
-/** What an item of a package is, as the email and the download page name it. */
 /** Characters a file name can't hold on a device or in a mail app, that would read as a path, or that turn its text around to hide its type. */
 const UNSAFE_FILE_NAME = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069\\/:*?"<>|]+/gu;
 
@@ -411,6 +410,7 @@ export function infoPackageFileName(item: { name: string; objectKey: string; con
   return !endings.length || endings.some((ending) => name.toLowerCase().endsWith(ending)) ? name : `${name}${endings[0]}`;
 }
 
+/** What an item of a package is, as the email and the download page name it. */
 export type InfoPackageItemKind = "pdf" | "word" | "image" | "file" | "link";
 
 /** What kind of item a file is, by its content type. */

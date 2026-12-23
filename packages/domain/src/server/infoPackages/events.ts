@@ -75,8 +75,9 @@ export type InfoPackageEmailEventInput = {
  * Applies a Resend event to the package email with its ID: the email's
  * status, the deployment's suppression list for a bounce for good or a
  * complaint, a pause when the business's emails bounce or are marked as spam
- * too often, and the team's alert for one that didn't arrive. Answers what changed, or null when no package email has
- * that ID or the event changes nothing.
+ * too often, and the team's alert for one that didn't arrive. Answers what
+ * changed, or null when no package email has that ID or the event changes
+ * nothing.
  */
 export async function applyInfoPackageEmailEventInTransaction(tx: DatabaseTransaction, input: InfoPackageEmailEventInput): Promise<{ deliveryId: string; status: EventStatus; paused: InfoPackagePauseReason | null } | null> {
   const change = infoPackageEmailEventChange(input.eventType, input);

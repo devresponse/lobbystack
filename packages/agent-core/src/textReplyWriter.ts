@@ -291,7 +291,7 @@ export async function writeTextReply(model: LanguageModel, input: TextReplyWriti
     for (const step of result.steps) for (const toolResult of step.toolResults) known.addToolResult(toolResult.output);
     const locale = labelLocale(result.text, input.history, input.context.snapshot.defaultLocale);
     // A booking's question that had no room goes with the next reply, unless that reply asks something itself or did something for the customer.
-    const owed = input.bookedByText && !common.acted && !/[?\uFF1F]/.test(result.text) && !input.history.some((turn) => turn.role === "assistant" && OPT_OUT_LINE.test(turn.content));
+    const owed = input.bookedByText && !common.acted && !/[?\uFF1F\u061F]/.test(result.text) && !input.history.some((turn) => turn.role === "assistant" && OPT_OUT_LINE.test(turn.content));
     // The question goes only where the receptionist's prompt said it would: the answer on file is not_asked, and the business can text the number.
     const asks = textConsentFor(input.context.snapshot, { callerPhone: input.context.callerPhone, textConsent: input.textConsent }) === "not_asked" && !textPreference && !passToTeam && (owed || bookedOwnAppointment(result.steps));
     const sms = (channel === "whatsapp" ? toWhatsAppText : toSmsText)(result.text, { known, links, ...(input.firstReply ? { aiLabel: { businessName: input.context.snapshot.displayName, locale } } : {}), ...(asks ? { question: reminderQuestion(locale) } : {}) });

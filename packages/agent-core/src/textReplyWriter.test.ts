@@ -301,7 +301,7 @@ describe("writeTextReply", () => {
       };
       expect(await said("You're welcome! See you Tuesday.")).toBe(`You're welcome! See you Tuesday. ${question}`);
       // Beside another question, a yes could answer either; and what the reply just did comes first.
-      expect(await said("Sure. Which day suits you?")).toBe("Sure. Which day suits you?");
+      for (const asks of ["Sure. Which day suits you?", "بالتأكيد. أي يوم يناسبك؟"]) expect(await said(asks)).toBe(asks);
       expect(await said("Your mother is booked.", { steps: [toolCall("bookAppointment", { ...book, contactPhone: "+14165550199" })] })).toBe("Your mother is booked.");
       // Asked once in the conversation, answered or not.
       expect(await said("You're welcome!", { history: [{ role: "assistant", content: `C'est réservé. ${question}` }, { role: "user", content: "Thanks!" }] })).toBe("You're welcome!");

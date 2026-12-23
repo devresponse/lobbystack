@@ -254,6 +254,22 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
     });
   });
 
+  it("asks for a new token again at once after a quick error, which keeps nobody waiting", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    await rollbackTest(async (tx) => {
+      const { businessId, serviceId, fake, worker, connect, link } = await seed(tx);
+      const connectionId = await connect();
+      await link(connectionId);
+      await tx.update(schedulerConnections).set({ tokenExpiresAt: new Date() }).where(eq(schedulerConnections.id, connectionId));
+      const startsAt = at(2, 10);
+      fake.state.open = [startsAt];
+      vi.spyOn(fake.scheduler, "refreshAccessToken").mockRejectedValueOnce(new SchedulerError("unavailable", "Cal.com token refresh failed with status 502.", 502));
+      const times = async () => await checkAvailability(worker, { businessId, serviceId, startsAt, timezone });
+      expect(await times()).toEqual({ slots: [], reason: "scheduler_unavailable" });
+      expect((await times()).slots).toEqual([expect.objectContaining({ startsAt })]);
+    });
+  });
+
   it("gives the receptionist the scheduler's times, and its words about email", async () => {
     await rollbackTest(async (tx) => {
       const { businessId, fake, worker, connect, link } = await seed(tx, "calendly", [{ ...consultation, needsEmail: true }]);
@@ -710,6 +726,18 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await check(types.slice(1, 5));
       expect(await alerts(tx, businessId)).toHaveLength(2);
       expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Shave" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Shave visit may have to") });
+
+      // A service that is off is no news, and the end of its event type is told once it's on again, although another broke meanwhile.
+      const nails = async (active: boolean) => await tx.update(services).set({ active }).where(and(eq(services.businessId, businessId), eq(services.slug, "Nails")));
+      await nails(false);
+      await check([types[1]!, types[2]!, types[4]!]);
+      expect(await alerts(tx, businessId)).toHaveLength(3);
+      await check(types.slice(1, 3));
+      expect(await alerts(tx, businessId)).toHaveLength(3);
+      await nails(true);
+      await check(types.slice(1, 3));
+      expect(await alerts(tx, businessId)).toHaveLength(4);
+      expect(await alerts(tx, businessId)).toContainEqual({ subject: '"Nails" can\'t be booked in Cal.com', body: expect.stringContaining("people who ask for Nails visit may have to") });
     });
   });
 
@@ -840,7 +868,7 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
 
   it("keeps the booking a scheduler made although its answer never came", async () => {
     await rollbackTest(async (tx) => {
-      const { fake, connect, link, book } = await seed(tx);
+      const { businessId, userId, fake, app, connect, link, book } = await seed(tx);
       await link(await connect());
       const startsAt = at(1, 10);
       fake.state.open = [startsAt];
@@ -850,7 +878,8 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       expect(booked).toMatchObject({ bookedIn: "calcom" });
       expect(fake.calls("findBooking")).toEqual([expect.objectContaining({ eventTypeId: consultation.id, startsAt, attendee: { name: "Ana" } })]);
       expect(await tx.select({ id: schedulerBookings.externalBookingId }).from(schedulerBookings).where(eq(schedulerBookings.appointmentId, booked.appointmentId))).toEqual([{ id: "booking-1" }]);
-      // A booking a copy already holds is never taken for another.
+      // A booking a copy already holds is never taken for another, as one the team cancelled here before the scheduler heard of it.
+      await cancelAppointment(app, { userId, businessId, appointmentId: booked.appointmentId });
       fake.state.open = [startsAt];
       fake.scheduler.book = async () => { throw new SchedulerError("unavailable", "Cal.com didn't answer in time."); };
       await expect(book(startsAt)).rejects.toMatchObject({ reason: "scheduler_unavailable" });
@@ -946,6 +975,34 @@ describe.skipIf(!client)("services that book in a scheduler", () => {
       await tx.insert(staff).values({ businessId, name: "Alex", timezone });
       clearSchedulerOpenTimesCache();
       expect(await offered()).toEqual([at(2, 10), at(2, 13), at(2, 15)]);
+    });
+  });
+
+  // The copies share one staff entry, which holds one appointment at a time: a second one would be booked there, then cancelled.
+  it("leaves out a time another host is already booked for, however many people the business has", async () => {
+    await rollbackTest(async (tx) => {
+      const [haircut, color] = [{ ...consultation, id: "event-haircut", name: "Haircut with Anna" }, { ...consultation, id: "event-color", name: "Color with Bea" }];
+      const { businessId, userId, serviceId, nativeServiceId, fake, worker, dashboard, connect, book } = await seed(tx, "calcom", [haircut, color]);
+      await saveSchedulerLinks(dashboard, { userId, businessId, connectionId: await connect(), links: [{ serviceId, eventTypeId: haircut.id }, { serviceId: nativeServiceId, eventTypeId: color.id }] });
+      fake.state.open = [at(2, 10)];
+      const { appointmentId } = await book(at(2, 10));
+      // Bea is free while Anna is booked, so the scheduler goes on offering the time.
+      fake.state.open = [at(2, 10), at(2, 10, 30), at(2, 11)];
+      const date = DateTime.fromISO(at(2, 10)).setZone(timezone).toISODate()!;
+      const offered = async () => { clearSchedulerOpenTimesCache(); return await findOpenings(worker, { businessId, serviceName: "Cleaning", date, timezone, hours: [] }); };
+      const onlyEleven = { openings: [{ startsAt: at(2, 11) }] };
+      expect(await offered()).toMatchObject(onlyEleven);
+      const ben = { businessId, serviceName: "Cleaning", startsAt: at(2, 10), timezone, contactPhone: "+14165550101", contactName: "Ben", channel: "voice" as const };
+      expect(await bookForCaller(worker, ben)).toMatchObject({ ok: false, unavailableReason: "taken" });
+      await tx.insert(staff).values({ businessId, name: "Alex", timezone });
+      expect(await offered()).toMatchObject(onlyEleven);
+      expect(await bookForCaller(worker, ben)).toMatchObject({ ok: false, unavailableReason: "taken" });
+      expect([fake.calls("book").length, fake.calls("cancel").length]).toEqual([1, 0]);
+
+      // Anna's own booking can still move over its own time, and Ben gets the time it leaves.
+      await expect(rescheduleSchedulerCopy(worker, { businessId, appointmentId, startsAt: at(2, 10, 30), change: { source: "caller" } })).resolves.toMatchObject({ startsAt: new Date(at(2, 10, 30)) });
+      fake.state.open = [at(2, 9, 45)];
+      expect(await bookForCaller(worker, { ...ben, startsAt: at(2, 9, 45) })).toMatchObject({ ok: true });
     });
   });
 

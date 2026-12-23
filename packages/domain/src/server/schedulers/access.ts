@@ -126,7 +126,7 @@ export function schedulerClientFor(context: DomainContext, provider: SchedulerPr
   return client;
 }
 
-// When a scheduler last left a connection's request for a new token unanswered, or failed it on its side.
+// When a scheduler last left a connection's request for a new token unanswered. One that answers with an error, such as a 502, keeps nobody waiting.
 const unansweredAt = new Map<string, number>();
 const UNANSWERED_MS = 60_000;
 
@@ -151,7 +151,7 @@ async function schedulerAccessToken(context: DomainContext, target: ConnectionTa
     if (!connection.encryptedRefreshToken) throw new SchedulerError("reconnect", `${schedulerLabel(target.provider)} needs to be connected again.`);
     if (now - (unansweredAt.get(target.connectionId) ?? 0) < UNANSWERED_MS) throw new SchedulerError("unavailable", `${schedulerLabel(target.provider)} gave no new token a moment ago.`);
     const refreshed = await client.refreshAccessToken({ refreshToken: access.open(connection.encryptedRefreshToken) }).catch((error: unknown) => {
-      if (error instanceof SchedulerError && error.kind === "unavailable") unansweredAt.set(target.connectionId, Date.now());
+      if (error instanceof SchedulerError && error.kind === "unavailable" && error.responseStatus === undefined) unansweredAt.set(target.connectionId, Date.now());
       throw error;
     });
     unansweredAt.delete(target.connectionId);

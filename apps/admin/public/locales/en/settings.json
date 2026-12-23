@@ -1205,7 +1205,7 @@
       "needsAttention": "{{name}} needs attention",
       "reconnectRequired": "{{name}} refused {{appName}}'s access, so the receptionist takes requests for its services instead of booking them. Reconnect it to book there again.",
       "noWebhook": "{{name}} isn't sending its changes to {{appName}} yet, so a booking cancelled or moved there shows here within six hours.",
-      "onePerson": "{{appName}} counts your business as one person: an appointment booked here and one booked in {{name}} never share a time. If several people take appointments side by side, link every service they take, so {{name}} decides who is free.",
+      "onePerson": "{{appName}} counts your business as one person: it never books two appointments at the same time, here or in {{name}}, even if several people take them.",
       "linkedNone": "Connected. Open it to choose the services that book there.",
       "linkedCount_one": "{{count}} service books in {{name}}.",
       "linkedCount_other": "{{count}} services book in {{name}}.",

@@ -1234,7 +1234,7 @@
       "needsAttention": "{{name}} requiere atención",
       "reconnectRequired": "{{name}} rechazó el acceso de {{appName}}, así que la recepcionista toma solicitudes para sus servicios en lugar de reservarlos. Vuelva a conectarlo para reservar allí de nuevo.",
       "noWebhook": "{{name}} todavía no envía sus cambios a {{appName}}, así que una reserva cancelada o movida allí aparece aquí en un plazo de seis horas.",
-      "onePerson": "{{appName}} cuenta su negocio como una sola persona: una cita reservada aquí y otra reservada en {{name}} nunca coinciden a la misma hora. Si varias personas atienden citas a la vez, vincule todos los servicios que prestan, para que {{name}} decida quién está libre.",
+      "onePerson": "{{appName}} cuenta su negocio como una sola persona: nunca reserva dos citas a la misma hora, ni aquí ni en {{name}}, aunque las atiendan varias personas.",
       "linkedNone": "Conectado. Ábralo para elegir los servicios que se reservan allí.",
       "linkedCount_one": "{{count}} servicio se reserva en {{name}}.",
       "linkedCount_many": "{{count}} servicios se reservan en {{name}}.",

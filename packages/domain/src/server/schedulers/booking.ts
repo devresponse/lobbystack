@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gt, lt, ne, or, sql } from "drizzle-orm";
+import { and, eq, gt, lt, ne, notExists, or, sql } from "drizzle-orm";
 import { DateTime } from "luxon";
 
 import { appointments, auditLogs, contacts, enqueueOutbox, schedulerBookings, schedulerConnections, staff, withBusinessTransaction, type DatabaseTransaction } from "@lobbystack/db";
@@ -102,24 +102,30 @@ export async function schedulerOpenTimes(context: DomainContext, route: Schedule
 }
 
 /**
- * Whether a start leaves the business's one staff member free, for starts
- * from startsAt to endsAt. The scheduler sees neither their appointments here
- * nor another scheduler's copies; its own copies are its to judge, so a copy
- * can move over its own time. With several people, nobody here knows which
- * host the scheduler picks, so its times stand.
+ * Whether LobbyStack could keep a booking at a start, for starts from startsAt
+ * to endsAt. The scheduler sees neither the one staff member's appointments
+ * here nor another scheduler's copies; with several people, nobody here knows
+ * which host it picks, so those don't count. Its own copies always do: they
+ * share one staff entry, which holds one appointment at a time, so a second
+ * host's booking would be made there and cancelled again. The booking a move
+ * would change (`rescheduleBookingId`) can move over its own time.
  */
-async function freeHere(context: DomainContext, route: SchedulerRoute, input: { businessId: string; startsAt: string; endsAt: string }): Promise<(start: string) => boolean> {
+async function freeHere(context: DomainContext, route: SchedulerRoute, input: { businessId: string; startsAt: string; endsAt: string; rescheduleBookingId?: string }): Promise<(start: string) => boolean> {
   const length = route.durationMinutes * 60_000;
   const held = await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
     const team = await tx.select({ id: staff.id }).from(staff).where(and(eq(staff.businessId, input.businessId), eq(staff.active, true), notSchedulerStandIn())).limit(2);
-    if (team.length !== 1) return [];
-    const elsewhere = and(isSchedulerCopy(), route.placeholderStaffId ? ne(appointments.staffId, route.placeholderStaffId) : undefined);
-    return await tx.select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, input.businessId), ne(appointments.status, "canceled"), or(eq(appointments.staffId, team[0]!.id), elsewhere), lt(appointments.startsAt, new Date(Date.parse(input.endsAt) + length)), gt(appointments.endsAt, new Date(input.startsAt))));
+    const whose = [
+      ...(route.placeholderStaffId ? [eq(appointments.staffId, route.placeholderStaffId)] : []),
+      ...(team.length === 1 ? [eq(appointments.staffId, team[0]!.id), isSchedulerCopy()] : []),
+    ];
+    if (!whose.length) return [];
+    const notMoving = input.rescheduleBookingId ? notExists(tx.select({ id: schedulerBookings.appointmentId }).from(schedulerBookings).where(and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.connectionId, route.connectionId), eq(schedulerBookings.externalBookingId, input.rescheduleBookingId)))) : undefined;
+    return await tx.select({ startsAt: appointments.startsAt, endsAt: appointments.endsAt }).from(appointments).where(and(eq(appointments.businessId, input.businessId), ne(appointments.status, "canceled"), or(...whose), notMoving, lt(appointments.startsAt, new Date(Date.parse(input.endsAt) + length)), gt(appointments.endsAt, new Date(input.startsAt))));
   });
   return (start) => !held.some((row) => row.startsAt.getTime() < Date.parse(start) + length && row.endsAt.getTime() > Date.parse(start));
 }
 
-/** The scheduler's open times that LobbyStack can book: those that leave the one staff member free. */
+/** The scheduler's open times that LobbyStack can book and keep. */
 async function bookableTimes(context: DomainContext, route: SchedulerRoute, input: Parameters<typeof schedulerOpenTimes>[2]): Promise<string[]> {
   return (await schedulerOpenTimes(context, route, input)).filter(await freeHere(context, route, input));
 }

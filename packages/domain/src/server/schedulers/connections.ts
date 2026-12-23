@@ -228,10 +228,9 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
   const worker = { businessId: input.businessId, actorType: "worker" as const };
   const { connection, links } = await withBusinessTransaction(context.db, worker, async (tx) => ({
     connection: await liveConnectionInTransaction(tx, input),
-    // Nobody asks for a service that is turned off.
-    links: await tx.select({ id: schedulerServiceLinks.id, eventTypeId: schedulerServiceLinks.externalEventTypeId, name: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, updatedAt: schedulerServiceLinks.updatedAt, service: services.name }).from(schedulerServiceLinks)
+    links: await tx.select({ id: schedulerServiceLinks.id, eventTypeId: schedulerServiceLinks.externalEventTypeId, name: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, updatedAt: schedulerServiceLinks.updatedAt, service: services.name, active: services.active }).from(schedulerServiceLinks)
       .innerJoin(services, and(eq(services.id, schedulerServiceLinks.serviceId), eq(services.businessId, schedulerServiceLinks.businessId)))
-      .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, input.connectionId), eq(services.active, true)))
+      .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, input.connectionId)))
       .orderBy(asc(schedulerServiceLinks.eventTypeName), asc(services.name)),
   }));
   if (!connection || !links.length) return;
@@ -250,6 +249,8 @@ export async function refreshSchedulerLinks(context: DomainContext, input: { bus
         await tx.update(schedulerServiceLinks).set({ ...linkedEventType(eventType), updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.externalEventTypeId, eventType.id)));
         continue;
       }
+      // Nobody asks for a service that is turned off. The checks above still follow its event type, so the end of it is told once the service is on.
+      if (!link.active) continue;
       const what = eventType?.unsupported ? `${appName} can't book the event type "${link.name}" in ${label} any more: ${unsupportedText(eventType.unsupported, appName)}.` : `The event type "${link.name}" was deleted or turned off in ${label}.`;
       const since = link.updatedAt.getTime();
       broken.set(since, [...(broken.get(since) ?? []), { name: link.name, service: link.service, what }]);

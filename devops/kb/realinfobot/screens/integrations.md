@@ -152,7 +152,7 @@ The dialog that opens from the Cal.com or Calendly card once an account is conne
 - When a business is handed over to a new owner, each Google Calendar, Outlook Calendar, Cal.com and Calendly connection made by the person who handed it over is disconnected, and the webhooks they or a partner set up are turned off. Services linked to Cal.com or Calendly then book in the app again. The new owner can connect their own accounts here and turn the webhooks back on from the **Webhooks** screen.
 - When the calendar or a booking can't sync, everyone on the team who has **Calendar sync issue** turned on in **Notifications** gets an alert. The **Calendar** column on the **Appointments** screen shows whether each booking reached the calendar.
 - A service linked to Cal.com or Calendly offers the open times of its event type there, whatever your **Opening hours** say, so it can be booked even before you set them. Cal.com or Calendly picks the host.
-- The app counts your business as one person, so an appointment booked here and one booked in Cal.com or Calendly never share a time. If several people take appointments side by side, link every service they take: then Cal.com or Calendly decides who is free.
+- The app counts your business as one person, so it never books two appointments at the same time, here or in Cal.com or Calendly, even if several people on your team take them. While one of them is booked, that time isn't offered for the others.
 
 ## Good to know about the Integrations screen (continued)
 

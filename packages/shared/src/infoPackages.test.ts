@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { cleanInfoPackageFirstName, fillInfoPackageText, INFO_PACKAGE_DELIVERY_CHANNELS, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, infoPackageTextFor, maskEmailAddress, packageEmailSender, packageEmailsPerHour, textPackageLinkLine, unknownInfoPackageVariables, withoutTextPackageLinks } from "./infoPackages";
+import { cleanInfoPackageFirstName, fillInfoPackageText, INFO_PACKAGE_DELIVERY_CHANNELS, infoPackageFileName, infoPackageItemKind, infoPackageLimitsForPlan, infoPackagePauseReason, infoPackageRetentionDays, infoPackageTextFor, maskEmailAddress, packageEmailSender, packageEmailsPerHour, textPackageLinkLine, unknownInfoPackageVariables, withoutTextPackageLinks } from "./infoPackages";
 
 describe("info package words", () => {
   const values = { first_name: "Jane", business_name: "Maple Strata", package_name: "Move-in package" };
@@ -77,6 +77,25 @@ describe("info package words", () => {
     // Names written with marks, and names typed as a letter and a separate accent.
     expect(cleanInfoPackageFirstName("प्रिया")).toBe("प्रिया");
     expect(cleanInfoPackageFirstName("Jose\u0301")).toBe("José");
+  });
+
+  it("names an attached or a downloaded file as the email lists it, never as a path or with its text turned around", () => {
+    const file = { objectKey: "b/package/o/R_glement_int_rieur.pdf", contentType: "application/pdf" };
+    expect(infoPackageFileName({ ...file, name: "Règlement intérieur" })).toBe("Règlement intérieur.pdf");
+    expect(infoPackageFileName({ ...file, name: "Bylaws.PDF" })).toBe("Bylaws.PDF");
+    expect(infoPackageFileName({ ...file, name: "../../etc/passwd" })).toBe("etc passwd.pdf");
+    expect(infoPackageFileName({ ...file, name: "invoice\u202Efdp.exe" })).toBe("invoice fdp.exe.pdf");
+    expect(infoPackageFileName({ ...file, name: "  \u0000 " })).toBe("R_glement_int_rieur.pdf");
+    // A long name is cut between letters, never through one.
+    expect(infoPackageFileName({ ...file, name: `${"a".repeat(99)}😀b` })).toBe(`${"a".repeat(99)}😀.pdf`);
+  });
+
+  it("ends a file's name with its type, whatever the uploaded file was called", () => {
+    expect(infoPackageFileName({ name: "Guide", objectKey: "b/package/o/setup.exe", contentType: "application/pdf" })).toBe("Guide.pdf");
+    expect(infoPackageFileName({ name: "", objectKey: "b/package/o/setup.exe", contentType: "application/pdf" })).toBe("setup.exe.pdf");
+    expect(infoPackageFileName({ name: "Floor plan.jpeg", objectKey: "b/package/o/plan.jpeg", contentType: "image/jpeg" })).toBe("Floor plan.jpeg");
+    expect(infoPackageFileName({ name: "Floor plan", objectKey: "b/package/o/plan.png", contentType: "image/png" })).toBe("Floor plan.png");
+    expect(infoPackageFileName({ name: "Lease", objectKey: "b/package/o/lease.docx", contentType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })).toBe("Lease.docx");
   });
 
   it("names a file's kind by its content type", () => {

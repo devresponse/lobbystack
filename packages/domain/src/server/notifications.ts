@@ -455,8 +455,8 @@ const dailySummaryLabels: Record<OperatorAlertEventKey, string> = {
   // One alert for a sign and a survey on a day (surveys/surveyBursts.ts).
   surveyBurst: "QR signs with many survey responses",
   webhookDisabled: "Webhook endpoints turned off",
-  // Package emails paused on bounces or complaints, or stopped by the plan's limit (infoPackages/pausing.ts).
-  infoPackages: "Info package email alerts",
+  // Package emails paused on bounces or complaints, stopped by the plan's limit, or that didn't arrive (infoPackages/pausing.ts).
+  infoPackages: "Package email alerts",
 };
 
 function assertDailySummaryTime(value: string | null | undefined): void {

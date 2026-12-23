@@ -9,8 +9,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import agent from "../../public/locales/en/agent.json";
 import en from "../../public/locales/en/packages.json";
 import type { Business } from "@/hooks/use-active-business";
+import { localeResources } from "@/lib/i18n-resources";
+import type { SupportedLocale } from "@/lib/locale";
 import { LivePackagesSurface } from "./live-packages-surface";
-import type { PackageRow } from "./packages/package-queries";
+import type { PackageRow, PackageUsage } from "./packages/package-queries";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
@@ -26,21 +28,27 @@ const row = (values: Partial<PackageRow>): PackageRow => ({
   createdAt: "2026-12-06T18:30:00.000Z", updatedAt: "2026-12-06T18:30:00.000Z", archivedAt: null, ...values,
 });
 
-async function setup(rows: PackageRow[], replyTo = "office@maple.example", textReplies = false) {
+const PRO: PackageUsage["limits"] = { plan: "pro", packages: 25, storageBytes: 500 * 1024 * 1024, emailsPerMonth: 1000, retentionDays: 365 };
+const FREE: PackageUsage["limits"] = { plan: "free", packages: 0, storageBytes: 0, emailsPerMonth: 0, retentionDays: 30 };
+
+type SetupOptions = { replyTo?: string; textReplies?: boolean; business?: Business; usage?: Partial<PackageUsage>; locale?: SupportedLocale };
+
+async function setup(rows: PackageRow[], { replyTo = "office@maple.example", textReplies = false, business = owner, usage = {}, locale = "en" }: SetupOptions = {}) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
+  await i18n.init({ lng: locale, defaultNS: "packages", interpolation: { escapeValue: false }, resources: { [locale]: localeResources[locale] } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
-  client.setQueryData(["businesses"], { businesses: [owner] });
+  client.setQueryData(["businesses"], { businesses: [business] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST" || init?.method === "DELETE") return Response.json({});
     if (url.startsWith("/api/receptionists/choices")) return Response.json({ receptionists: [] });
     if (url.startsWith("/api/package-settings")) return Response.json({ settings: { senderName: "Maple Strata", replyTo, mailingAddress: "100 Main St", contactLine: "", privacyUrl: null, pausedAt: null, pausedReason: null, saved: true, suggested: { senderName: "Maple Strata", mailingAddress: "" } } });
-    return Response.json({ packages: rows, usage: { limits: { plan: "pro", packages: 10, storageBytes: 1_000_000_000, emailsPerMonth: 500, retentionDays: 365 }, packages: rows.length, storageBytes: 0, emailsThisMonth: 0 } });
+    return Response.json({ packages: rows, usage: { limits: PRO, packages: rows.length, storageBytes: 0, emailsThisMonth: 0, ...usage } });
   });
   vi.stubGlobal("fetch", fetchMock);
   render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackagesSurface textReplies={textReplies} /></QueryClientProvider></I18nextProvider>);
-  await screen.findByRole("link", { name: rows[0]!.name });
+  if (rows[0]) await screen.findByRole("link", { name: rows[0].name });
+  else await screen.findByRole("table");
   return { client, fetchMock };
 }
 
@@ -51,7 +59,7 @@ const menu = async (name: string) => {
 
 describe("the Autoresponders page's list of packages", () => {
   it("says packages are given by text too only where the receptionist can answer texts", async () => {
-    await setup([row({})], undefined, true);
+    await setup([row({})], { textReplies: true });
     expect(screen.getByText(en.page.introWithTexts)).toBeTruthy();
     expect(screen.queryByText(en.page.intro)).toBeNull();
     cleanup();
@@ -71,6 +79,36 @@ describe("the Autoresponders page's list of packages", () => {
     expect(await menu("Price list")).toContain(en.actions.delete);
   });
 
+  it("leads to the plans, rather than to a button that isn't there, on a plan without packages, and keeps the menu of the ones made before", async () => {
+    await setup([], { usage: { limits: FREE } });
+    expect(screen.queryByRole("button", { name: en.page.new })).toBeNull();
+    expect(screen.getByRole("table").textContent).not.toContain(en.page.new);
+    expect(screen.getByText("No packages yet.")).toBeTruthy();
+    expect(within(screen.getByTestId("packages-not-included")).getByRole("link", { name: "View plans" }).getAttribute("href")).toBe("/settings/plan");
+    cleanup();
+    await setup([row({ status: "paused" })], { usage: { limits: FREE } });
+    expect(await menu("Move-in package")).toContain(en.actions.delete);
+    cleanup();
+    // Only owners and admins change the plan.
+    await setup([], { usage: { limits: FREE }, business: { ...owner, role: "viewer" } });
+    expect(screen.getByTestId("packages-not-included").textContent).toBe(en.usage.notIncluded);
+  });
+
+  it.each<[SupportedLocale, string, string]>([
+    ["en", "1 of 25 packages · 1 kB of 500 MB of files · 0 of 1,000 emails this month", "1 package · 0 kB of files · 1 email this month"],
+    ["fr", "1 lot sur 25 · 1 ko de fichiers sur 500 Mo · 0 courriel sur 1 000 ce mois-ci", "1 lot · 0 ko de fichiers · 1 courriel ce mois-ci"],
+    ["es", "1 de 25 paquetes · 1 kB de 500 MB en archivos · 0 de 1000 correos este mes", "1 paquete · 0 kB en archivos · 1 correo este mes"],
+    ["sr", "1 od 25 paketa · 1 kB od 500 MB za fajlove · 0 od 1.000 imejlova ovog meseca", "1 paket · 0 kB za fajlove · 1 imejl ovog meseca"],
+  ])("writes what the plan allows and the business uses as people do in %s", async (locale, limited, unlimited) => {
+    // Intl puts spaces that don't break in numbers and before their units.
+    const line = () => screen.getByTestId("packages-usage").textContent!.replace(/\s/g, " ");
+    await setup([row({})], { locale, usage: { storageBytes: 24 } });
+    expect(line()).toBe(limited);
+    cleanup();
+    await setup([row({})], { locale, usage: { emailsThisMonth: 1, limits: { ...PRO, packages: null, storageBytes: null, emailsPerMonth: null } } });
+    expect(line()).toBe(unlimited);
+  });
+
   it("refreshes the package's own page too after an action from the list", async () => {
     const { client } = await setup([row({})]);
     client.setQueryData(["packages", "maple", "package", "p1"], { package: { ...row({}), revision: 3 } });
@@ -86,6 +124,8 @@ describe("the Autoresponders page's list of packages", () => {
     expect(screen.getByRole("heading", { name: agent.sections.packages.title })).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: en.page.new }));
     const dialog = await screen.findByRole("dialog");
+    // Taller than a small phone, it scrolls.
+    expect(dialog.className).toMatch(/max-h-\[calc\(100svh-2rem\)\] overflow-y-auto/);
     expect(within(dialog).getByTestId("required-note").textContent).toBe(en.fields.requiredNote);
     // Found by the name a screen reader gives, which leaves the drawn asterisk out.
     const name = within(dialog).getByRole("textbox", { name: en.editor.name }) as HTMLInputElement;
@@ -96,7 +136,7 @@ describe("the Autoresponders page's list of packages", () => {
 
   // The settings' card is at the bottom of the page, under the packages.
   it("says at the top, in a plain note, that the sending settings need filling in, with a link down to them, and opens with nothing in red", async () => {
-    await setup([row({})], "");
+    await setup([row({})], { replyTo: "" });
     const needed = await screen.findByTestId("packages-settings-needed");
     await screen.findByTestId("package-settings");
     expect(needed.getAttribute("role")).toBe("note");

@@ -10,7 +10,7 @@
       "word": "Documento de Word",
       "image": "Imagen",
       "file": "Archivo",
-      "link": "Enlace"
+      "link": "Página web"
     },
     "expires": "Estos enlaces funcionan hasta el {{date}}.",
     "empty": "Por ahora no hay nada para descargar. Responda al correo para volver a pedir los documentos.",

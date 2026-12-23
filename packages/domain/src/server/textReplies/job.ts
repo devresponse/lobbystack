@@ -9,7 +9,7 @@ import { smsConsentOnFile, type SmsConsentOnFile } from "../contactSmsConsent";
 import type { DomainContext } from "../context";
 import { insertMessageInTransaction } from "../conversations";
 import { queueOperatorAlertInTransaction } from "../notifications";
-import { businessSmsNumber } from "../smsSender";
+import { replySmsNumber } from "../smsSender";
 import { loadSmsReachInTransaction, smsStopReplyFrench, unansweredTextAlert } from "../sms";
 import { textLoopSigns, type TextReplyAlert, type TextReplyDecisionInput } from "./decide";
 import { textCodeInTransaction, type TextCode } from "../textCodes";
@@ -18,7 +18,7 @@ import type { TextMediaFile } from "../textMedia";
 import { handToTeamInTransaction } from "./handOff";
 import { teamTextToContactSince } from "./teamTexts";
 import { isDeploymentNumber } from "./texterNumbers";
-import { saveTextPreferenceInTransaction } from "./preference";
+import { hasTextBookingAheadInTransaction, saveTextPreferenceInTransaction } from "./preference";
 import { answeringReceptionistAnswersInTransaction } from "./receptionists";
 import { loadTextReplyModeInTransaction } from "./settings";
 import { settleTextReplyUsageInTransaction, textReplyUsageKey } from "./usage";
@@ -81,6 +81,8 @@ export type TextReplyWork = {
   firstReply: boolean;
   /** The customer's answer on file about texts about their appointments: the reply asks after a booking only while it's not_asked (preference.ts). */
   textConsent: SmsConsentOnFile;
+  /** Whether the customer who never answered has a visit booked by text to come: the reply asks what that booking's had no room for (preference.ts). */
+  bookedByText: boolean;
   /** The code that names who the texts the reply answers are about, a sign's or an MLS® number (textCodes.ts); null when they hold none. */
   textCode: TextCode | null;
   /** The pictures of the customer's texts since the last reply, which the receptionist looks at where it reads pictures (unansweredPictures). */
@@ -119,7 +121,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     // A text already decided has nothing left to do: a job run again once its run is saved neither holds a segment nor answers.
     const [decided] = await tx.select({ outcome: textReplyRuns.outcome }).from(textReplyRuns).where(and(eq(textReplyRuns.businessId, input.businessId), eq(textReplyRuns.inboundMessageId, text.id))).limit(1);
     if (decided && decided.outcome !== WRITING) return null;
-    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, phone: contacts.phone, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt })
+    const [conversation] = await tx.select({ automationState: conversations.automationState, receptionistId: conversations.receptionistId, contactId: contacts.id, phone: contacts.phone, smsConsentStatus: contacts.smsConsentStatus, operatorBlockedAt: contacts.operatorBlockedAt })
       .from(conversations)
       .leftJoin(contacts, and(eq(contacts.id, conversations.contactId), eq(contacts.businessId, input.businessId)))
       .where(and(eq(conversations.id, text.conversationId), eq(conversations.businessId, input.businessId)))
@@ -133,6 +135,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
     const earlierReplies = await earlierRepliesInTransaction(tx, { businessId: input.businessId, upToText, later });
     const reading = withEarlierReplies(upToText, earlierReplies);
     const files = textMediaList(text.media);
+    const textConsent = smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined);
     return {
       messageId: text.id,
       conversationId: text.conversationId,
@@ -150,7 +153,7 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
         automationState: conversation.automationState,
         texterPhone,
         texterIsOwnNumber: await isDeploymentNumber(tx, texterPhone),
-        businessNumber: channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await businessSmsNumber(tx, input.businessId),
+        businessNumber: channel === "whatsapp" ? await onlineWhatsAppNumberInTransaction(tx, input) : await replySmsNumber(tx, { businessId: input.businessId, conversationId: text.conversationId }),
         reachable: (await loadSmsReachInTransaction(tx, { businessId: input.businessId, conversationId: text.conversationId })).ok,
         answered: await answeredCounts(tx, { businessId: input.businessId, conversationId: text.conversationId, now }),
         // Keywords and the team's texts are neither a bot's echo nor the
@@ -160,7 +163,8 @@ export async function loadTextReplyWork(context: DomainContext, input: { busines
       },
       history: textReplyHistory(reading, now),
       firstReply: isFirstTextReply(rows, now),
-      textConsent: smsConsentOnFile(conversation.phone ? { smsConsentStatus: conversation.smsConsentStatus, operatorBlockedAt: conversation.operatorBlockedAt } : undefined),
+      textConsent,
+      bookedByText: textConsent === "not_asked" && conversation.contactId !== null && await hasTextBookingAheadInTransaction(tx, { businessId: input.businessId, contactId: conversation.contactId, now }),
       textCode: await textCodeInTransaction(tx, { businessId: input.businessId, bodies: unansweredTexts(reading) }),
       pictures: unansweredPictures(reading),
       unansweredFiles: unansweredFileCount(reading),
@@ -323,8 +327,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   cancelAppointment: "cancelled an appointment",
   requestAppointmentCancellation: "asked the team to cancel an appointment",
   takeMessage: "took a message",
-  sendInfoPackage: "emailed an info package",
-  shareInfoPackageLink: "shared an info package's link",
+  sendInfoPackage: "emailed a package",
+  shareInfoPackageLink: "shared a package's link",
 };
 
 /** The receptionist's actions as a list the team reads, such as "booked an appointment and took a message"; empty when none is known. */
@@ -392,9 +396,9 @@ const CAP_ALERT_BODY: Partial<Record<TextReplyQuietReason, string>> = {
   cap_business_day: "The receptionist wrote as many replies as it may in a day for the business, so new texts wait for the team for up to a day. Open the inbox to reply.",
 };
 
-/** The once-a-day alert that the allowance of replies is used up: a pack's lasts the pack's length, a plan's a month. */
+/** The once-a-day alert that the allowance of replies is used up: a pack's lasts the pack's length, a plan's a month, and Free includes none. */
 function allowanceAlertBody(plan: string | undefined, texts: string): string {
-  const more = plan === "prepaid" ? "with another pack, or on a monthly plan" : "next month, or on another plan or a pack";
+  const more = plan === "prepaid" ? "with another pack" : plan === "free_cloud" ? "with a plan or a pack that includes them" : "next month, or on another plan or a pack";
   return `The receptionist has used all the replies to ${texts} that the business's plan or pack includes, so new ${texts} wait for the team until more are included: ${more}. Open the inbox to reply.`;
 }
 
@@ -411,10 +415,10 @@ async function queueQuietAlertInTransaction(tx: DatabaseTransaction, input: RunK
   const [replies, texts] = both ? ["Text and WhatsApp replies", "texts and WhatsApp messages"] : ["Text replies", "texts"];
   if (input.alert === "today" || input.alert === "allowance" || input.alert === "deployment") await queueUnansweredAlertInTransaction(tx, input);
   if (input.alert === "allowance") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for the business`, body: allowanceAlertBody(input.plan, texts) });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:allowance:${input.businessId}:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for the business`, body: allowanceAlertBody(input.plan, texts) });
   }
   if (input.alert === "deployment") {
-    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for now`, body: `The receptionist can't answer ${texts} right now, so new ${texts} wait for the team until it can again. Open the inbox to reply.` });
+    await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:deployment:${input.businessId}:${await alertDay(tx, input.businessId, input.now)}`, subject: `${replies} paused for now`, body: `The receptionist can't answer ${texts} right now, so new ${texts} wait for the team until it can again. Open the inbox to reply.` });
   }
   if (input.alert === "cap") {
     await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "pausedSms", eventKey: `pausedSms:cap:${input.reason}:${input.conversationId}:${await alertDay(tx, input.businessId, input.now)}`, subject: say("Text replies paused in a conversation"), body: say(CAP_ALERT_BODY[input.reason] ?? "Open the inbox to reply.") });

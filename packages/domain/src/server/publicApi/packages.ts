@@ -99,7 +99,8 @@ function refusal(reason: InfoPackageSendRefusal): PublicApiError {
   const details = [{ path: reason === "invalid_email" ? "email" : "package_id", message, code: reason }];
   if (reason === "invalid_email") return new PublicApiError(400, "invalid_request", message, details);
   if (reason === "monthly_limit") return new PublicApiError(409, "plan_limit_reached", message, details);
-  if (dailyLimit.has(reason)) return new PublicApiError(429, "rate_limited", message, details);
+  // Retry-After is the length of the window that is full, as for a number claim: an hour for the deployment's, else a day.
+  if (dailyLimit.has(reason)) return new PublicApiError(429, "rate_limited", message, details, { "Retry-After": reason === "deployment_limit" ? "3600" : "86400" });
   if (reason === "packages_off") return notFound("Info package");
   return new PublicApiError(409, "conflict", message, details);
 }

@@ -29,7 +29,7 @@
     "composerPlaceholderWhatsapp": "Reply on WhatsApp...",
     "composerPlaceholderWeb": "Reply via Web...",
     "automationAiActive": "AI Active",
-    "automationHumanHandoff": "Pause AI",
+    "automationHumanHandoff": "AI paused",
     "automationResumeAi": "Resume AI",
     "handoffActiveTitle": "AI active",
     "handoffActiveDescription": "A human reply will switch this conversation into handoff mode.",

@@ -2,7 +2,7 @@ import type { HelpArticle } from "../../types";
 
 const article: HelpArticle = {
   slug: "info-package-editor",
-  title: "Info package editor",
+  title: "Package editor",
   section: "agent",
   summary: "Change a package's name, when it is offered, its files and links, its email in each language, how long its link works, which receptionists offer it and whether a chat or text gives its link, switch it on or pause it, and send a test.",
   screenPaths: ["/agent/packages/{packageId}"],
@@ -81,7 +81,7 @@ const article: HelpArticle = {
     "Removing a file from a package also removes it from links already emailed.",
     "A package that is on can't be saved without a subject or without files and links: pause it first.",
     "An email goes out in the language of the person's call, chat or text, or, when it is sent by hand from a contact's page, in the contact's preferred language. When that language isn't English, French, Spanish or Serbian, the email goes in English, and when the person's language isn't known, in the business's. The words the email adds around your text, such as the button and the unsubscribe line, are in that language too.",
-    "You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send.",
+    "You can send 10 tests a day. Tests don't count toward your plan's package emails, and a draft can be tested once it has a subject and something to send. The unsubscribe link in a test works too: if you select it, your address gets no more packages from the business, but tests still reach it.",
   ],
   troubleshooting: [
     {

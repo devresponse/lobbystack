@@ -106,7 +106,7 @@ Without the header, the request returns `400` with the code `business_required`.
 
 `POST /team/claim-link` hands a business to its owner. Once they accept, a partner's key no longer reaches it, and an operator's key still does. Either way, `GET /businesses` stops listing it.
 
-Accepting also turns off the webhook endpoints the sender made and any that a platform key made, and disconnects the calendars the sender connected, so the business's data stops going to them. The owner sees what was turned off and can turn an endpoint back on in the dashboard.
+Accepting also turns off the webhook endpoints the sender made and any that a platform key made, and disconnects the calendars and the Cal.com and Calendly accounts the sender connected, so the business's data stops going to them. The owner sees what was turned off and can turn an endpoint back on in the dashboard.
 
 Only a verified LobbyStack account can accept a claim link. For an owner who has none, `POST /users` makes an account with their email and emails them a link to set a password, which also verifies the email. Then send the claim link. A platform key can create 20 accounts an hour.
 

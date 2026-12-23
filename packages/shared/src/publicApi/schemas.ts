@@ -667,7 +667,7 @@ const phoneNumberKinds = ["local", "toll_free"] as const;
 export const apiPhoneNumberSchema = z.object({
   id,
   phone_number: e164,
-  receptionist_id: id.nullable().describe("The receptionist that answers its calls and texts; null, the default receptionist. A paused or archived one's go to the default receptionist."),
+  receptionist_id: id.nullable().describe("The receptionist that answers its calls and new text conversations; null, the default receptionist. A paused or archived one's go to the default receptionist."),
   status: z.enum(["active", "releasing", "released"]).describe("active: calls and texts to the number reach the receptionist, even while a release is scheduled. releasing: the number is being given back to the carrier. released: the business no longer has it."),
   release_scheduled_at: nullableTimestamp.describe("When an active number is released: when DELETE asked for it, or 30 days after a replacement went live. Null when no release is planned."),
   created_at: timestamp,
@@ -675,7 +675,7 @@ export const apiPhoneNumberSchema = z.object({
 }).describe("A phone number the business has or had.");
 
 export const apiPhoneNumberUpdateSchema = z.strictObject({
-  receptionist_id: id.describe("The receptionist that answers it from the next call or text on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."),
+  receptionist_id: id.describe("The receptionist that answers it from the next call or new text conversation on: any that isn't archived. A paused one's calls go to the default receptionist until it resumes."),
 });
 
 export const apiPhoneNumberSearchSchema = z.strictObject({
@@ -1014,7 +1014,7 @@ export const apiServiceSchema = z.object({
   name: z.string(),
   slug: z.string().describe("A short name no other service of the business uses."),
   description: z.string().nullable(),
-  duration_minutes: z.number().int(),
+  duration_minutes: z.number().int().describe("The length set on the service. A service that books in a connected scheduler takes its event type's length there instead, as each ends_at from GET /availability shows."),
   active: z.boolean().describe("Only active services can be booked. GET /services lists the others only with include_inactive=true."),
   staff_ids: z.array(id).describe("The staff members who take this service. Empty means every active staff member does."),
   created_at: timestamp,
@@ -1142,7 +1142,7 @@ export const apiAppointmentCreateSchema = z.strictObject({
   contact_id: id.optional().describe("An existing contact with a phone number. Provide contact_id or contact_phone."),
   contact_phone: e164.optional(),
   contact_name: z.string().trim().min(1).max(200).optional(),
-  contact_email: z.email().max(254).optional().describe("The customer's email address. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation. With contact_id and no contact_email, the contact's saved email is used."),
+  contact_email: z.email().max(254).optional().describe("The customer's email address, saved on the contact when it has none. Required for a service that books in a connected scheduler that needs one, such as Calendly; that scheduler emails the confirmation. With contact_id and no contact_email, the contact's saved email is used."),
   staff_id: id.optional().describe("Book with this active staff member. Without it, one who is free is picked. Not for a service that books in a connected scheduler, which picks the host."),
   sms_consent: z.boolean().optional().describe("True only if the customer agreed to receive confirmation and reminder texts. Used only when the business texts from its own number: a cloud-mode business without one texts from the deployment's shared number, and only the receptionist can collect that consent, on a call."),
 }).refine((value) => Boolean(value.contact_id || value.contact_phone), { error: "Provide contact_id or contact_phone.", path: ["contact_phone"] });

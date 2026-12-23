@@ -10,9 +10,9 @@ import { requestInfoPackageSendInTransaction, type InfoPackageSendOutcome } from
 // a text conversation
 // (docs/features/info-packages.md#offer-a-package-on-a-call-or-in-a-chat):
 // the receptionist's sendInfoPackage tool comes here. The call or
-// conversation names the contact, so a blocked one gets nothing and an empty
-// email is filled, and its conversation, so one call, chat or text
-// conversation sends two packages at most.
+// conversation names the contact, so a blocked one gets nothing, and its
+// conversation, so one call, chat or text conversation sends two packages at
+// most.
 
 export type InfoPackageConversationRequest = {
   businessId: string;

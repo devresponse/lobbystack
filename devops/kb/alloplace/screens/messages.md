@@ -32,7 +32,7 @@ When the business has several AI agents, each conversation names its receptionis
 
 ## What you see on the Messages screen (continued)
 
-- **Conversation header**: The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **Pause AI** is a status, not a button: your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Where your receptionist answers texts, a text conversation has the same badge, **Take over** and **Resume AI**, without **Join chat**: **Customer waiting** means the customer asked for a person, and texting them gives you the conversation. There is no badge where the receptionist won't answer, such as for a blocked contact, or once it stopped there because the replies to texts your plan includes are used up. Owners and admins also see **Archive**, or **Restore** in an archived conversation.
+- **Conversation header**: The person's name and, under it, their phone number, the email a website visitor gave, or **No contact channel saved**. With several AI agents, it also shows **Receptionist:** followed by its name. In an open website chat, a badge shows who is answering, beside the buttons that apply. **AI Active** means the receptionist answers, and **Take over** lets you step in. **Visitor waiting** means a visitor asked for a person: **Join chat** gives you the chat, and **Resume AI** hands it back to the receptionist without joining. **AI paused** means your team has the chat and the receptionist stays quiet there, and **Resume AI** hands it back. A website chat that has ended shows **Closed** instead, without these buttons. Where your receptionist answers texts, a text conversation has the same badge, **Take over** and **Resume AI**, without **Join chat**: **Customer waiting** means the customer asked for a person, and texting them gives you the conversation. There is no badge where the receptionist won't answer, such as for a blocked contact, or once it stopped there because the replies to texts your plan includes are used up. Owners and admins also see **Archive**, or **Restore** in an archived conversation.
 
 ## What you see on the Messages screen (continued)
 
@@ -72,27 +72,27 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 
 1. Open **Messages** and look for **Wants a person** in the list.
 2. Select the conversation. The badge reads **Visitor waiting**, and the receptionist has stopped answering.
-3. Within 3 minutes, select **Join chat**, or type a reply and select **Send**. Either one gives you the chat, and the badge changes to **Pause AI**.
+3. Within 3 minutes, select **Join chat**, or type a reply and select **Send**. Either one gives you the chat, and the badge changes to **AI paused**.
 4. When you're done, select **Resume AI** to hand the chat back to the receptionist.
 
 ## How to take over a website chat, on the Messages screen
 
 1. Open the chat. The badge reads **AI Active** while the receptionist answers.
-2. Select **Take over**. The badge changes to **Pause AI**, and the receptionist stops answering.
+2. Select **Take over**. The badge changes to **AI paused**, and the receptionist stops answering.
 3. Write to the visitor in **Reply via Web...** and select **Send**.
 4. Select **Resume AI** when the receptionist should answer again.
 
 ## How to take over a text conversation, on the Messages screen
 
 1. Open the conversation. Where your receptionist answers texts, the badge reads **AI Active** while it answers.
-2. Select **Take over**, or type a reply in **Reply via SMS...** and select **Send**. Either one gives your team the conversation, the badge changes to **Pause AI**, and the receptionist stops answering there.
+2. Select **Take over**, or type a reply in **Reply via SMS...** and select **Send**. Either one gives your team the conversation, the badge changes to **AI paused**, and the receptionist stops answering there.
 3. Select **Resume AI** when the receptionist should answer again. It also answers again when the customer texts after your team has said nothing in the conversation for 12 hours.
 
 ## How to answer a customer who asked by text for a person, on the Messages screen
 
 1. Look for **Wants a person** in the list and open the conversation. The badge reads **Customer waiting**. The receptionist usually told the customer that someone will text them back, but not when its reply couldn't go out: the alert your team got says which.
 2. If the customer can't get texts, such as after they texted STOP, the line above the thread says why instead, and the reply box stays off: call them, or wait for them to text START.
-3. Type your reply in **Reply via SMS...** and select **Send**. The conversation is your team's from then on, and the badge changes to **Pause AI**.
+3. Type your reply in **Reply via SMS...** and select **Send**. The conversation is your team's from then on, and the badge changes to **AI paused**.
 4. To let the receptionist answer instead, select **Resume AI**.
 
 ## How to read a conversation in another language, on the Messages screen
@@ -118,7 +118,7 @@ At the bottom of an open conversation. The box you see depends on the kind of co
 - Unless your receptionist answers texts, every text waits for your team. Each person chooses the alerts they get for this screen: **New text message** and **Voice message captured** on the **Notifications** screen, and **New website chat message** and **Visitor asking for a person** on the **Website widget** screen. **New website chat message** comes at most once per chat each day.
 - A reply by text only goes out when the person can get texts from you: they agreed to texts or texted this conversation themselves, they haven't texted STOP, they aren't blocked, and your business has a number that can send texts. When one of these is missing, the reply box is turned off and the notice line says why.
 - WhatsApp lets a business write to someone only during the 24 hours after their last message. A line in the chat says until when, and after that the reply box is turned off until they write again. Someone who sends only STOP, UNSUBSCRIBE, OPT OUT or ARRÊT on WhatsApp gets no more WhatsApp messages from you, and still gets your texts. If they write again, the chat waits for your team, which can answer them.
-- When your business has more than one phone number, replies by text go out from its newest number that can send texts, which may not be the number the person texted.
+- When your business has more than one phone number, a reply by text goes out from the number the person last texted. If they never texted you, or your business no longer texts from that number, it goes out from your newest number that can send texts.
 
 ## Good to know about the Messages screen (continued)
 

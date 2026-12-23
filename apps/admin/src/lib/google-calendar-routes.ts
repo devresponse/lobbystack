@@ -6,7 +6,6 @@ import { googleCalendarProvider } from "@/lib/google-calendar-provider";
 /** Google Calendar's sign-in, for /api/calendar/google/{start,connect,callback}. */
 export const googleCalendarRoutes: CalendarOAuthRoutes = {
   provider: "google",
-  oauthName: "Google",
   configured: () => googleCalendarConfigured(),
   unavailable: { message: GOOGLE_CALENDAR_UNAVAILABLE, code: "google_calendar_unavailable" },
   authorizationUrl: (state) => googleCalendarProvider().buildAuthorizationUrl({ state }),

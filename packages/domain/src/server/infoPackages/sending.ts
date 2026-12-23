@@ -46,6 +46,8 @@ export type InfoPackageSendRequest = {
   conversationId?: string | null | undefined;
   receptionistId?: string | null | undefined;
   contactId?: string | null | undefined;
+  /** The team or an API program gave the address, so it fills the contact's empty email. */
+  fillsContactEmail?: boolean | undefined;
   requestedByUserId?: string | null | undefined;
   /** The language of the email's fixed words; anything but an interface language means English. */
   locale?: string | null | undefined;
@@ -83,9 +85,15 @@ async function countDeliveries(tx: DatabaseTransaction, where: ReturnType<typeof
   return row?.total ?? 0;
 }
 
-/** Whether the person or the team stopped this address for the business, or a bounce or a complaint stopped it for every business. */
-export async function infoPackageAddressSuppressed(tx: DatabaseTransaction, businessId: string, addressHash: string): Promise<boolean> {
-  const [own] = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions).where(and(eq(emailSuppressions.businessId, businessId), eq(emailSuppressions.addressHash, addressHash))).limit(1);
+/**
+ * Whether the person or the team stopped this address for the business, or a
+ * bounce or a complaint stopped it for every business. A test still goes to
+ * one that unsubscribed: someone on the team who tried the link in an earlier
+ * test sends the next one to themselves.
+ */
+export async function infoPackageAddressSuppressed(tx: DatabaseTransaction, businessId: string, addressHash: string, request: InfoPackageDeliveryRequest): Promise<boolean> {
+  const [own] = await tx.select({ hash: emailSuppressions.addressHash }).from(emailSuppressions)
+    .where(and(eq(emailSuppressions.businessId, businessId), eq(emailSuppressions.addressHash, addressHash), request === "test" ? ne(emailSuppressions.reason, "unsubscribed") : undefined)).limit(1);
   if (own) return true;
   const global = await tx.execute<{ suppressed: boolean }>(sql`select app.info_package_global_suppressed(${addressHash}) as suppressed`);
   return global.rows[0]?.suppressed === true;
@@ -173,7 +181,7 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
   if (!infoPackageSettingsComplete(settings)) return refused("not_ready");
   const addressHash = infoPackageAddressHash(email);
   await lockAddress(tx, addressHash);
-  if (await infoPackageAddressSuppressed(tx, input.businessId, addressHash)) return refused("unsubscribed");
+  if (await infoPackageAddressSuppressed(tx, input.businessId, addressHash, input.request)) return refused("unsubscribed");
   let contactEmail: string | null = null;
   if (input.contactId) {
     const [contact] = await tx.select({ blockedAt: contacts.operatorBlockedAt, email: contacts.email }).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId))).limit(1);
@@ -208,8 +216,8 @@ export async function requestInfoPackageSendInTransaction(tx: DatabaseTransactio
     updatedAt: now,
   }).returning({ id: infoPackageDeliveries.id });
   if (!delivery) throw new Error("The package email could not be saved.");
-  // An address given in a conversation fills the contact's empty email, and never replaces one, so a misheard address can't take a good one's place.
-  if (input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
+  // An address given to the receptionist never goes on the contact: it promised to use it only to send the package. The team's fills an empty email, and never replaces one.
+  if (input.fillsContactEmail && input.contactId && contactEmail === "") await tx.update(contacts).set({ email, updatedAt: now }).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, input.contactId)));
   await enqueueOutbox(tx, { topic: "package.send", businessId: input.businessId, aggregateType: "info_package_delivery", aggregateId: delivery.id, dedupeKey: `package-send:${delivery.id}`, payload: { deliveryId: delivery.id } });
   if (input.requestedByUserId) {
     await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.requestedByUserId, eventType: input.request === "test" ? "info_package.test_sent" : input.auditEventType ?? "info_package.sent_again", entityType: "info_package", entityId: input.packageId, payload: { deliveryId: delivery.id } });
@@ -228,8 +236,8 @@ const REFUSAL_ERRORS: Record<InfoPackageSendRefusal, { status: number; code: str
   already_sent: { status: 429, code: "info_package_rate_limited", message: "This package already went to another address from this call or chat." },
   just_sent: { status: 429, code: "info_package_rate_limited", message: "This package went to this address a few seconds ago. Wait a moment before sending it again." },
   conversation_limit: { status: 429, code: "info_package_rate_limited", message: "This conversation already had as many packages as it may." },
-  recipient_limit: { status: 429, code: "info_package_rate_limited", message: "This address already got as many package emails as it may today." },
-  daily_limit: { status: 429, code: "info_package_rate_limited", message: "The business already sent as many package emails as it may today." },
+  recipient_limit: { status: 429, code: "info_package_recipient_limit", message: "This address already got as many package emails as it may today." },
+  daily_limit: { status: 429, code: "info_package_daily_limit", message: "The business already sent as many package emails as it may today." },
   monthly_limit: { status: 429, code: "info_package_monthly_limit", message: "The plan's package emails for this month are used up." },
   test_limit: { status: 429, code: "info_package_test_limit", message: "Ten test emails a day at most. Try again tomorrow." },
   deployment_limit: { status: 429, code: "info_package_rate_limited", message: "Too many package emails are going out right now. Try again in an hour." },

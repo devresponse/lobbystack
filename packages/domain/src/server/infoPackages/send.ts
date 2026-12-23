@@ -1,18 +1,19 @@
 import { and, asc, eq, gte, isNull, or } from "drizzle-orm";
 
-import { businesses, infoPackageDeliveries, infoPackageItems, infoPackages, storageObjects, withBusinessTransaction } from "@lobbystack/db";
+import { businesses, contacts, infoPackageDeliveries, infoPackageItems, infoPackages, storageObjects, withBusinessTransaction } from "@lobbystack/db";
 import { fillInfoPackageText, infoPackageTextFor, normalizeInterfaceLocale, type InterfaceLocale } from "@lobbystack/shared";
 
 import type { DomainContext } from "../context";
 import { emitWebhookEventInTransaction } from "../publicApi/webhooks";
+import { alertInfoPackageNotDeliveredInTransaction } from "./pausing";
 import { infoPackageAddressSuppressed } from "./sending";
 import { infoPackageSettingsComplete, loadInfoPackageSettingsInTransaction, type InfoPackageSettingsView } from "./settings";
 
 // What the worker's `package.send` job reads and writes
 // (docs/features/info-packages.md#sending). It reads everything the email
 // needs in one transaction, checks again what the request checked, since a
-// package can be paused or an address unsubscribed while the job waits, and
-// records what became of the send.
+// package can be paused, an address unsubscribed or a contact blocked while
+// the job waits, and records what became of the send.
 
 export type InfoPackageSendItem = { name: string; kind: "file" | "link"; contentType: string | null; sizeBytes: number | null; objectKey: string | null };
 
@@ -39,7 +40,7 @@ export type InfoPackageSendWork = {
   settings: Pick<InfoPackageSettingsView, "senderName" | "replyTo" | "mailingAddress" | "contactLine" | "privacyUrl">;
   timeZone: string;
   /** Why the email must not go out now, or null when it may. */
-  hold: "packages_off" | "package_off" | "sending_paused" | "not_ready" | "unsubscribed" | null;
+  hold: "packages_off" | "link_off" | "blocked" | "package_off" | "sending_paused" | "not_ready" | "unsubscribed" | null;
 };
 
 /** A queued package email with all it needs, or null when it isn't queued any more. */
@@ -65,10 +66,13 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
     const locale = normalizeInterfaceLocale(delivery.locale) ?? "en";
     const text = infoPackageTextFor({ subject: found?.subject ?? "", body: found?.body ?? "" }, found?.translations, locale);
     const packageOff = !found || found.status === "archived" || (delivery.request !== "test" && found.status !== "active");
-    const hold = packageOff ? "package_off"
+    const [contact] = delivery.contactId ? await tx.select({ blockedAt: contacts.operatorBlockedAt }).from(contacts).where(and(eq(contacts.businessId, input.businessId), eq(contacts.id, delivery.contactId))).limit(1) : [];
+    const hold = delivery.linkDisabledAt ? "link_off"
+      : contact?.blockedAt ? "blocked"
+      : packageOff ? "package_off"
       : settings.pausedAt ? "sending_paused"
       : !infoPackageSettingsComplete(settings) || !sendable.length || !found.subject.trim() ? "not_ready"
-      : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash) ? "unsubscribed"
+      : await infoPackageAddressSuppressed(tx, input.businessId, delivery.recipientHash, delivery.request) ? "unsubscribed"
       : null;
     return {
       delivery: { id: delivery.id, packageId: delivery.packageId, status: delivery.status, request: delivery.request, channel: delivery.channel, recipientEmail: delivery.recipientEmail, recipientHash: delivery.recipientHash, linkVersion: delivery.linkVersion, linkExpiresAt: delivery.linkExpiresAt, createdAt: delivery.createdAt, locale },
@@ -84,6 +88,9 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
   });
 }
 
+/** What the team did itself to stop an email that waited, so nobody needs telling. */
+const STOPPED_BY_TEAM: ReadonlySet<string | undefined> = new Set(["link_off", "blocked"]);
+
 /**
  * Records what became of a queued package email: sent, with the provider's
  * email ID; not sent because the address is suppressed; or failed, with a
@@ -91,7 +98,7 @@ export async function loadInfoPackageSend(context: DomainContext, input: { busin
  * retried job can't undo a later status. A sent email, tests aside, sends the
  * info_package.sent webhook event to the endpoints that subscribe to it
  * (docs/features/info-packages.md#the-api), once, as only this write moves an
- * email from queued to sent.
+ * email from queued to sent. One that didn't go tells the team.
  */
 export async function finishInfoPackageSend(context: DomainContext, input: { businessId: string; deliveryId: string; status: "sent" | "suppressed" | "failed"; reason?: string | undefined; provider?: "resend" | "smtp" | undefined; providerMessageId?: string | undefined }): Promise<boolean> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
@@ -103,9 +110,10 @@ export async function finishInfoPackageSend(context: DomainContext, input: { bus
       ...(input.providerMessageId ? { providerMessageId: input.providerMessageId.slice(0, 255) } : {}),
       ...(input.status === "sent" ? { sentAt: now } : {}),
       updatedAt: now,
-    }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), eq(infoPackageDeliveries.status, "queued"))).returning({ id: infoPackageDeliveries.id, request: infoPackageDeliveries.request });
+    }).where(and(eq(infoPackageDeliveries.businessId, input.businessId), eq(infoPackageDeliveries.id, input.deliveryId), eq(infoPackageDeliveries.status, "queued"))).returning({ id: infoPackageDeliveries.id, request: infoPackageDeliveries.request, erasedAt: infoPackageDeliveries.erasedAt });
     const [finished] = updated;
     if (finished && input.status === "sent" && finished.request !== "test") await emitWebhookEventInTransaction(tx, { businessId: input.businessId, type: "info_package.sent", resourceId: finished.id });
+    if (input.status !== "sent" && !STOPPED_BY_TEAM.has(input.reason)) await alertInfoPackageNotDeliveredInTransaction(tx, { businessId: input.businessId, emails: updated, now });
     return updated.length > 0;
   });
 }

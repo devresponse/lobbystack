@@ -3,7 +3,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { appointments, auditLogs, businessHours, businessMemberships, businesses, calendarBusyBlocks, calendarConnections, contacts, createDatabaseClient, outboxMessages, services, staff, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { checkAvailability, rescheduleAppointmentInTransaction } from "./booking";
-import { assignCalendarStaff, connectCalendar, disconnectCalendar, queueUnsyncedAppointmentSyncs, selectCalendar } from "./calendar";
+import { assignCalendarStaff, connectCalendar, disconnectCalendar, disconnectCalendarInTransaction, queueUnsyncedAppointmentSyncs, selectCalendar } from "./calendar";
 
 // Explicit opt-in only; never fall back to DATABASE_URL or load an env file.
 const testUrl = process.env.LOBBYSTACK_RELIABILITY_TEST_DATABASE_URL;
@@ -74,6 +74,59 @@ describe.skipIf(!testUrl)("calendar backfill against dedicated PostgreSQL roles"
       expect(await asWorker(tx, (db) => queueUnsyncedAppointmentSyncs({ db }, { businessId, connectionId: connection!.id }))).toBe(1);
       expect(await asWorker(tx, (db) => queueUnsyncedAppointmentSyncs({ db }, { businessId, connectionId: connection!.id }))).toBe(1);
       expect(await queuedSyncs(tx, businessId)).toEqual([missed.id]);
+    });
+  });
+
+  it("queues upcoming bookings the other provider's calendar has, once the business no longer has that calendar", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, book } = await workspace(tx);
+      const google = (digit: number) => `a${String(digit).repeat(31)}`;
+      const outlook = `AAkALgAAAAAAHYQDEapmEc2byACqAC-EWg0A${"x".repeat(32)}`;
+      const written = await book({ calendarSyncState: "synced", calendarExternalId: google(1) });
+      // Moved while Outlook was sent Google's id.
+      const failed = await book({ calendarSyncState: "failed", calendarExternalId: google(2) });
+      const inOutlook = await book({ calendarSyncState: "synced", calendarExternalId: outlook });
+      await book({ status: "canceled", calendarSyncState: "synced", calendarExternalId: google(3) });
+      const connect = async (provider: string) => (await tx.insert(calendarConnections).values({ businessId, ownerUserId: userId, provider, externalAccountId: provider, selectedCalendarId: "calendar" }).returning())[0]!.id;
+      const connections = { google: await connect("google"), microsoft: await connect("microsoft") };
+      const queued = async (provider: keyof typeof connections) => {
+        await tx.delete(outboxMessages).where(eq(outboxMessages.businessId, businessId));
+        await asWorker(tx, (db) => queueUnsyncedAppointmentSyncs({ db }, { businessId, connectionId: connections[provider] }));
+        return (await queuedSyncs(tx, businessId)).sort();
+      };
+      // While both are connected, each keeps what it has.
+      expect(await queued("google")).toEqual([]);
+      expect(await queued("microsoft")).toEqual([]);
+      const only = async (provider: keyof typeof connections) => {
+        await tx.update(calendarConnections).set({ status: "disconnected" }).where(eq(calendarConnections.businessId, businessId));
+        await tx.update(calendarConnections).set({ status: "connected" }).where(eq(calendarConnections.id, connections[provider]));
+        return await queued(provider);
+      };
+      expect(await only("microsoft")).toEqual([written.id, failed.id].sort());
+      expect(await only("google")).toEqual([inOutlook.id]);
+    });
+  });
+
+  it("queues them again after every change of calendar, also back to one the business had before", async () => {
+    await rollbackTest(async (tx) => {
+      const { businessId, userId, book } = await workspace(tx);
+      const booked = await book({ calendarSyncState: "synced", calendarExternalId: `a${"1".repeat(31)}` });
+      const change = async (provider: string, externalEventId: string) => {
+        for (const { id } of await tx.select({ id: calendarConnections.id }).from(calendarConnections).where(eq(calendarConnections.businessId, businessId))) await disconnectCalendarInTransaction(tx, { businessId, connectionId: id });
+        const [connection] = await tx.insert(calendarConnections).values({ businessId, ownerUserId: userId, provider, externalAccountId: provider, selectedCalendarId: "calendar" })
+          .onConflictDoUpdate({ target: [calendarConnections.businessId, calendarConnections.provider, calendarConnections.externalAccountId], set: { status: "connected" } }).returning();
+        // Twice, as two syncs would before the job has run.
+        for (let sync = 0; sync < 2; sync += 1) await asWorker(tx, (db) => queueUnsyncedAppointmentSyncs({ db }, { businessId, connectionId: connection!.id }));
+        const queued = await queuedSyncs(tx, businessId);
+        await tx.update(appointments).set({ calendarExternalId: externalEventId }).where(eq(appointments.id, booked.id));
+        return queued.length;
+      };
+      const outlook = "x".repeat(152);
+      const google = `a${"1".repeat(31)}`;
+      expect(await change("microsoft", outlook)).toBe(1);
+      expect(await change("google", google)).toBe(2);
+      expect(await change("microsoft", outlook)).toBe(3);
+      expect(await change("google", google)).toBe(4);
     });
   });
 

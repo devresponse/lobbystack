@@ -6,9 +6,10 @@ import { SchedulerError, type SchedulerBooking } from "@lobbystack/providers/sch
 import { BookingUnavailableError } from "../../availability";
 import { changeAudit, type AppointmentChangeSource } from "../appointmentChangeAudit";
 import { consumeAppointmentChangeVerificationInTransaction } from "../appointmentChanges";
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
 import { schedulerLabel, schedulerRouteInTransaction, withSchedulerToken } from "./access";
-import { checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
+import { bookingMadeAnyway, cancelUnkeptBooking, checkSchedulerTime, forgetSchedulerOpenTimes, idDigest, moveSchedulerCopyInTransaction, schedulerRefusal } from "./booking";
 
 type Moved = { appointmentId: string; serviceId: string; startsAt: Date; endsAt: Date };
 
@@ -94,25 +95,28 @@ async function moveCopy(context: DomainContext, input: Parameters<typeof resched
   if (!check.slots.length) throw new BookingUnavailableError(check.reason ?? "taken", check.reason === "scheduler_unavailable" ? `${label} can't move this booking now.` : "That appointment time is no longer available.");
   const target = { businessId, connectionId: row.connectionId, provider: row.provider };
   let booking: SchedulerBooking;
-  let replaced = false;
+  // Whom Calendly was asked to book the new time for, once it was.
+  let person: { name: string; email: string } | undefined;
+  const reason = `Moved through ${await deploymentAppName(context.db)}.`;
   try {
     booking = await withSchedulerToken(context, target, async (client, accessToken) => {
-      if (client.reschedule) return await client.reschedule({ accessToken, bookingId: row.bookingId, startsAt: when.startsAt, reason: "Moved through LobbyStack." });
+      if (client.reschedule) return await client.reschedule({ accessToken, bookingId: row.bookingId, startsAt: when.startsAt, reason });
       const current = await client.getBooking({ accessToken, bookingId: row.bookingId, ...(row.inviteeId ? { inviteeId: row.inviteeId } : {}) });
       const email = current?.attendee?.email;
       if (!current || current.status === "cancelled" || !email) throw new SchedulerError("unavailable", `${label} no longer has the booking to move.`);
-      replaced = true;
-      return await client.book({ accessToken, eventTypeId: route.eventTypeId, startsAt: when.startsAt, durationMinutes: route.durationMinutes, attendee: { name: current.attendee?.name ?? row.contactName ?? "Customer", email, ...(row.contactPhone ? { phone: row.contactPhone } : {}), timezone: row.timezone }, details: route.details });
+      person = { name: current.attendee?.name ?? row.contactName ?? "Customer", email };
+      return await client.book({ accessToken, eventTypeId: route.eventTypeId, startsAt: when.startsAt, durationMinutes: route.durationMinutes, attendee: { ...person, ...(row.contactPhone ? { phone: row.contactPhone } : {}), timezone: row.timezone }, details: route.details });
     });
   } catch (error) {
-    throw await schedulerRefusal(context, route, when, error);
+    // As for a first booking: Calendly may have booked the new time although it didn't answer.
+    const found = person && error instanceof SchedulerError && error.kind === "unavailable" ? await bookingMadeAnyway(context, route, businessId, { startsAt: when.startsAt, ...person }) : null;
+    if (!found) throw await schedulerRefusal(context, route, when, error);
+    booking = found;
   }
   forgetSchedulerOpenTimes(row.connectionId);
   const made = booking;
-  const cancelNew = async (reason: string) => {
-    await withSchedulerToken(context, target, async (client, accessToken) => await client.cancel({ accessToken, bookingId: made.id, reason })).catch(() => undefined);
-    forgetSchedulerOpenTimes(row.connectionId);
-  };
+  const replaced = person !== undefined;
+  const cancelNew = async (why: string) => await cancelUnkeptBooking(context, target, made.id, why);
   let moved: { revision: number } | null;
   try {
     moved = await withBusinessTransaction(context.db, { businessId, actorType: "worker" }, async (tx) => {

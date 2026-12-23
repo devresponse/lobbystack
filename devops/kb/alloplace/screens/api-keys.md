@@ -48,7 +48,7 @@ The choices under **Access**, with the code each one shows. The same codes show 
 
 ## Access choices, on the API keys screen (continued)
 
-- **Info packages**: `packages:read` reads info packages and the **Sent** log of package emails, including the requests that wait for your team. `packages:write` emails a package to someone, as **Send a package** does on a contact or a call.
+- **Packages**: `packages:read` reads packages and the **Sent** log of package emails, including the requests that wait for your team. `packages:write` emails a package to someone, as **Send a package** does on a contact or a call. The two show only where the app offers packages.
 - **Webhooks**: `webhooks:manage` creates and deletes webhook endpoints. Zapier and Make need it to start an automation when something happens, such as a call ending.
 - **Billing**: `billing:manage` sees the plan, sets the spending cap and starts checkouts.
 - **Phone numbers**: `phone_numbers:manage` finds, buys, replaces and releases phone numbers.

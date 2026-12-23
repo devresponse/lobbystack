@@ -617,21 +617,21 @@
       "paygMonthlySuffix": "+ uso de pago por consumo",
       "includedTitle": "Qué incluye:",
       "includedStorageLabel": "almacenamiento",
-      "includedVoice_one": "{{count}} minuto de voz",
-      "includedVoice_many": "{{count}} minutos de voz",
-      "includedVoice_other": "{{count}} minutos de voz",
+      "includedVoice_one": "{{amount}} minuto de voz",
+      "includedVoice_many": "{{amount}} minutos de voz",
+      "includedVoice_other": "{{amount}} minutos de voz",
       "includedReceptionists_one": "{{count}} recepcionista",
       "includedReceptionists_many": "{{count}} recepcionistas",
       "includedReceptionists_other": "{{count}} recepcionistas",
-      "includedSms_one": "{{count}} alerta por SMS",
-      "includedSms_many": "{{count}} alertas por SMS",
-      "includedSms_other": "{{count}} alertas por SMS",
-      "includedAiSms_one": "{{count}} segmento de SMS de respuesta de IA",
-      "includedAiSms_many": "{{count}} segmentos de SMS de respuesta de IA",
-      "includedAiSms_other": "{{count}} segmentos de SMS de respuesta de IA",
-      "includedOutbound_one": "{{count}} intento de transferencia",
-      "includedOutbound_many": "{{count}} intentos de transferencia",
-      "includedOutbound_other": "{{count}} intentos de transferencia",
+      "includedSms_one": "{{amount}} alerta por SMS",
+      "includedSms_many": "{{amount}} alertas por SMS",
+      "includedSms_other": "{{amount}} alertas por SMS",
+      "includedAiSms_one": "{{amount}} segmento de SMS de respuesta de IA",
+      "includedAiSms_many": "{{amount}} segmentos de SMS de respuesta de IA",
+      "includedAiSms_other": "{{amount}} segmentos de SMS de respuesta de IA",
+      "includedOutbound_one": "{{amount}} intento de transferencia",
+      "includedOutbound_many": "{{amount}} intentos de transferencia",
+      "includedOutbound_other": "{{amount}} intentos de transferencia",
       "includedStorageCustom": "Almacenamiento personalizado",
       "includedVoiceCustom": "Minutos de voz personalizados",
       "includedReceptionistsCustom": "Recepcionistas personalizadas",
@@ -750,7 +750,7 @@
       "paygTitle": "Uso de pago por consumo",
       "paygDescription": "Uso facturable adicional en este período. Se reinicia el {{resetAt}}.",
       "knowledgeTitle": "Base de conocimiento",
-      "packageEmailsTitle": "Correos de paquetes de información",
+      "packageEmailsTitle": "Correos de paquete",
       "packageEmailsBlocked": "No quedan este mes. La recepcionista de IA ofrece tomar un mensaje en lugar de enviar un paquete.",
       "packageEmailsResets": "Se cuentan por mes calendario. Se reinician el {{resetAt}}.",
       "voiceTitle": "Minutos de voz",
@@ -1090,10 +1090,10 @@
     },
     "answeredBy": {
       "label": "Atendido por",
-      "hint": "Las llamadas y los mensajes de texto a este número van a la recepcionista que elija. Mientras esté en pausa, los atiende {{name}}.",
-      "saved": "Las llamadas y los mensajes de texto a {{number}} ahora van a {{name}}.",
+      "hint": "Las llamadas y las conversaciones nuevas por mensaje de texto a este número van a la recepcionista que elija. Mientras esté en pausa, las atiende {{name}}. Quienes ya habían enviado mensajes de texto siguen con la recepcionista que tienen.",
+      "saved": "Las llamadas y las conversaciones nuevas por mensaje de texto al {{number}} ahora van a {{name}}. Quienes ya habían enviado mensajes de texto siguen con la recepcionista que tienen.",
       "otherNumbers": "Otros números",
-      "otherNumbersDescription": "Las llamadas y los mensajes de texto de cada número van a la recepcionista que elija."
+      "otherNumbersDescription": "Las llamadas y las conversaciones nuevas por mensaje de texto de cada número van a la recepcionista que elija."
     }
   },
   "appearance": {
@@ -1223,6 +1223,9 @@
       "connect": "Conectar {{name}}",
       "reconnect": "Volver a conectar {{name}}",
       "disconnect": "Desconectar",
+      "disconnectConfirmTitle": "¿Desconectar {{name}}?",
+      "disconnectConfirmDescription": "Sus servicios dejarán de estar vinculados a {{name}} y volverán a reservarse en {{appName}}. Las reservas ya hechas se conservan, pero {{appName}} dejará de seguir sus cambios en {{name}}.",
+      "disconnectCancel": "Cancelar",
       "disconnectedSuccess": "{{name}} se desconectó. Sus servicios vuelven a reservarse en {{appName}}.",
       "unavailable": "No disponible",
       "unavailableDescription": "{{name}} no está configurado para {{appName}}, así que sus servicios toman solicitudes en lugar de reservar. Desconéctelo para que vuelvan a reservarse según su horario de atención.",
@@ -1231,6 +1234,7 @@
       "needsAttention": "{{name}} requiere atención",
       "reconnectRequired": "{{name}} rechazó el acceso de {{appName}}, así que la recepcionista toma solicitudes para sus servicios en lugar de reservarlos. Vuelva a conectarlo para reservar allí de nuevo.",
       "noWebhook": "{{name}} todavía no envía sus cambios a {{appName}}, así que una reserva cancelada o movida allí aparece aquí en un plazo de seis horas.",
+      "onePerson": "{{appName}} cuenta su negocio como una sola persona: nunca reserva dos citas a la misma hora, ni aquí ni en {{name}}, aunque las atiendan varias personas.",
       "linkedNone": "Conectado. Ábralo para elegir los servicios que se reservan allí.",
       "linkedCount_one": "{{count}} servicio se reserva en {{name}}.",
       "linkedCount_many": "{{count}} servicios se reservan en {{name}}.",
@@ -1244,6 +1248,7 @@
       "inactive": "{{service}} (inactivo)",
       "eventTypeOption": "{{eventType}}, {{minutes}} min",
       "eventTypeUnsupported": "{{eventType}}: no se puede reservar aquí ({{reason}})",
+      "eventTypeGone": "{{eventType}}: eliminado o desactivado en {{name}}",
       "unsupported": {
         "paid": "requiere un pago",
         "seats": "varias personas comparten cada horario",
@@ -1293,11 +1298,11 @@
       },
       "calcom": {
         "title": "Cal.com",
-        "description": "Reserve los servicios que elija en sus tipos de evento de Cal.com, con sus anfitriones, reglas y recordatorios."
+        "description": "Reserve los servicios que elija en sus tipos de evento de Cal.com."
       },
       "calendly": {
         "title": "Calendly",
-        "description": "Reserve los servicios que elija en sus tipos de evento de Calendly, con sus anfitriones, reglas y recordatorios."
+        "description": "Reserve los servicios que elija en sus tipos de evento de Calendly."
       },
       "webhooks": {
         "title": "Webhooks",
@@ -1314,6 +1319,7 @@
     },
     "status": {
       "connected": "Conectado",
+      "noCalendar": "Conectado. Ábralo para elegir el calendario que se debe consultar.",
       "reconnectRequired": "Debe volver a conectar",
       "syncing": "Sincronizando",
       "notConnected": "Aún no conectado"
@@ -1716,8 +1722,8 @@
         "description": "Cuando {{appName}} deja de enviar eventos a un endpoint de webhook porque todas las entregas fallaron durante aproximadamente un día."
       },
       "infoPackages": {
-        "title": "Correos de paquete en pausa o en su límite",
-        "description": "Cuando los correos de paquete se pausan porque demasiados rebotaron o se marcaron como spam, y una vez al día cuando el límite de su plan impide que la recepcionista de IA envíe un paquete."
+        "title": "Problema con los correos de paquete",
+        "description": "Cuando un correo de paquete no llega, y cuando el límite de su plan impide que la recepcionista de IA envíe un paquete, como máximo una vez al día en cada caso. También cuando los correos de paquete se pausan porque demasiados rebotaron o se marcaron como spam."
       },
       "callTranscript": {
         "summary": {
@@ -1867,13 +1873,14 @@
       "appointments_read": "Leer citas y horarios disponibles",
       "appointments_write": "Reservar, cancelar y reprogramar citas",
       "messages_read": "Leer los mensajes que tomó la recepcionista",
-      "texts_read": "Leer los SMS y los mensajes de WhatsApp que envían los clientes, y los que se les envían",
+      "texts_read": "Leer los SMS que envían los clientes y los que se les envían",
+      "texts_readWhatsapp": "Leer los SMS y los mensajes de WhatsApp que envían los clientes, y los que se les envían",
       "knowledge_read": "Leer entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "knowledge_write": "Agregar, editar y eliminar entradas de conocimiento, preguntas frecuentes, sitios web y archivos",
       "surveys_read": "Leer las encuestas, sus preguntas y las respuestas recibidas",
       "surveys_write": "Agregar, editar, publicar, pausar, archivar y eliminar encuestas, y elegir sus recepcionistas",
-      "packages_read": "Leer los paquetes de información y el registro de enviados",
-      "packages_write": "Enviar un paquete de información por correo a alguien",
+      "packages_read": "Leer los paquetes y el registro de enviados",
+      "packages_write": "Enviar un paquete por correo electrónico a alguien",
       "billing_manage": "Ver el plan, fijar el límite de gasto e iniciar pagos",
       "phone_numbers_manage": "Buscar, comprar, reemplazar y liberar números de teléfono",
       "team_manage": "Invitar y quitar miembros del equipo, cambiar roles y entregar el negocio",
@@ -1914,9 +1921,11 @@
       "contact_created": "Se agregó un nuevo contacto",
       "survey_response_completed": "Una respuesta a una encuesta terminó y está lista para leerse",
       "survey_response_cohort_assigned": "Una respuesta a una encuesta entró en una cohorte",
-      "info_package_sent": "Se envió por correo un paquete de información",
-      "text_received": "Un cliente escribió al número de su negocio por SMS o WhatsApp",
-      "text_sent": "Salió un SMS o un mensaje de WhatsApp hacia un cliente"
+      "info_package_sent": "Se envió un paquete por correo electrónico",
+      "text_received": "Un cliente envió un SMS al número de su negocio",
+      "text_receivedWhatsapp": "Un cliente escribió al número de su negocio por SMS o WhatsApp",
+      "text_sent": "Salió un SMS hacia un cliente",
+      "text_sentWhatsapp": "Salió un SMS o un mensaje de WhatsApp hacia un cliente"
     },
     "create": {
       "action": "Agregar endpoint",

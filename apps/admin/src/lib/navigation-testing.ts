@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from "react";
+import { createElement, useMemo, useSyncExternalStore, type ReactElement, type ReactNode } from "react";
 import { vi, type Mock } from "vitest";
 
 // A stand-in for next/navigation in jsdom tests: an address whose path and
@@ -71,3 +71,43 @@ export const nextNavigationMock: {
     return useMemo(() => new URLSearchParams(search), [search]);
   },
 };
+
+type TestLinkProps = { href: string; children?: ReactNode; className?: string; onNavigate?: (event: { preventDefault: () => void }) => void; prefetch?: unknown };
+
+/**
+ * A stand-in for next/link, which has no router to ask in a test: a link as
+ * the app's router runs one, onNavigate first, which may keep the page, then
+ * the move. A test file uses it with
+ *   vi.mock("next/link", async () => (await import("@/lib/navigation-testing")).nextLinkMock);
+ */
+export const nextLinkMock: { default: (props: TestLinkProps) => ReactElement } = {
+  default: ({ href, children, onNavigate, prefetch: _prefetch, ...rest }) => createElement("a", {
+    ...rest,
+    href,
+    onClick: (event: { preventDefault: () => void }) => {
+      event.preventDefault();
+      let kept = false;
+      onNavigate?.({ preventDefault: () => { kept = true; } });
+      if (!kept) testNavigation.router.push(href);
+    },
+  }, children),
+};
+
+/**
+ * A stand-in for the browser's Navigation API, which jsdom lacks. `back`
+ * presses the browser's Back, with the page before in the same app, and says
+ * whether the page kept it from going; `traverseTo` goes there from a script.
+ */
+export function fakeBrowserNavigation(): { back: () => boolean; traverseTo: Mock<(key: string) => void> } {
+  const traverseTo = vi.fn<(key: string) => void>();
+  const navigation = Object.assign(new EventTarget(), { traverseTo });
+  vi.stubGlobal("navigation", navigation);
+  return {
+    traverseTo,
+    back: () => {
+      const leaving = Object.assign(new Event("navigate", { cancelable: true }), { destination: { key: "page-before" }, navigationType: "traverse", userInitiated: true });
+      navigation.dispatchEvent(leaving);
+      return leaving.defaultPrevented;
+    },
+  };
+}

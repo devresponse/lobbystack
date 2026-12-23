@@ -6,7 +6,9 @@ import { assertCertificationRecipient } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../../authz";
+import { deploymentAppName } from "../branding";
 import type { DomainContext } from "../context";
+import { queueOperatorAlertInTransaction } from "../notifications";
 import { recordProductEventBestEffort } from "../productEvents";
 import { schedulerClientFor, schedulerLabel, withSchedulerToken } from "./access";
 import { ensurePlaceholderStaffInTransaction } from "./booking";
@@ -74,13 +76,13 @@ export async function listSchedulerConnections(context: DomainContext, input: { 
  * its bookings stay, as LobbyStack's history. Returns the connection it
  * ended, or undefined when it was already gone.
  */
-async function disconnectSchedulerInTransaction(tx: DatabaseTransaction, input: { businessId: string; connectionId: string; userId: string }) {
+export async function disconnectSchedulerInTransaction(tx: DatabaseTransaction, input: { businessId: string; connectionId: string; userId: string; reason?: "handover" }) {
   const connection = await liveConnectionInTransaction(tx, input, true);
   if (!connection) return undefined;
   await tx.update(schedulerConnections).set({ status: "disconnected", encryptedAccessToken: null, encryptedRefreshToken: null, tokenExpiresAt: null, encryptedWebhookSecret: null, webhookId: null, updatedAt: new Date() })
     .where(and(eq(schedulerConnections.id, connection.id), eq(schedulerConnections.businessId, input.businessId)));
   await tx.delete(schedulerServiceLinks).where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, connection.id)));
-  await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.disconnected", entityType: "scheduler_connection", entityId: connection.id, payload: { provider: connection.provider } });
+  await tx.insert(auditLogs).values({ businessId: input.businessId, actorUserId: input.userId, eventType: "scheduler_connection.disconnected", entityType: "scheduler_connection", entityId: connection.id, payload: { provider: connection.provider, ...(input.reason ? { reason: input.reason } : {}) } });
   await refreshSnapshotInTransaction(tx, input.businessId, connection.id, "scheduler_disconnected");
   return connection;
 }
@@ -198,15 +200,71 @@ async function eventTypesOf(context: DomainContext, connection: typeof scheduler
   return await withSchedulerToken(context, { businessId: connection.businessId, connectionId: connection.id, provider: connection.provider }, async (client, accessToken) => await client.listEventTypes({ accessToken, account }));
 }
 
-const UNSUPPORTED_TEXT: Record<SchedulerUnsupportedReason, string> = {
+const unsupportedText = (reason: SchedulerUnsupportedReason, appName: string): string => ({
   paid: "it takes a payment",
   seats: "several people share each time",
   recurring: "one booking makes a series",
   confirmation: "the host confirms each booking first",
-  questions: "it asks a required question LobbyStack can't answer",
+  questions: `it asks a required question ${appName} can't answer`,
   location: "the person must say where the meeting happens",
   poll: "it's a meeting poll",
-};
+} satisfies Record<SchedulerUnsupportedReason, string>)[reason];
+
+/** What a link keeps of its event type, for the bookings made through it. */
+const linkedEventType = (eventType: SchedulerEventType) => ({ externalEventTypeId: eventType.id, eventTypeName: eventType.name.slice(0, 255), durationMinutes: eventType.durationMinutes, needsEmail: eventType.needsEmail, bookingUrl: eventType.bookingUrl ?? null, details: eventType.details });
+
+/** Up to five of them, so that an alert about many still fits a text. */
+const listed = (values: string[]): string => new Intl.ListFormat("en").format(values.length > 5 ? [...values.slice(0, 5), `${values.length - 5} more`] : values);
+
+/**
+ * Reads the account's event types again and brings each linked service in
+ * step with its own, and the receptionist too when a length changed. When one is gone, or LobbyStack can't book it any more,
+ * callers can only leave requests, so the team hears: once, until a check
+ * finds it bookable again, which moves the `updatedAt` in the alert's key.
+ * What broke since the same check is one alert, since an empty answer would
+ * otherwise send one for each service.
+ */
+export async function refreshSchedulerLinks(context: DomainContext, input: { businessId: string; connectionId: string }): Promise<void> {
+  const worker = { businessId: input.businessId, actorType: "worker" as const };
+  const { connection, links } = await withBusinessTransaction(context.db, worker, async (tx) => ({
+    connection: await liveConnectionInTransaction(tx, input),
+    links: await tx.select({ id: schedulerServiceLinks.id, eventTypeId: schedulerServiceLinks.externalEventTypeId, name: schedulerServiceLinks.eventTypeName, durationMinutes: schedulerServiceLinks.durationMinutes, updatedAt: schedulerServiceLinks.updatedAt, service: services.name, active: services.active }).from(schedulerServiceLinks)
+      .innerJoin(services, and(eq(services.id, schedulerServiceLinks.serviceId), eq(services.businessId, schedulerServiceLinks.businessId)))
+      .where(and(eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.connectionId, input.connectionId)))
+      .orderBy(asc(schedulerServiceLinks.eventTypeName), asc(services.name)),
+  }));
+  if (!connection || !links.length) return;
+  const eventTypes = await eventTypesOf(context, connection);
+  const appName = await deploymentAppName(context.db);
+  const label = schedulerLabel(connection.provider);
+  await withBusinessTransaction(context.db, worker, async (tx) => {
+    const checkedAt = new Date();
+    const broken = new Map<number, Array<{ name: string; service: string; what: string }>>();
+    let newLength = false;
+    for (const link of links) {
+      const eventType = eventTypes.find((item) => item.id === link.eventTypeId);
+      if (eventType && !eventType.unsupported) {
+        newLength ||= eventType.durationMinutes !== link.durationMinutes;
+        // Linked to another event type meanwhile, it keeps that one.
+        await tx.update(schedulerServiceLinks).set({ ...linkedEventType(eventType), updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId), eq(schedulerServiceLinks.externalEventTypeId, eventType.id)));
+        continue;
+      }
+      // Nobody asks for a service that is turned off. Its link's time still moves, so the end of its event type is told once the service is on again.
+      if (!link.active) {
+        await tx.update(schedulerServiceLinks).set({ updatedAt: checkedAt }).where(and(eq(schedulerServiceLinks.id, link.id), eq(schedulerServiceLinks.businessId, input.businessId)));
+        continue;
+      }
+      const what = eventType?.unsupported ? `${appName} can't book the event type "${link.name}" in ${label} any more: ${unsupportedText(eventType.unsupported, appName)}.` : `The event type "${link.name}" was deleted or turned off in ${label}.`;
+      const since = link.updatedAt.getTime();
+      broken.set(since, [...(broken.get(since) ?? []), { name: link.name, service: link.service, what }]);
+    }
+    if (newLength) await refreshSnapshotInTransaction(tx, input.businessId, connection.id, "scheduler_links_updated");
+    for (const [since, items] of broken) {
+      const names = [...new Set(items.map((item) => item.name))];
+      await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `schedulerLinks:${connection.id}:${since}`, subject: `${names.length === 1 ? `"${names[0]}"` : `${names.length} event types`} can't be booked in ${label}`, body: `${names.length === 1 ? items[0]!.what : `These event types were deleted, turned off or changed in ${label}: ${listed(names)}.`} Until that is fixed there, or another event type is linked in Integrations, people who ask for ${listed(items.map((item) => item.service))} may have to leave a request instead of booking.` });
+    }
+  });
+}
 
 /**
  * Links services to the account's event types, or with a null event type
@@ -222,6 +280,7 @@ export async function saveSchedulerLinks(context: DomainContext, input: { userId
   });
   if (!connection) throw notFound();
   const eventTypes = input.links.some((link) => link.eventTypeId) ? await eventTypesOf(context, connection) : [];
+  const appName = await deploymentAppName(context.db);
   await withBusinessTransaction(context.db, { userId: input.userId, businessId: input.businessId, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
     if (!await liveConnectionInTransaction(tx, input, true)) throw notFound();
@@ -237,8 +296,8 @@ export async function saveSchedulerLinks(context: DomainContext, input: { userId
       }
       const eventType = eventTypes.find((item) => item.id === link.eventTypeId);
       if (!eventType) throw invalid(`That event type isn't in the ${schedulerLabel(connection.provider)} account any more.`);
-      if (eventType.unsupported) throw invalid(`LobbyStack can't book "${eventType.name}": ${UNSUPPORTED_TEXT[eventType.unsupported]}.`);
-      const values = { connectionId: connection.id, externalEventTypeId: eventType.id, eventTypeName: eventType.name.slice(0, 255), durationMinutes: eventType.durationMinutes, needsEmail: eventType.needsEmail, bookingUrl: eventType.bookingUrl ?? null, details: eventType.details };
+      if (eventType.unsupported) throw invalid(`${appName} can't book "${eventType.name}": ${unsupportedText(eventType.unsupported, appName)}.`);
+      const values = { connectionId: connection.id, ...linkedEventType(eventType) };
       await tx.insert(schedulerServiceLinks).values({ businessId: input.businessId, serviceId: link.serviceId, createdByUserId: input.userId, ...values })
         .onConflictDoUpdate({ target: [schedulerServiceLinks.businessId, schedulerServiceLinks.serviceId], set: { ...values, updatedAt: new Date() } });
       linked += 1;

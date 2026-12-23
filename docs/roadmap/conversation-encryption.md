@@ -9,7 +9,7 @@ LobbyStack keeps every conversation in plain text: transcripts, chats, texts, su
 
 | Phase | What it does | Developer-days | Claude build time |
 | --- | --- | --- | --- |
-| 0: settings and small fixes | Stops copying each inbound text into `provider_events` and scrubs the old copies, applies the recording and viewer decisions, and tightens Railway, Resend and PostHog settings. It encrypts nothing | About 1 to 2 | About 0.5 to 1.5 hours |
+| 0: settings and small fixes | Stops copying each inbound text into `provider_events` and scrubs the old copies, all but the number each was sent to (`To`), which tells a reply which number to leave from (`replySmsNumber`, fork PR #382), applies the recording and viewer decisions, and tightens Railway, Resend and PostHog settings. It encrypts nothing | About 1 to 2 | About 0.5 to 1.5 hours |
 | 1: content columns | Encrypts transcripts, translations, messages, summaries, follow-ups, unanswered questions, AI traces, survey quotes, alerts, webhook history and API replay bodies in Node, with a key ring apart from `ENCRYPTION_KEY`, then the rows already saved | 14 to 19 | 7 to 11 hours, over 2 to 3 pull requests |
 | 2: recordings | Encrypts each WAV in chunks before upload, and plays it through a signed-in route on the admin | 4 to 7 | 2.5 to 4.5 hours |
 | 3, optional: a key service | Gives each business a random key wrapped by a master key in AWS KMS, in a separate account a second person holds, so deleting a business makes its content unreadable | 8 to 12 | 4 to 6 hours |

@@ -168,7 +168,7 @@ export function TranslationBubble({ text, language, tone, className }: { text: s
   return (
     <div className={cn("max-w-[80%] rounded-2xl border px-3.5 py-2", bubbleTones[tone], className)}>
       <p className="mb-0.5 flex items-center gap-1 text-[11px] text-muted-foreground"><Languages aria-hidden className="size-3" />{t("translations.byAi")}</p>
-      <p className="ph-mask text-sm whitespace-pre-wrap text-foreground/90" dir="auto" lang={language ?? undefined}>{text}</p>
+      <p className="ph-mask text-sm break-words whitespace-pre-wrap text-foreground/90" dir="auto" lang={language ?? undefined}>{text}</p>
     </div>
   );
 }

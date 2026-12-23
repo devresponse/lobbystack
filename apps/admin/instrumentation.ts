@@ -1,6 +1,6 @@
 export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
-  const { assertProductionSecrets, booleanSettingErrors, brandStartupReport, currentBrand, liveModelSettingErrors, resolveBrand } = await import("@lobbystack/shared");
+  const { assertProductionSecrets, booleanSettingErrors, brandStartupReport, currentBrand, infoPackagesEnabled, liveModelSettingErrors, resolveBrand } = await import("@lobbystack/shared");
   assertProductionSecrets(process.env, [
     "BETTER_AUTH_SECRET",
     "INTERNAL_SERVICE_SECRET",
@@ -64,6 +64,12 @@ export async function register(): Promise<void> {
       detail: challengeOff === "turned_off"
         ? "WIDGET_TURNSTILE is false, so the receptionist answers website chats without Turnstile's check, and a script can spend the businesses' chats. Remove it once the check works."
         : "NEXT_PUBLIC_TURNSTILE_SITE_KEY or TURNSTILE_SECRET_KEY is missing, so the receptionist answers website chats without Turnstile's check, and a script can spend the businesses' chats.",
+    });
+  }
+  // Only the worker has the setting that says Resend sends the package emails, so the words name that case.
+  if (infoPackagesEnabled(process.env) && !process.env.RESEND_WEBHOOK_SECRET?.trim() && process.env.NEXT_PHASE !== "phase-production-build") {
+    logEvent("warn", "info_package.resend_webhook_off", {
+      detail: "RESEND_WEBHOOK_SECRET is missing. If the worker sends package emails through Resend (RESEND_API_KEY), they stay at Sent, and no bounce or spam complaint stops an address or pauses a business. Set it on the admin to the signing secret of Resend's webhook, and deploy. With another mail server there is nothing to set.",
     });
   }
   // A key no industry has, or lists that leave none, would change what the industry pickers offer without a word on any page.

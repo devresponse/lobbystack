@@ -8,12 +8,12 @@ import { writtenAddresses, type KnownWebAddresses } from "./webAddresses";
 // toSmsText, which cleans what the model wrote before the reply job saves and
 // sends it. A text is plain: no Markdown, no emoji, no web address the
 // business didn't give, the AI's name on a conversation's first reply, and at
-// most 4 segments. The download links of the packages the receptionist
-// shared go at its end, whole, each on a line of its own
+// most 4 segments, or more beside links. The download links of the packages
+// the receptionist shared go at its end, whole, each on a line of its own
 // (docs/features/info-packages.md#give-a-package-by-text). After a booking
 // that asks whether the customer wants texts about their appointments, the
-// question goes after the words, whole, in the customer's language: the
-// reply job adds it (reminderQuestion), never the model.
+// question goes after the words, whole, in the customer's language, where it
+// fits beside them: the reply job adds it (reminderQuestion), never the model.
 
 /** The most segments a reply takes: 612 characters in GSM-7, 268 in UCS-2. */
 export const TEXT_REPLY_MAX_SEGMENTS = 4;
@@ -246,16 +246,19 @@ function tidy(text: string): string {
 
 /**
  * The longest start of the text that fits: up to the end of a sentence or a
- * line when one fits, else up to the last word that does, with "..." after it.
+ * line when one fits, else up to the last word that does, with "..." after
+ * it. Where not even the first word does, as in Chinese, which has no spaces,
+ * up to the last character.
  */
 function cutToFit(text: string, fits: (candidate: string) => boolean): { text: string; cut: boolean } {
   if (fits(text)) return { text, cut: false };
   let fitting = "";
   // Each run of marks is read once, then ends a sentence only before a space,
-  // a line break or the end, so a long run inside a word costs one pass.
-  for (const end of text.matchAll(/[.!?]+|\n/g)) {
+  // a line break or the end, so a long run inside a word costs one pass. The
+  // Chinese and Japanese marks end one wherever they are: no space follows them.
+  for (const end of text.matchAll(/[.!?]+|[\u3002\uFF01\uFF1F\n]/g)) {
     const next = text[end.index + end[0].length];
-    if (end[0] !== "\n" && next !== undefined && !/\s/.test(next)) continue;
+    if (/^[.!?]/.test(end[0]) && next !== undefined && !/\s/.test(next)) continue;
     const candidate = text.slice(0, end.index + end[0].length).trim();
     if (!fits(candidate)) break;
     fitting = candidate;
@@ -266,6 +269,12 @@ function cutToFit(text: string, fits: (candidate: string) => boolean): { text: s
     const candidate = words ? `${words} ${word}` : word;
     if (!fits(`${candidate}...`)) break;
     words = candidate;
+  }
+  if (!words) {
+    for (const character of text) {
+      if (!fits(`${words}${character}...`)) break;
+      words += character;
+    }
   }
   return { text: words ? `${words}...` : "", cut: true };
 }
@@ -298,8 +307,9 @@ export type SmsTextOptions = {
   links?: ReadonlyArray<TextPackageLink>;
   /**
    * A question the reply's words end with, whole, such as the reminder
-   * question: the words are cut to leave room for it, before the links. Left
-   * out when there are no words, or they already end with a STOP and HELP line.
+   * question, before the links. Left out when there are no words, when they
+   * already end with a STOP and HELP line, and when it doesn't fit beside all
+   * of the words and the links: a booking's day and time are never cut for it.
    */
   question?: string;
 };
@@ -321,7 +331,7 @@ export type SmsText = {
 };
 
 /** A STOP and HELP line, as the reminder question and every appointment text end with. */
-const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
+export const OPT_OUT_LINE = /\bSTOP\b[^]*\bHELP\b/;
 
 /** What a channel makes of a reply: the model's words in the channel's own marks, the AI label and what already says it, and what one reply holds and takes of the allowance. */
 export type ReplyForm = {
@@ -335,8 +345,9 @@ export type ReplyForm = {
 /**
  * A model's reply in a channel's form, with only the business's own
  * addresses, the AI label in front of a first reply that didn't say it, the
- * question after the words, the package links after them, and cut at the end
- * of the last sentence that fits with the question and the links.
+ * package links after the words, which are cut at the end of the last
+ * sentence that fits with them, and the question between the two when all of
+ * it fits.
  */
 export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegments">, form: ReplyForm): SmsText {
   const written = form.write(reply);
@@ -344,19 +355,21 @@ export function cleanReply(reply: string, options: Omit<SmsTextOptions, "maxSegm
   const body = tidy(addresses.text);
   // The label goes first, so the links leave it room: a first reply that is only a link still says it's an AI.
   const label = options.aiLabel && !form.introduces(body) ? form.labels[options.aiLabel.locale](options.aiLabel.businessName) : "";
-  const question = options.question && body && !OPT_OUT_LINE.test(body) ? plainCharacters(options.question) : "";
-  const lines = options.links?.length ? linkLines(options.links, form.fits, [label.trimEnd(), question].filter(Boolean).join(" ")) : [];
+  const lines = options.links?.length ? linkLines(options.links, form.fits, label.trimEnd()) : [];
   const links = lines.join("\n");
   const labeled = Boolean(label && (body || links));
-  const words = labeled ? `${label}${body}`.trimEnd() : body;
-  const after = `${question ? ` ${question}` : ""}${links ? `\n\n${links}` : ""}`;
-  const fitted = cutToFit(words, (candidate) => form.fits(`${candidate}${after}`));
-  const asked = Boolean(question && fitted.text);
-  const text = [asked ? `${fitted.text} ${question}` : fitted.text, links].filter(Boolean).join("\n\n");
+  const start = labeled ? label : "";
+  const ending = links ? `\n\n${links}` : "";
+  // The label is no part of what is cut: its own words would pass for the reply's.
+  const fitted = cutToFit(body, (candidate) => form.fits(`${start}${candidate}${ending}`));
+  const words = `${start}${fitted.text}`.trimEnd();
+  const question = options.question && body && !OPT_OUT_LINE.test(body) ? ` ${plainCharacters(options.question)}` : "";
+  const asked = Boolean(question) && !fitted.cut && form.fits(`${words}${question}${ending}`);
+  const text = [asked ? `${words}${question}` : words, links].filter(Boolean).join("\n\n");
   return { text, segments: text ? form.segments(text) : 0, removedAddresses: addresses.removed, labeled, cut: fitted.cut, links: lines.length, ...(asked ? { asked } : {}) };
 }
 
-/** A model's reply as a text (cleanReply): plain, and at most 4 segments. */
+/** A model's reply as a text (cleanReply): plain, and at most `maxSegments` segments, 4 unless given. */
 export function toSmsText(reply: string, options: SmsTextOptions = {}): SmsText {
   const max = options.maxSegments ?? TEXT_REPLY_MAX_SEGMENTS;
   return cleanReply(reply, options, { write: (words) => plainCharacters(plainText(words)), labels: AI_LABELS, introduces: namesAi, fits: (text) => estimateSmsSegments(text) <= max, segments: estimateSmsSegments });

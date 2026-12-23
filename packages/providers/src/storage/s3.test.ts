@@ -101,6 +101,16 @@ describe("S3StorageProvider headObject", () => {
     expect(new URL(first).searchParams.get("X-Amz-Expires")).toBe("86400");
   });
 
+  it("signs the type a download is served as, whatever the bucket holds, and the name a file is saved under", async () => {
+    stubSend();
+    const plain = new URL(await storage().createDownloadUrl({ key: upload.key, expiresInSeconds: 300, contentType: "audio/wav" })).searchParams;
+    expect(plain.get("response-content-type")).toBe("audio/wav");
+    expect(plain.get("response-content-disposition")).toBeNull();
+    const saved = new URL(await storage().createDownloadUrl({ key: upload.key, expiresInSeconds: 300, contentType: "application/pdf", fileName: "Ценовник.pdf" })).searchParams;
+    expect(saved.get("response-content-type")).toBe("application/pdf");
+    expect(saved.get("response-content-disposition")).toBe("attachment; filename=\"________.pdf\"; filename*=UTF-8''%D0%A6%D0%B5%D0%BD%D0%BE%D0%B2%D0%BD%D0%B8%D0%BA.pdf");
+  });
+
   it("asks for the stored checksum, which S3 and MinIO only return on request", async () => {
     vi.spyOn(S3Client.prototype, "send").mockImplementation(async (command) => {
       if (command instanceof HeadObjectCommand) return (command.input.ChecksumMode === "ENABLED" ? { ContentLength: 4, ContentType: "application/pdf", ChecksumSHA256: "abc=" } : { ContentLength: 4, ContentType: "application/pdf" }) as never;

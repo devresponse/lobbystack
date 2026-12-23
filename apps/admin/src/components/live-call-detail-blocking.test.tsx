@@ -39,7 +39,7 @@ const detail = (caller: Caller, { transport, disposition }: { transport: string;
   followUpTasks: [],
 });
 
-async function setup({ role = "business_owner", transport = "voice", disposition = null as string | null, phone = PHONE as string | null, blockedAt = null as string | null, blockedBy = null as Caller["blockedBy"], response = undefined as Response | undefined } = {}) {
+async function setup({ role = "business_owner", transport = "voice", disposition = null as string | null, phone = PHONE as string | null, blockedAt = null as string | null, blockedBy = null as Caller["blockedBy"], response = undefined as Response | undefined, whatsapp = false } = {}) {
   const i18n = createInstance();
   await i18n.init({ lng: "en", defaultNS: "calls", interpolation: { escapeValue: false }, resources: { en: { calls: en, receptionists: enReceptionists } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -59,7 +59,7 @@ async function setup({ role = "business_owner", transport = "voice", disposition
     return Response.json(detail(caller, { transport, disposition }));
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveCallDetailSurface callId="call-1" /></QueryClientProvider></I18nextProvider>);
+  render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LiveCallDetailSurface callId="call-1" whatsapp={whatsapp} /></QueryClientProvider></I18nextProvider>);
   await screen.findByText("Thank you for calling.");
   const patches = () => fetchMock.mock.calls.filter(([, init]) => init?.method === "PATCH");
   return { invalidate, patches };
@@ -80,6 +80,17 @@ describe("blocking the number a call came from", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(patches()).toHaveLength(0);
     expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it.each([[false, "its texts won't get replies or alerts", "its texts will reach your team"], [true, "its texts and WhatsApp messages won't get replies or alerts", "its texts and WhatsApp messages will reach your team"]])("names WhatsApp only where the deployment answers it: %s", async (whatsapp, blocked, unblocked) => {
+    await setup({ whatsapp });
+    await userEvent.click(screen.getByRole("button", { name: copy.blockAction }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(blocked);
+    cleanup();
+
+    await setup({ whatsapp, blockedAt: "2026-10-30T06:30:00Z", blockedBy: "team" });
+    await userEvent.click(screen.getByRole("button", { name: copy.unblockAction }));
+    expect((await screen.findByRole("alertdialog")).textContent).toContain(unblocked);
   });
 
   it("blocks once the operator confirms, then shows the block and offers to undo it", async () => {

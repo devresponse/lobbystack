@@ -120,6 +120,13 @@ describe("refused bookings and reschedules", () => {
       .resolves.toEqual({ ok: false, reason: "The business is closed then for a planned closure.", unavailableReason: "closure" });
   });
 
+  // GPT-Live words this result itself when the text AI fails after the move, so a time in UTC could be told as it stands.
+  it("gives a moved appointment's time as it was asked for, in the business's timezone", async () => {
+    mocks.rescheduleAppointmentForCaller.mockResolvedValue({ appointmentId: "apt_1", serviceId: "svc_1", startsAt: new Date("2030-01-08T15:00:00.000Z"), endsAt: new Date("2030-01-08T15:30:00.000Z") });
+    await expect(rescheduleForCaller(context, { businessId: "biz_1", callerPhone: "+14165550100", appointmentId: "apt_1", startsAt: "2030-01-08T10:00:00.000-05:00", verificationId: "ver_1", finalConfirmation: true }))
+      .resolves.toEqual({ ok: true, appointmentId: "apt_1", startsAt: "2030-01-08T10:00:00.000-05:00", status: "confirmed" });
+  });
+
   it("lets other reschedule errors through", async () => {
     mocks.rescheduleAppointmentForCaller.mockRejectedValue(new Error("database is down"));
     await expect(rescheduleForCaller(context, { businessId: "biz_1", callerPhone: "+14165550100", appointmentId: "apt_1", startsAt: "2030-01-08T15:00:00.000Z", verificationId: "ver_1", finalConfirmation: true })).rejects.toThrow("database is down");

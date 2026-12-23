@@ -99,7 +99,7 @@ export function SendPackageDialog({ businessId, target, open, onOpenChange }: Pr
   const listFailed = !request && packages.isError;
   return (
     <Dialog onOpenChange={(next) => { if (!send.isPending) onOpenChange(next); }} open={open}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto">
         <form
           className="grid gap-6"
           noValidate

@@ -13,24 +13,7 @@ import AgentLayout from "../../layout";
 import AgentSurveyEditorPage from "./page";
 
 vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
-// A link as the app's router runs one: onNavigate first, which may keep the page, then the move. Outside the app, next/link has no router to ask.
-vi.mock("next/link", async () => {
-  const { createElement } = await import("react");
-  const { testNavigation: navigation } = await import("@/lib/navigation-testing");
-  type LinkProps = { href: string; children?: unknown; onNavigate?: (event: { preventDefault: () => void }) => void; prefetch?: unknown; className?: string };
-  return {
-    default: ({ href, children, onNavigate, prefetch: _prefetch, ...rest }: LinkProps) => createElement("a", {
-      ...rest,
-      href,
-      onClick: (event: { preventDefault: () => void }) => {
-        event.preventDefault();
-        let kept = false;
-        onNavigate?.({ preventDefault: () => { kept = true; } });
-        if (!kept) navigation.router.push(href);
-      },
-    }, children as never),
-  };
-});
+vi.mock("next/link", async () => (await import("@/lib/navigation-testing")).nextLinkMock);
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 

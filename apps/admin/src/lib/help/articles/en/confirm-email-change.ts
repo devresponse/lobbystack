@@ -17,7 +17,7 @@ const article: HelpArticle = {
     { name: "Confirm your new email", description: "The page's title. The line under it names the new address and asks you to confirm it as the sign-in email for this account. When the link is missing part of its address, the line says the link is invalid or expired instead." },
     { name: "Confirm email change", description: "Makes the new address your sign-in email. It reads **Confirming email change...** while it works. It stays off when the link is incomplete, and once the change is done." },
     { name: "Confirmation message", description: "After you confirm, the page says **Your sign-in email has been updated to** and the new address. If the change can't be made, **This email confirmation link is invalid or expired. Request a new one from Settings.** shows in red instead." },
-    { name: "Back to settings and Back to sign in", description: "The link at the bottom of the page, chosen when the page opens. **Back to settings** shows when you're signed in and opens the **Usage** tab of **Settings**. **Back to sign in** shows when you're signed out and opens the log-in page, which takes you straight to the dashboard if confirming signed you in." },
+    { name: "Back to settings and Back to sign in", description: "The link at the bottom of the page, chosen when the page opens. **Back to settings** shows when you're signed in and opens the **Usage** tab of **Settings**. **Back to sign in** shows when you're signed out and opens the log-in page, where you sign in with the new address." },
     { name: "Terms and Privacy", description: "Links at the bottom of the page that open the terms and the privacy policy in a new tab." },
   ],
   tasks: [
@@ -45,7 +45,7 @@ const article: HelpArticle = {
       steps: [
         "In the dashboard, open the menu with the other account's email address at the bottom of the sidebar and select **Sign out**.",
         "Open the link in the email to your new address again.",
-        "Select **Confirm email change**. Confirming also signs you in to your own account.",
+        "Select **Confirm email change**, then select **Back to sign in** and sign in with the new address.",
       ],
     },
   ],
@@ -53,7 +53,7 @@ const article: HelpArticle = {
     "Each emailed link works for 1 hour from when it's sent. The link to the new address is sent once you approve the change, so its hour starts then.",
     "Until you confirm on this page, your account keeps its current address, and you keep signing in with it.",
     "Once your address has changed, the links stop working. Opening this page's link again then says it's invalid or expired.",
-    "If you weren't signed in on this browser, confirming also signs you in to the account.",
+    "Confirming doesn't sign you in. On a browser where you're signed out, such as your phone's, sign in with the new address afterwards.",
     "Once the change is done, the new address replaces the old one for your account: the alert emails you get from the app go to it, your team sees it on the **Team** tab, and you enter it to reset your password.",
     "An address that already belongs to another account can't be used. When you ask for such an address, no email is sent to either inbox, even though the **Account** screen says a confirmation link was sent.",
     "The emails are written in your dashboard language, which you choose on the **Preferences** tab of **Settings**.",

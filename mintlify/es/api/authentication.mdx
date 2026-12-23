@@ -106,7 +106,7 @@ Sin ese encabezado, la solicitud devuelve `400` con el código `business_require
 
 `POST /team/claim-link` entrega un negocio a su propietario. Cuando lo acepta, la clave de un socio ya no llega al negocio, mientras que la de un operador sigue llegando. En ambos casos, `GET /businesses` deja de listarlo.
 
-Al aceptarlo, también se desactivan los endpoints de webhook que creó el remitente o una clave de plataforma, y se desconectan los calendarios que conectó el remitente, para que los datos del negocio dejen de llegarles. El propietario ve lo que se desactivó y puede volver a activar un endpoint en el panel.
+Al aceptarlo, también se desactivan los endpoints de webhook que creó el remitente o una clave de plataforma, y se desconectan los calendarios y las cuentas de Cal.com y Calendly que conectó el remitente, para que los datos del negocio dejen de llegarles. El propietario ve lo que se desactivó y puede volver a activar un endpoint en el panel.
 
 Solo una cuenta de LobbyStack verificada puede aceptar un enlace de reclamación. Para un propietario que no tiene una, `POST /users` crea una cuenta con su dirección y le envía un enlace para elegir una contraseña, lo que también verifica la dirección. Después, envíe el enlace de reclamación. Una clave de plataforma puede crear 20 cuentas por hora.
 

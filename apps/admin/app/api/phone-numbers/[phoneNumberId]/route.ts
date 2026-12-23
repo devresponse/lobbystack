@@ -7,8 +7,9 @@ export const dynamic = "force-dynamic";
 
 /**
  * Chooses who answers one of the business's numbers: receptionistId's
- * receptionist takes its calls and texts from the next one on. A paused one
- * may be chosen; the default receptionist answers for it until it resumes.
+ * receptionist takes its calls and new text conversations from the next one
+ * on. A paused one may be chosen; the default receptionist answers for it
+ * until it resumes.
  * Owners and admins.
  */
 export async function PATCH(request: Request, { params }: { params: Promise<{ phoneNumberId: string }> }) {

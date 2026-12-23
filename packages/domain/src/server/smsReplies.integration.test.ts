@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 
 import { and, eq, sql } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { businessMemberships, businesses, contacts, conversations, createDatabaseClient, messages, operatorNotificationDeliveries, operatorNotificationPreferences, outboxMessages, phoneNumbers, smsConsentEvents, users, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { OPERATOR_SMS_DISCLOSURE_VERSION } from "@lobbystack/shared";
 
@@ -72,9 +72,12 @@ async function seedBusiness(tx: DatabaseTransaction) {
     contactOf,
     write,
     send,
-    /** A customer's text to the business number, as the Twilio webhook hands it over. Returns its conversation. */
-    async text(from: string, body: string): Promise<string> {
-      await as(tx, "worker", (db) => receiveInboundSms({ db }, { businessId, providerMessageId: `SM${randomUUID()}`, from, to: number, body, payload: {} }));
+    /** A customer's text to a number of the business, as the Twilio webhook hands it over. Returns its conversation. */
+    async text(from: string, body: string, to = number): Promise<string> {
+      const providerMessageId = `SM${randomUUID()}`;
+      await as(tx, "worker", (db) => receiveInboundSms({ db }, { businessId, providerMessageId, from, to, body, payload: { From: from, To: to, Body: body } }));
+      // The whole test is one transaction, whose now() never moves on.
+      await tx.update(messages).set({ createdAt: sql`clock_timestamp()` }).where(eq(messages.providerMessageId, providerMessageId));
       return (await tx.select({ id: conversations.id }).from(conversations).innerJoin(contacts, eq(contacts.id, conversations.contactId)).where(and(eq(conversations.businessId, businessId), eq(conversations.channel, "sms"), eq(contacts.phone, from))).limit(1))[0]!.id;
     },
     /** A caller's message for staff, as the receptionist takes it during a call. Returns its conversation. */
@@ -93,6 +96,15 @@ async function seedBusiness(tx: DatabaseTransaction) {
     async block(contactPhone: string): Promise<void> {
       const contact = await contactOf(contactPhone);
       expect(await as(tx, "app", (db) => setContactSmsManualBlock({ db }, { userId, businessId, contactId: contact.id, blocked: true }))).toBe(true);
+    },
+    /** Gives the business a newer number too. */
+    async addNumber(): Promise<string> {
+      const e164 = `+1437${digits(7)}`;
+      await tx.insert(phoneNumbers).values({ businessId, e164, providerPhoneId: `PN-${randomUUID()}`, createdAt: new Date(Date.now() + 60_000) });
+      return e164;
+    },
+    async changeNumber(e164: string, values: Partial<typeof phoneNumbers.$inferInsert>): Promise<void> {
+      await tx.update(phoneNumbers).set(values).where(eq(phoneNumbers.e164, e164));
     },
     /** Turns texting off on the business's number. */
     async stopTexting(): Promise<void> {
@@ -166,6 +178,26 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
     });
   });
 
+  it("answers from the number the customer last texted, while the business still texts from it", async () => {
+    await rollbackTest(async (shop) => {
+      const newer = await shop.addNumber();
+      const customer = phone();
+      const conversationId = await shop.text(customer, "Are you open Saturday?");
+      const from = async () => await shop.reply(conversationId).then((sent) => (sent?.ok ? sent.from : sent));
+      expect(await from()).toBe(shop.number);
+      await shop.text(customer, "And Sunday?", newer);
+      expect(await from()).toBe(newer);
+      // A number being replaced still answers whoever texts it, until it's released.
+      await shop.text(customer, "What about Monday?");
+      await shop.changeNumber(shop.number, { reclaimReason: "replacement", reclaimScheduledAt: new Date(Date.now() + 86_400_000) });
+      expect(await from()).toBe(shop.number);
+      await shop.changeNumber(shop.number, { status: "reclaimed" });
+      expect(await from()).toBe(newer);
+      await shop.changeNumber(shop.number, { status: "active", smsEnabled: false });
+      expect(await from()).toBe(newer);
+    });
+  });
+
   it("answers a customer who declined appointment texts on a call", async () => {
     await rollbackTest(async (shop) => {
       const customer = phone();
@@ -225,6 +257,50 @@ describe.skipIf(!testUrl)("replies to customer texts", () => {
       // A failed text stays failed: another run of the send changes nothing.
       await shop.fail(messageId, { rejected: 21610 });
       expect(await shop.replies(conversationId)).toEqual([{ status: "failed", providerStatus: "held:opted_out" }]);
+    });
+  });
+});
+
+describe.skipIf(!testUrl)("texts that come at once", () => {
+  /** A committed business with a caller who never texted, as each text comes in its own connection and transaction. */
+  async function withCaller(run: (caller: { businessId: string; contactId: string; text: (body: string) => ReturnType<typeof receiveInboundSms> }) => Promise<void>) {
+    const businessId = randomUUID();
+    const from = phone();
+    const to = `+1437${digits(7)}`;
+    try {
+      await client!.db.insert(businesses).values({ id: businessId, slug: businessId, name: "Texts at once", timezone: "UTC", businessType: "test", telemetryEnabled: false });
+      const [contact] = await client!.db.insert(contacts).values({ businessId, phone: from, name: "Ana" }).returning({ id: contacts.id });
+      await run({ businessId, contactId: contact!.id, text: (body) => receiveInboundSms({ db: client!.db }, { businessId, providerMessageId: `SM${randomUUID()}`, from, to, body, payload: { From: from, To: to, Body: body } }) });
+    } finally {
+      await client!.db.delete(businesses).where(eq(businesses.id, businessId));
+    }
+  }
+
+  it("open one conversation for a caller who never texted before", async () => {
+    await withCaller(async ({ businessId, text }) => {
+      await Promise.all(Array.from({ length: 8 }, (_, index) => text(`Text ${index}`)));
+      expect(await client!.db.$count(conversations, eq(conversations.businessId, businessId))).toBe(1);
+      expect(await client!.db.$count(messages, eq(messages.businessId, businessId))).toBe(8);
+    });
+  });
+
+  it("never deadlock with a reply being saved with the customer's answer, which holds the conversation and then the contact", async () => {
+    await withCaller(async ({ businessId, contactId, text }) => {
+      await text("Yes please");
+      let next: ReturnType<typeof text> | undefined;
+      await client!.db.transaction(async (tx) => {
+        await tx.select({ id: conversations.id }).from(conversations).where(eq(conversations.businessId, businessId)).for("update");
+        next = text("And Sunday?");
+        await vi.waitFor(async () => {
+          const waiting = await tx.execute(sql`select 1 from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))`);
+          expect(waiting.rows.length).toBeGreaterThan(0);
+        }, { timeout: 5_000, interval: 50 });
+        // Sooner than PostgreSQL looks for a deadlock, which the text's transaction would be tried again after.
+        await tx.execute(sql`set local lock_timeout = '500ms'`);
+        await tx.update(contacts).set({ smsConsentStatus: "subscribed" }).where(eq(contacts.id, contactId));
+      });
+      expect(await next).toMatchObject({ duplicate: false });
+      expect(await client!.db.$count(messages, eq(messages.businessId, businessId))).toBe(2);
     });
   });
 });

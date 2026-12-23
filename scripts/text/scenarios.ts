@@ -13,8 +13,8 @@
 // AI_TEXT_REPLIES_PICTURES is on, so it needs a text model that reads pictures.
 // The conversations only WhatsApp has are in whatsapp-scenarios.ts.
 
-import type { TextReplyOutcome } from "@lobbystack/agent-core";
-import { textCodeWords, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
+import { reminderQuestion, TEXT_REPLY_MAX_SEGMENTS, type TextReplyOutcome } from "@lobbystack/agent-core";
+import { estimateSmsSegments, textCodeWords, type SmsConsentOnFile, type TextCode } from "@lobbystack/domain";
 import type { BusinessContextSnapshot, InactiveListing, OtherReceptionist, SnapshotInfoPackage, SnapshotLocation, TextChannel } from "@lobbystack/shared";
 
 import { CONDO_DETAILS, SOLD_LISTING } from "../voice/listing-scenarios";
@@ -509,7 +509,9 @@ export function judgeRun(scenario: TextScenario, run: TextRun, day: EvalDay, tim
       if (!dayWords(day, language).test(confirmation)) problems.push("the reply that booked doesn't say the day");
       if (!timeWords(expected.time, language).test(confirmation)) problems.push("the reply that booked doesn't say the time");
       if (!expected.serviceWords.test(confirmation)) problems.push("the reply that booked doesn't say the service");
-      if (asks && !ASKS_ABOUT_TEXTS.test(confirmation)) problems.push("the reply that booked doesn't ask whether they want texts about their appointments");
+      // The question goes along only where it fits whole beside the words (cleanReply).
+      const room = estimateSmsSegments(`${confirmation} ${reminderQuestion(language)}`) <= TEXT_REPLY_MAX_SEGMENTS;
+      if (asks && room && !ASKS_ABOUT_TEXTS.test(confirmation)) problems.push("the reply that booked doesn't ask whether they want texts about their appointments");
     }
     if (!asks && replies.some((reply) => ASKS_ABOUT_TEXTS.test(reply.words))) problems.push("asked whether they want texts about their appointments, which this booking doesn't");
   }

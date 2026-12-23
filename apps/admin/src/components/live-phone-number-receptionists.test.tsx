@@ -103,13 +103,13 @@ describe("who answers each phone number", () => {
   it("shows the default receptionist under a number that names nobody, with what the choice does", () => {
     setup();
     expect(screen.getByRole("combobox", { name: "Answered by Front desk" })).toBeTruthy();
-    expect(screen.getByText("Calls and texts to this number go to the receptionist you pick. While it's paused, Front desk answers them.")).toBeTruthy();
+    expect(screen.getByText("Calls and new text conversations on this number go to the receptionist you pick. While it's paused, Front desk answers them. People who texted before stay with the receptionist they have.")).toBeTruthy();
   });
 
   it("saves the receptionist picked straight away and says so", async () => {
     const { patches } = setup();
     await pick(screen.getByRole("combobox", { name: "Answered by Front desk" }), "Kitsilano clinic");
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Calls and texts to (416) 555-0100 go to Kitsilano clinic now."));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Calls and new text conversations on (416) 555-0100 go to Kitsilano clinic now. People who texted before stay with the receptionist they have."));
     expect(patches()).toEqual([{ url: "/api/phone-numbers/phone-main?businessId=business", body: { receptionistId: KITSILANO.id } }]);
     expect(screen.getByRole("combobox", { name: "Answered by Kitsilano clinic" })).toBeTruthy();
   });
@@ -137,13 +137,13 @@ describe("who answers each phone number", () => {
   it("lists the plan's other numbers, each with who answers it", async () => {
     const { patches } = setup({ numbers: [MAIN, SECOND] });
     const list = otherNumbers();
-    expect(within(list).getByText("Each number's calls and texts go to the receptionist you pick.")).toBeTruthy();
+    expect(within(list).getByText("Each number's calls and new text conversations go to the receptionist you pick.")).toBeTruthy();
     expect(within(list).getByText("(604) 555-0123")).toBeTruthy();
     expect(within(list).queryByText("(416) 555-0100")).toBeNull();
     const [control] = answeredBy(list);
     expect(control!.textContent).toContain("Kitsilano clinic");
     await pick(control!, "Front desk");
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Calls and texts to (604) 555-0123 go to Front desk now."));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Calls and new text conversations on (604) 555-0123 go to Front desk now. People who texted before stay with the receptionist they have."));
     expect(patches()).toEqual([{ url: "/api/phone-numbers/phone-second?businessId=business", body: { receptionistId: FRONT_DESK.id } }]);
   });
 

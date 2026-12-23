@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, notExists, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, max, ne, notExists, or, sql } from "drizzle-orm";
 import { assertCertificationCalendar } from "@lobbystack/shared";
 import { getPostHogDistinctIdForBusinessSystem } from "@lobbystack/telemetry";
 
@@ -134,33 +134,47 @@ export async function upsertBusyBlocks(
   });
 }
 
+/**
+ * Google Calendar keeps an event under the 32 characters LobbyStack names it
+ * by, and Outlook gives a longer id of its own, so an id's length says which
+ * of the two has the appointment.
+ */
+export const GOOGLE_EVENT_ID_MAX_LENGTH = 40;
+
 // Bookings made while no calendar covered them were marked not_required and never
-// reach the calendar on their own. Queue them once a covering calendar syncs.
+// reach the calendar on their own, and neither do those the other provider's
+// calendar has once it's disconnected. Queue them once a covering calendar syncs.
 export async function queueUnsyncedAppointmentSyncs(
   context: DomainContext,
   input: { businessId: string; connectionId: string; now?: Date },
 ): Promise<number> {
   return await withBusinessTransaction(context.db, { businessId: input.businessId, actorType: "worker" }, async (tx) => {
-    const [connection] = await tx.select({ staffId: calendarConnections.staffId, selectedCalendarId: calendarConnections.selectedCalendarId, status: calendarConnections.status }).from(calendarConnections).where(and(eq(calendarConnections.id, input.connectionId), eq(calendarConnections.businessId, input.businessId))).limit(1);
+    const [connection] = await tx.select({ provider: calendarConnections.provider, staffId: calendarConnections.staffId, selectedCalendarId: calendarConnections.selectedCalendarId, status: calendarConnections.status }).from(calendarConnections).where(and(eq(calendarConnections.id, input.connectionId), eq(calendarConnections.businessId, input.businessId))).limit(1);
     if (!connection?.selectedCalendarId || connection.status === "disconnected") return 0;
     const pending = await tx.select({ id: appointments.id }).from(appointments).where(and(
       eq(appointments.businessId, input.businessId),
       eq(appointments.status, "confirmed"),
-      eq(appointments.calendarSyncState, "not_required"),
-      isNull(appointments.calendarExternalId),
+      or(
+        and(eq(appointments.calendarSyncState, "not_required"), isNull(appointments.calendarExternalId)),
+        and(
+          sql`(length(${appointments.calendarExternalId}) > ${GOOGLE_EVENT_ID_MAX_LENGTH}) = ${connection.provider !== "microsoft"}`,
+          notExists(tx.select({ id: calendarConnections.id }).from(calendarConnections).where(and(eq(calendarConnections.businessId, input.businessId), ne(calendarConnections.id, input.connectionId), ne(calendarConnections.status, "disconnected")))),
+        ),
+      ),
       gt(appointments.endsAt, input.now ?? new Date()),
       ...(connection.staffId ? [eq(appointments.staffId, connection.staffId)] : []),
       // A copy of a Cal.com or Calendly booking is in the host's calendar already, written by the scheduler.
       notExists(tx.select({ id: schedulerBookings.appointmentId }).from(schedulerBookings).where(and(eq(schedulerBookings.appointmentId, appointments.id), eq(schedulerBookings.businessId, appointments.businessId)))),
     ));
+    const [left] = await tx.select({ at: max(calendarConnections.updatedAt) }).from(calendarConnections).where(and(eq(calendarConnections.businessId, input.businessId), eq(calendarConnections.status, "disconnected")));
     for (const appointment of pending) {
       await enqueueOutbox(tx, {
         topic: "calendar.syncAppointment",
         businessId: input.businessId,
         aggregateType: "appointment",
         aggregateId: appointment.id,
-        // One backfill per connection, so a booking the sync job still skips is not requeued every reconcile.
-        dedupeKey: `appointment:${appointment.id}:calendar:backfill:${input.connectionId}`,
+        // One backfill per connection, and another once the business left a calendar since, so a booking the sync job still skips is not requeued every reconcile.
+        dedupeKey: `appointment:${appointment.id}:calendar:backfill:${input.connectionId}${left?.at ? `:${left.at.toISOString()}` : ""}`,
         payload: { appointmentId: appointment.id, action: "backfill" },
       });
     }
@@ -177,9 +191,10 @@ export async function updateAppointmentSyncState(
   });
 }
 
+/** `alert` is what the team reads about a failure, where the usual words don't say what to do. */
 export async function updateAppointmentSyncStateInTransaction(
   tx: DatabaseTransaction,
-  input: { businessId: string; appointmentId: string; state: string; externalEventId?: string; error?: string },
+  input: { businessId: string; appointmentId: string; state: string; externalEventId?: string; error?: string; alert?: string },
 ): Promise<void> {
     const [appointment] = await tx.update(appointments).set({
       calendarSyncState: input.state,
@@ -198,7 +213,7 @@ export async function updateAppointmentSyncStateInTransaction(
       });
       // Every attempt bumps the revision, so keying on it would alert once per job retry. Key on the
       // time and status instead: a rescheduled or canceled appointment can alert again.
-      if (input.error || input.state === "failed") await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `calendarSync:appointment:${appointment.id}:${appointment.startsAt.toISOString()}:${appointment.status}`, subject: "Calendar sync failed", body: "An appointment could not be synced to the connected calendar. Open integrations to review the connection." });
+      if (input.error || input.state === "failed") await queueOperatorAlertInTransaction(tx, { businessId: input.businessId, eventKind: "calendarSync", eventKey: `calendarSync:appointment:${appointment.id}:${appointment.startsAt.toISOString()}:${appointment.status}`, subject: "Calendar sync failed", body: input.alert ?? "An appointment could not be synced to the connected calendar. Open integrations to review the connection." });
     }
 }
 

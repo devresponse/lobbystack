@@ -8,6 +8,8 @@ import { pipeline } from "node:stream/promises";
 
 import { withSpan } from "@lobbystack/telemetry/node";
 
+import { attachmentDisposition } from "./disposition";
+
 export type LocalStorageConfig = {
   rootPath: string;
   publicBaseUrl: string;
@@ -24,6 +26,7 @@ export type LocalStorageToken = {
   length?: number;
   checksum?: string;
   range?: string;
+  disposition?: string;
 };
 
 type StoredMetadata = {
@@ -123,6 +126,7 @@ export function verifyLocalStorageToken(token: string, secret: string, expectedO
   if (claims.length !== undefined && (!Number.isSafeInteger(claims.length) || claims.length < 0)) throw new LocalStorageTokenError();
   if (claims.checksum !== undefined && typeof claims.checksum !== "string") throw new LocalStorageTokenError();
   if (claims.range !== undefined && typeof claims.range !== "string") throw new LocalStorageTokenError();
+  if (claims.disposition !== undefined && typeof claims.disposition !== "string") throw new LocalStorageTokenError();
   return claims as LocalStorageToken;
 }
 
@@ -287,11 +291,11 @@ export class LocalStorageProvider {
     });
   }
 
-  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. */
-  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string> {
+  /** A link to download the object. Signed as of `signedAt` when given, the same link each time for the same key and time, valid until `expiresInSeconds` after it. Served as `contentType`, and saved under `fileName` when given. */
+  async createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date; contentType?: string; fileName?: string }): Promise<string> {
     validatedSegments(input.key);
     const from = Math.floor((input.signedAt?.getTime() ?? Date.now()) / 1000);
-    return this.signedUrl({ operation: "download", key: input.key, expiresAt: from + Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.range ? { range: input.range } : {}) });
+    return this.signedUrl({ operation: "download", key: input.key, expiresAt: from + Math.min(86_400, Math.max(1, input.expiresInSeconds)), ...(input.range ? { range: input.range } : {}), ...(input.contentType ? { contentType: input.contentType } : {}), ...(input.fileName ? { disposition: attachmentDisposition(input.fileName) } : {}) });
   }
 
   async deleteObject(input: { key: string }): Promise<void> {

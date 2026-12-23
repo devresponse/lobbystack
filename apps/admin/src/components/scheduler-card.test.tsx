@@ -37,12 +37,12 @@ beforeEach(() => { route.search = new URLSearchParams(); telemetryRef.current = 
 afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
 /** The Integrations page with the scheduler routes answering from these connections. */
-function setup(props: { calcom?: boolean; calendly?: boolean }, connections: SchedulerConnectionViewModel[] = [], role = "business_admin") {
+function setup(props: { calcom?: boolean; calendly?: boolean }, connections: SchedulerConnectionViewModel[] = [], role = "business_admin", linkOptions = options) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } }); clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: "business", active: true, role }] });
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.startsWith("/api/schedulers?")) return Response.json({ connections });
-    if (url.includes("/links?")) return Response.json(init?.method === "PUT" ? { ok: true } : options);
+    if (url.includes("/links?")) return Response.json(init?.method === "PUT" ? { ok: true } : linkOptions);
     if (url.startsWith("/api/schedulers/")) return Response.json({ ok: true });
     if (url.startsWith("/api/calendar/")) return Response.json({ url: "https://scheduler.example/authorize" });
     return Response.json({ calendarConnections: [], calendarOptions: [], staff: [], discoveryError: null });
@@ -90,6 +90,7 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
     const dialog = await screen.findByRole("dialog");
     expect(dialog.textContent).toContain("integrations.scheduler.account");
+    expect(dialog.textContent).toContain("integrations.scheduler.onePerson");
     const pickers = await within(dialog).findAllByRole("combobox");
     expect(pickers.map((picker) => picker.textContent)).toEqual([expect.stringContaining("integrations.scheduler.bookInApp"), expect.stringContaining("integrations.scheduler.eventTypeOption:Clean")]);
     const save = within(dialog).getByRole("button", { name: "integrations.scheduler.save" }) as HTMLButtonElement;
@@ -97,13 +98,45 @@ describe("Cal.com and Calendly on the Integrations page", () => {
 
     await user.click(pickers[0]!);
     // An event type LobbyStack can't book is listed, with why, but can't be chosen.
-    expect(screen.getByRole("option", { name: "integrations.scheduler.eventTypeUnsupported:Paid session" }).getAttribute("aria-disabled")).toBe("true");
+    const unsupported = screen.getByRole("option", { name: "integrations.scheduler.eventTypeUnsupported:Paid session" });
+    expect(unsupported.getAttribute("aria-disabled")).toBe("true");
+    // The reason is wider than the list, so it wraps instead of being cut off.
+    expect(unsupported.className).toContain("whitespace-normal");
     await user.click(screen.getByRole("option", { name: "integrations.scheduler.eventTypeOption:Consult" }));
     await user.click(save);
     await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")).toHaveLength(1));
     const [, init] = calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")[0]!;
     expect(JSON.parse(String(init!.body))).toEqual({ links: [{ serviceId: CONSULTATION, eventTypeId: "event-consult" }] });
     await waitFor(() => expect(notify.success).toHaveBeenCalledWith("integrations.scheduler.saved"));
+  });
+
+  it("scrolls inside a phone's or a small laptop's window, so Save and Disconnect can be reached", async () => {
+    setup({ calcom: true }, [calcom]);
+    await userEvent.click(await waitFor(() => within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" })));
+    expect((await screen.findByRole("dialog")).className).toMatch(/max-h-\[calc\(100svh-2rem\)\] overflow-y-auto/);
+  });
+
+  it("says the event types couldn't be read in the dashboard's words, not the server's", async () => {
+    const fetchMock = setup({ calcom: true }, [calcom]);
+    const answer = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (url, init) => url.includes("/links?") ? Response.json({ error: "Cal.com event type list failed with status 500." }, { status: 502 }) : await answer(url, init));
+    await userEvent.click(await waitFor(() => within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" })));
+    const failed = await within(await screen.findByRole("dialog")).findByRole("alert");
+    expect(failed.textContent).toBe("integrations.scheduler.loadFailedintegrations.scheduler.retry");
+    fetchMock.mockImplementation(answer);
+    await userEvent.click(within(failed).getByRole("button", { name: "integrations.scheduler.retry" }));
+    expect(await within(screen.getByRole("dialog")).findAllByRole("combobox")).toHaveLength(2);
+  });
+
+  it("names a linked event type that is gone from the account, instead of showing its id", async () => {
+    const user = userEvent.setup();
+    setup({ calcom: true }, [{ ...calcom, links: [{ serviceId: CLEANING, serviceName: "Cleaning", eventTypeId: "event-clean", eventTypeName: "Clean", durationMinutes: 30, needsEmail: false, bookingUrl: null }] }], "business_admin", { ...options, eventTypes: options.eventTypes.filter(({ id }) => id !== "event-clean") });
+    await screen.findByText("integrations.scheduler.linkedCount");
+    await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
+    const pickers = await within(await screen.findByRole("dialog")).findAllByRole("combobox");
+    expect(pickers.map((picker) => picker.textContent)).toEqual([expect.stringContaining("integrations.scheduler.bookInApp"), expect.stringContaining("integrations.scheduler.eventTypeGone:Clean")]);
+    await user.click(pickers[1]!);
+    expect(screen.getByRole("option", { name: "integrations.scheduler.eventTypeGone:Clean" }).getAttribute("aria-disabled")).toBe("true");
   });
 
   it("books a service in LobbyStack again when its link is taken away", async () => {
@@ -117,6 +150,25 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     await user.click(screen.getByRole("button", { name: "integrations.scheduler.save" }));
     await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")).toHaveLength(1));
     expect(JSON.parse(String(calls(fetchMock, `/api/schedulers/${CONNECTION}/links?businessId=business`, "PUT")[0]![1]!.body))).toEqual({ links: [{ serviceId: CLEANING, eventTypeId: null }] });
+  });
+
+  it("asks before it disconnects a scheduler, since every service's link goes with it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = setup({ calcom: true }, [calcom]);
+    await screen.findByText("integrations.scheduler.linkedNone");
+    await user.click(within(card("calcom")).getByRole("button", { name: "integrations.actions.connected" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.click(within(dialog).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    const question = await screen.findByRole("alertdialog");
+    expect(question.textContent).toContain("integrations.scheduler.disconnectConfirmDescription");
+    await user.click(within(question).getByRole("button", { name: "integrations.scheduler.disconnectCancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toEqual([]);
+
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   it("marks a scheduler that refused LobbyStack's access, and offers Reconnect", async () => {
@@ -135,6 +187,7 @@ describe("Cal.com and Calendly on the Integrations page", () => {
     expect(within(dialog).queryByRole("button", { name: "integrations.scheduler.reconnect" })).toBeNull();
     expect(calls(fetchMock, `/api/schedulers/${CONNECTION}/links`)).toEqual([]);
     fireEvent.click(within(dialog).getByRole("button", { name: "integrations.scheduler.disconnect" }));
+    fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "integrations.scheduler.disconnect" }));
     await waitFor(() => expect(calls(fetchMock, `/api/schedulers/${CONNECTION}?businessId=business`, "DELETE")).toHaveLength(1));
     await waitFor(() => telemetryRef.current!.expectEvent("web.integration.calendar_disconnect_completed", { businessId: "business", provider: "calcom", scope: "business" }));
     expect(notify.success).toHaveBeenCalledWith("integrations.scheduler.disconnectedSuccess");

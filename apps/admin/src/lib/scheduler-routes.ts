@@ -22,10 +22,9 @@ function client(provider: Scheduler): SchedulerClient {
  * tokens, makes the staff entry the scheduler's bookings carry, and
  * subscribes to the account's cancellations and moves.
  */
-function schedulerRoutes(provider: Scheduler, oauthName: string): CalendarOAuthRoutes {
+function schedulerRoutes(provider: Scheduler): CalendarOAuthRoutes {
   return {
     provider,
-    oauthName,
     configured: () => calendarIntegrationConfigured(provider),
     unavailable: { message: calendarIntegrationUnavailable(provider), code: calendarIntegrationUnavailableCode(provider) },
     authorizationUrl(state) {
@@ -40,5 +39,5 @@ function schedulerRoutes(provider: Scheduler, oauthName: string): CalendarOAuthR
   };
 }
 
-export const calcomRoutes = schedulerRoutes("calcom", "Cal.com");
-export const calendlyRoutes = schedulerRoutes("calendly", "Calendly");
+export const calcomRoutes = schedulerRoutes("calcom");
+export const calendlyRoutes = schedulerRoutes("calendly");

@@ -107,7 +107,7 @@ async function deliveryCount(tx: DatabaseTransaction, businessId: string): Promi
 }
 
 describe.skipIf(!client)("asking for a package email", () => {
-  it("saves the email with its job, fills the contact's empty address and never replaces one", async () => {
+  it("saves the email with its job, and keeps an address given for the package off the contact", async () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
@@ -125,12 +125,11 @@ describe.skipIf(!client)("asking for a package email", () => {
       expect(delivery!.retentionUntil.getTime() - delivery!.createdAt.getTime()).toBe(365 * DAY_MS);
       const jobs = await tx.select().from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "package.send")));
       expect(jobs).toEqual([expect.objectContaining({ aggregateType: "info_package_delivery", aggregateId: deliveryId, dedupeKey: `package-send:${deliveryId}`, payload: { deliveryId } })]);
-      const [filled] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, first.contactId));
-      expect(filled?.email).toBe("Jane@Example.com");
-      const second = await chat(tx, maple, { email: "jane.doe@work.example" });
-      queued(await send(tx, maple, asked(maple, packageId, second, "jane@example.org")));
-      const [kept] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, second.contactId));
-      expect(kept?.email).toBe("jane.doe@work.example");
+      // The receptionist promised the address serves only to send the package, so the team's Send again keeps it off the contact too.
+      const contactEmail = async () => (await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, first.contactId)))[0]?.email;
+      expect(await contactEmail()).toBeNull();
+      queued(await owner(tx, maple, (actor) => resendInfoPackageDeliveryInTransaction(tx, { ...actor, deliveryId })));
+      expect(await contactEmail()).toBeNull();
     });
   });
 
@@ -165,6 +164,30 @@ describe.skipIf(!client)("asking for a package email", () => {
       expect(await deliveryCount(tx, maple.businessId)).toBe(0);
       const jobs = await tx.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, maple.businessId), eq(outboxMessages.topic, "package.send")));
       expect(jobs).toEqual([]);
+    });
+  });
+
+  it("still sends the team's test to an address that unsubscribed, as from an earlier test, and none to one that bounced or that the team stopped", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const packageId = await activePackage(tx, maple);
+      const hash = infoPackageAddressHash;
+      const test = (email: string) => sendAsOwner(tx, maple, fromTeam(maple, packageId, "test", email));
+      const holdOf = async (deliveryId: string) => (await worker(tx, (context) => loadInfoPackageSend(context, { businessId: maple.businessId, deliveryId })))?.hold;
+      const waiting = queued(await test("robin@example.com"));
+      await asWorker(tx, maple.businessId, (scoped) => unsubscribeInfoPackageAddressInTransaction(scoped, { businessId: maple.businessId, addressHash: hash("robin@example.com") }));
+
+      expect(await holdOf(waiting)).toBeNull();
+      expect(await holdOf(queued(await test("robin@example.com")))).toBeNull();
+      expect(await sendAsOwner(tx, maple, fromTeam(maple, packageId, "team", "robin@example.com"))).toEqual({ status: "refused", reason: "unsubscribed" });
+
+      await tx.insert(emailSuppressions).values({ businessId: maple.businessId, addressHash: hash("stopped@example.com"), reason: "team" });
+      await as(tx, "lobbystack_worker");
+      await tx.execute(sql`select app.add_info_package_global_suppression(${hash("robin@example.com")}, 'bounced')`);
+      await as(tx, null);
+      expect(await test("stopped@example.com")).toEqual({ status: "refused", reason: "unsubscribed" });
+      expect(await test("robin@example.com")).toEqual({ status: "refused", reason: "unsubscribed" });
+      expect(await holdOf(waiting)).toBe("unsubscribed");
     });
   });
 
@@ -361,7 +384,8 @@ describe.skipIf(!client)("the download page", () => {
 
       const [file, link] = page.items;
       const opened = await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, itemId: file!.id }));
-      expect(opened).toEqual({ kind: "file", objectKey: expect.stringMatching(new RegExp(`^${maple.businessId}/package/`)) });
+      // Saved under the item's name in the package, as the email lists it.
+      expect(opened).toEqual({ kind: "file", objectKey: expect.stringMatching(new RegExp(`^${maple.businessId}/package/`)), fileName: "Bylaws.pdf", contentType: "application/pdf" });
       expect(await asWorker(tx, maple.businessId, (scoped) => recordInfoPackageDownloadInTransaction(scoped, { ...token, itemId: link!.id }))).toEqual({ kind: "link", url: "https://maple.example/elevator" });
       const otherPackage = await activePackage(tx, maple, "Price list");
       const [foreignItem] = await tx.select({ id: infoPackageItems.id }).from(infoPackageItems).where(eq(infoPackageItems.packageId, otherPackage)).limit(1);
@@ -497,7 +521,8 @@ describe.skipIf(!client)("the worker's send", () => {
     await rollbackTest(async (tx) => {
       const maple = await seedBusiness(tx);
       const packageId = await activePackage(tx, maple);
-      const deliveryId = queued(await send(tx, maple, asked(maple, packageId, await chat(tx, maple))));
+      const where = await chat(tx, maple);
+      const deliveryId = queued(await send(tx, maple, asked(maple, packageId, where)));
       const input = { businessId: maple.businessId, deliveryId };
       const work = await worker(tx, (context) => loadInfoPackageSend(context, input));
       expect(work).toMatchObject({
@@ -512,6 +537,9 @@ describe.skipIf(!client)("the worker's send", () => {
       });
       expect(work!.items.map((item) => [item.name, item.kind, item.objectKey === null])).toEqual([["Bylaws", "file", false], ["Elevator booking", "link", true]]);
 
+      await tx.update(contacts).set({ operatorBlockedAt: new Date() }).where(eq(contacts.id, where.contactId));
+      expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("blocked");
+      await tx.update(contacts).set({ operatorBlockedAt: null }).where(eq(contacts.id, where.contactId));
       await tx.update(infoPackageSettings).set({ pausedAt: new Date(), pausedReason: "Too many bounces" }).where(eq(infoPackageSettings.businessId, maple.businessId));
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("sending_paused");
       await tx.update(infoPackageSettings).set({ pausedAt: null, pausedReason: null }).where(eq(infoPackageSettings.businessId, maple.businessId));
@@ -519,6 +547,8 @@ describe.skipIf(!client)("the worker's send", () => {
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("unsubscribed");
       await owner(tx, maple, (actor) => setInfoPackageStatusInTransaction(tx, { ...actor, packageId, action: "archive" }));
       expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("package_off");
+      await owner(tx, maple, (actor) => turnOffInfoPackageLinkInTransaction(tx, { ...actor, deliveryId }));
+      expect((await worker(tx, (context) => loadInfoPackageSend(context, input)))?.hold).toBe("link_off");
 
       expect(await worker(tx, (context) => finishInfoPackageSend(context, { ...input, status: "sent", provider: "resend", providerMessageId: "email_123" }))).toBe(true);
       expect(await worker(tx, (context) => finishInfoPackageSend(context, { ...input, status: "failed", reason: "late" }))).toBe(false);

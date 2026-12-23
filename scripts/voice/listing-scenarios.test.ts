@@ -65,6 +65,8 @@ describe("the listing scenarios", () => {
     await expect(names({ maxPrice: 1_100_000, minBedrooms: 3 })).resolves.toEqual(["8 Example Lane, Vancouver"]);
     await expect(names({ minBathrooms: 4 })).resolves.toEqual([]);
     await expect(search({ businessId: demoSnapshot.businessId, query: "Example" })).resolves.toMatchObject({ more: false });
+    const montreal = scenarioListingSearch([{ ...OTHER_LISTINGS[0]!, place: "8 rue Exemple, Montréal" }]);
+    for (const query of ["Montréal", "Montreal"]) expect((await montreal({ businessId: demoSnapshot.businessId, query })).receptionists, query).toHaveLength(1);
   });
 
   it("leave a scenario that isn't a listing's as the business has it", () => {

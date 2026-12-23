@@ -6,7 +6,7 @@ Choose which events send you an alert by email or text message and, for owners a
 - Who can use it: Everyone on the team can open Notifications and choose their own alerts. Only owners and admins see **Emails after each call**, which decides for the whole business who can get an email after each call and what it holds.
 - Address: https://ca.realinfobot.com/settings/notifications
 
-Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, text reply alert, AI text reply failed, carrier filtered reply, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
+Also known as: alerts, email alerts, text alerts, SMS alerts, notification settings, call summary email, call transcript email, voice message alert, new text alert, survey alert, cohort alert, QR sign alert, many survey responses, burst of responses, package emails paused, package email limit, package didn't arrive, package email bounced, text reply alert, AI text reply failed, carrier filtered reply, verify phone, verification code, resend code, not getting alerts, stop notifications, unsubscribe.
 
 ## What the Notifications screen is for
 
@@ -21,7 +21,7 @@ Owners and admins also decide whether the team can get an email after each call,
 - **Channels**: Two switches, **Email** and **SMS**, that turn each way of reaching you on or off. While a channel is off, its column disappears from the tables below and you get nothing that way.
 - **Communication**: Alerts about your customers, one per row under **Event**: **Voice message captured**, **New text message**, **Survey response joined a cohort**, **Many survey responses from one QR sign**, and the email after each call, which is named **Call summary** or **Call transcript** after what it holds.
 - **Emails after each call**: For owners and admins only. Sets who on the team can get an email after each call and what it holds.
-- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers info packages, **Info package emails paused or at their limit**.
+- **System issues**: Alerts when something didn't work: **Customer SMS notification failed**, **Calendar sync issue**, **Live call transfer failed**, **AI text reply failed** where the app lets your receptionist answer texts or WhatsApp messages, and **Webhook endpoint turned off**, and where the app offers packages, **Problem with package emails**.
 
 ## Channels, on the Notifications screen
 
@@ -60,7 +60,7 @@ Tick the box in the **Email** or **SMS** column to get an alert that way.
 
 ## System issues, on the Notifications screen (continued)
 
-- **Info package emails paused or at their limit**: Shown where the app offers info packages. When package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Its email has a button that opens **Autoresponders**.
+- **Problem with package emails**: Shown where the app offers packages. At most once a day when a package someone asked for doesn't arrive, because its email bounced, failed or wasn't sent, and at most once a day when your plan's monthly or daily limit stops the receptionist from emailing a package. Also when package emails pause because more than 5% of those from the last 30 days bounced or 2 from the last 7 days were marked as spam. Its email has a button that opens **Autoresponders**, where **Sent** lists each email.
 
 ## Your mobile number, on the Notifications screen
 

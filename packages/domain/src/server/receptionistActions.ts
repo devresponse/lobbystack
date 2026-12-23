@@ -359,7 +359,8 @@ export async function rescheduleForCaller(
     return { ok: false as const, reason: UNAVAILABLE_REASON_TEXT[unavailable], unavailableReason: unavailable };
   }
   if (!result) return { ok: false as const, reason: "The appointment could not be verified." };
-  return { ok: true as const, appointmentId: input.appointmentId, startsAt: result.startsAt.toISOString(), status: "confirmed" };
+  // As it was asked for, with the business's offset, like bookForCaller's.
+  return { ok: true as const, appointmentId: input.appointmentId, startsAt: input.startsAt, status: "confirmed" };
 }
 
 export async function takeMessageForStaff(

@@ -26,14 +26,11 @@ export type SchedulerAccount = { id: string; name?: string; email?: string; time
  *   location: where the meeting happens, as the scheduler takes it. With
  *     `callerPhone`, the caller's own number is the place, as for a call the
  *     host makes to them.
- *   phoneField: Cal.com asks for the attendee's phone number, so the caller's
- *     number goes with the booking.
  *   phoneQuestion: Calendly asks a required phone number question, answered
  *     with the caller's number.
  */
 export type SchedulerBookingDetails = {
   location?: { kind: string; value?: string; integration?: string; callerPhone?: true };
-  phoneField?: true;
   phoneQuestion?: { question: string; position: number };
 };
 
@@ -145,6 +142,8 @@ export interface SchedulerClient {
   getBooking(input: { accessToken: string; bookingId: string; inviteeId?: string }): Promise<SchedulerBooking | null>;
   /** Subscribes `url` to the account's cancellations and moves, signed with `secret`. */
   createWebhook(input: { accessToken: string; account: SchedulerAccount; url: string; secret: string }): Promise<{ id: string }>;
+  /** Whether a subscription still delivers: false once the scheduler turned it off or no longer has it. */
+  isWebhookActive(input: { accessToken: string; webhookId: string }): Promise<boolean>;
   /** Removes a subscription; one already gone counts as removed. */
   deleteWebhook(input: { accessToken: string; webhookId: string }): Promise<void>;
   /** The booking ids a delivery names, or null when its signature doesn't match `secret`. */

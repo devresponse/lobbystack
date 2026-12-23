@@ -34,10 +34,10 @@ export function failureReason(error: unknown): string | undefined {
  * It gives way to the release still serving. A page that reads a table for
  * longer than the file waits for it, or a deadlock with a request, runs the
  * file again a moment later instead of ending the upgrade halfway. And in a
- * deadlock this session is the one PostgreSQL ends, because it looks for one
- * ten times sooner than the others do: they don't all try again, and a call or
- * a text would be lost. Only a superuser may set that, so another role leaves
- * it, and takes its chance.
+ * deadlock this session is nearly always the one PostgreSQL ends, because it
+ * looks for one ten times sooner than the others do: they don't all try again,
+ * and a call or a text would be lost. Only a superuser may set that, so
+ * another role leaves it, and takes its chance.
  */
 export async function applyInTransaction(
   db: Database,

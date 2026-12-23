@@ -521,7 +521,7 @@ export const mcpTools: McpTool[] = [
       contact_id: z.uuid().optional().describe("An existing contact that has a phone number. Give contact_id or contact_phone."),
       contact_phone: z.string().optional().describe("Customer phone in E.164 format. A new contact is created if none has this number."),
       contact_name: z.string().optional().describe("Customer name, used when a new contact is created."),
-      contact_email: z.string().optional().describe("Customer email. A service that books in Cal.com or Calendly may need it; with contact_id, the contact's saved email is used when this is left out."),
+      contact_email: z.string().optional().describe("Customer email, saved on the contact when it has none. A service that books in Cal.com or Calendly may need it; with contact_id, the contact's saved email is used when this is left out."),
       staff_id: z.uuid().optional().describe("Preferred staff member, if the customer asked for one."),
       sms_consent: z.boolean().optional().describe("True only if the customer agreed to confirmation and reminder texts. Never assume it. Has no effect in cloud mode, where only the receptionist collects text consent, on a call."),
       idempotency_key: idempotencyKeyInput,

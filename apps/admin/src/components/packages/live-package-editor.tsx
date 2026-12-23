@@ -325,9 +325,9 @@ function IssuesAlert({ guard, issues, missing, unsaved, onGo, ref }: IssuesAlert
 }
 
 /** A card of the editor; a required one, as Files and links, has a red asterisk after its title. */
-function EditorCard({ title, description, required = false, children }: { title: string; description?: string; required?: boolean; children: ReactNode }) {
+function EditorCard({ title, description, required = false, className, children }: { title: string; description?: string; required?: boolean; className?: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>{title}{required ? <RequiredMark className="ml-1" /> : null}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
@@ -448,8 +448,9 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
 function AudienceCard({ draft, onChange, disabled, businessId, fieldId, marks }: SectionProps & { businessId: string }) {
   const { t } = useTranslation("packages");
   const choices = useReceptionistChoices(businessId);
+  // The list of receptionists opens past the card's edge, which would cut it off.
   return (
-    <EditorCard description={t("editor.audienceDescription")} title={t("editor.audience")}>
+    <EditorCard className="overflow-visible" description={t("editor.audienceDescription")} title={t("editor.audience")}>
       <SegmentedChoice
         disabled={disabled}
         label={t("editor.audience")}

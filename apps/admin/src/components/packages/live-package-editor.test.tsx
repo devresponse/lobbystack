@@ -162,6 +162,14 @@ describe("the draft in the editor", () => {
     expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 3, chatLink: false });
   });
 
+  it("lets the list of receptionists open past its card's edge, where the page scrolls to it", async () => {
+    await setup(saved({ audience: "selected", receptionistIds: ["r1"] }));
+    const card = (name: string) => screen.getByText(name, { selector: "[data-slot=card-title]" }).closest("[data-slot=card]")!.className.split(" ");
+    expect(card(en.editor.audience)).toContain("overflow-visible");
+    expect(card(en.editor.audience)).not.toContain("overflow-hidden");
+    expect(card(en.editor.details)).toContain("overflow-hidden");
+  });
+
   it("locks the fields while it saves, then shows what was saved", async () => {
     let answer!: () => void;
     const { sent } = await setup(saved({}), { patched: new Promise<void>((resolve) => { answer = resolve; }) });

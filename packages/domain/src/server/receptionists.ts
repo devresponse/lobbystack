@@ -683,6 +683,8 @@ export async function enforceReceptionistAllowanceInTransaction(
  * Queues the check that pauses receptionists past the plan's number, for a
  * plan change. It runs as its own job (receptionists.enforceAllowance), so a
  * problem with receptionists never holds up the billing change that queued it.
+ * The snapshot refreshes too: whether receptionists offer info packages
+ * depends on the plan (infoPackages/snapshot.ts).
  */
 export async function enqueueReceptionistAllowanceCheck(tx: DatabaseTransaction, businessId: string, reason: string): Promise<void> {
   await enqueueOutbox(tx, {
@@ -693,6 +695,7 @@ export async function enqueueReceptionistAllowanceCheck(tx: DatabaseTransaction,
     dedupeKey: `receptionists-allowance:${businessId}:${reason}:${Date.now()}`,
     payload: { businessId, reason },
   });
+  await refreshSnapshotForReceptionists(tx, businessId, reason);
 }
 
 /** The receptionists.enforceAllowance job: the check above, as the worker. */

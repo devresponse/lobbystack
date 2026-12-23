@@ -807,7 +807,8 @@ describe.skipIf(!client)("what the team reads when a reply goes wrong", () => {
   it("names what the receptionist did in the team's words", () => {
     expect(describeTextReplyActions(["bookAppointment"])).toBe("booked an appointment");
     expect(describeTextReplyActions(["bookAppointment", "takeMessage", "bookAppointment", "lookUpHours"])).toBe("booked an appointment and took a message");
-    expect(describeTextReplyActions(["cancelAppointment", "takeMessage", "sendInfoPackage"])).toBe("cancelled an appointment, took a message and emailed an info package");
+    expect(describeTextReplyActions(["cancelAppointment", "takeMessage", "sendInfoPackage"])).toBe("cancelled an appointment, took a message and emailed a package");
+    expect(describeTextReplyActions(["shareInfoPackageLink"])).toBe("shared a package's link");
     expect(describeTextReplyActions(undefined)).toBe("");
   });
 

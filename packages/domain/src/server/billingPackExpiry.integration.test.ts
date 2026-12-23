@@ -167,6 +167,8 @@ describe.skipIf(!testUrl)("the daily end of prepaid packs against PostgreSQL", (
       expect(await packRow(tx, last.id)).toMatchObject({ status: "expired", notices: ["ended"] });
       expect(await numberRow(tx, businessId)).toEqual({ at: releaseAt, reason: "pack_ended" });
       expect((await outbox(tx, businessId, "receptionists.enforceAllowance")).map((row) => row.payload)).toEqual([{ businessId, reason: "pack_ended" }]);
+      // Free sends no info packages, so receptionists stop offering them.
+      expect(await outbox(tx, businessId, "snapshot.refresh")).toHaveLength(1);
       expect((await audits(tx, businessId)).map((row) => [row.eventType, row.payload])).toEqual([
         ["billing.pack_expired", { pack: "pack_expiry_test", unusedSeconds: 30_000 }],
         ["billing.pack_number_release_set", { releaseAt: releaseAt.toISOString(), reason: "pack_ended" }],
@@ -210,6 +212,8 @@ describe.skipIf(!testUrl)("the daily end of prepaid packs against PostgreSQL", (
       expect(await packRow(tx, disputed.id)).toMatchObject({ status: "frozen", notices: [] });
       expect(await numberRow(tx, businessId)).toEqual({ at: null, reason: null });
       expect(await outbox(tx, businessId, "receptionists.enforceAllowance")).toEqual([]);
+      // The business is on Free until the dispute is won, and Free sends no info packages.
+      expect(await outbox(tx, businessId, "snapshot.refresh")).toHaveLength(1);
 
       // A frozen pack whose end came ends like any other, and then the last pack has ended.
       const later = new Date(disputed.endsAt!.getTime() + HOUR);

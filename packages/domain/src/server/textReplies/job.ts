@@ -323,8 +323,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   cancelAppointment: "cancelled an appointment",
   requestAppointmentCancellation: "asked the team to cancel an appointment",
   takeMessage: "took a message",
-  sendInfoPackage: "emailed an info package",
-  shareInfoPackageLink: "shared an info package's link",
+  sendInfoPackage: "emailed a package",
+  shareInfoPackageLink: "shared a package's link",
 };
 
 /** The receptionist's actions as a list the team reads, such as "booked an appointment and took a message"; empty when none is known. */

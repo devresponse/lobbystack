@@ -21,7 +21,7 @@ const MAKE_SCOPES = ZAPIER_SCOPES;
 
 const postedBody = (fetchMock: ReturnType<typeof setup>) => JSON.parse(String(fetchMock.mock.calls.find(([, init]) => init?.method === "POST")?.[1]?.body));
 
-function setup(role: string) {
+function setup(role: string, packages = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [{ businessId: BUSINESS_ID, name: "Salon", active: true, role }] });
@@ -37,7 +37,7 @@ function setup(role: string) {
     return Response.json({});
   });
   vi.stubGlobal("fetch", fetchMock);
-  render(<QueryClientProvider client={client}><LiveApiKeysSurface /></QueryClientProvider>);
+  render(<QueryClientProvider client={client}><LiveApiKeysSurface packages={packages} /></QueryClientProvider>);
   return fetchMock;
 }
 
@@ -72,6 +72,17 @@ describe("API keys settings", () => {
     await user.click(screen.getByRole("button", { name: "apiKeys.created.done" }));
     await waitFor(() => expect(screen.queryByTestId("secret-value")).toBeNull());
     expect(await screen.findByText("lsk_1a2b3c4d…")).toBeTruthy();
+  });
+
+  it("offers the packages' access only while packages are on", async () => {
+    const user = userEvent.setup();
+    for (const packages of [true, false]) {
+      setup("business_owner", packages);
+      await user.click(await screen.findByRole("button", { name: /apiKeys.create.action/ }));
+      expect(await screen.findByText("calls:read")).toBeTruthy();
+      for (const scope of ["packages:read", "packages:write"]) expect(Boolean(screen.queryByText(scope)), `${scope} ${packages}`).toBe(packages);
+      cleanup();
+    }
   });
 
   it("sets a key up for Zapier, with the access every Zapier step needs, including webhooks", async () => {

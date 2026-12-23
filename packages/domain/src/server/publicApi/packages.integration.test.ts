@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { auditLogs, contacts, infoPackages, infoPackageSettings, webhookEndpoints, webhookEvents, type Database, type DatabaseTransaction } from "@lobbystack/db";
 import { apiInfoPackageDetailSchema, apiInfoPackageEmailSchema, apiInfoPackageSchema, apiWebhookEventSchemas, type WebhookEventType } from "@lobbystack/shared";
 
@@ -30,10 +30,10 @@ async function api<T>(tx: DatabaseTransaction, run: (context: { db: Database }) 
 }
 
 /** The v1 error an API call ends in, with the rest of the transaction intact. */
-async function refused(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<unknown>): Promise<{ status: number; code: string; message: string; details: unknown }> {
+async function refused(tx: DatabaseTransaction, run: (context: { db: Database }) => Promise<unknown>): Promise<{ status: number; code: string; message: string; details: unknown; headers: unknown }> {
   const error = await api(tx, (context) => tx.transaction(async (inner) => { await run({ ...context, db: inner as unknown as Database }); }).then(() => null, (thrown: unknown) => thrown));
   if (!(error instanceof PublicApiError)) throw new Error(`Expected a v1 error, got ${String(error)}`);
-  return { status: error.status, code: error.code, message: error.message, details: error.details };
+  return { status: error.status, code: error.code, message: error.message, details: error.details, headers: error.headers };
 }
 
 async function subscribe(tx: DatabaseTransaction, seeded: Seeded, events: readonly WebhookEventType[]): Promise<void> {
@@ -98,6 +98,8 @@ describe.skipIf(!client)("info packages in the v1 API", () => {
       expect(sent).toMatchObject({ package_id: movein, package_name: "Move-in package", email: "Sam.Lee@Example.com", first_name: "Sam", status: "queued", channel: "dashboard", request: "team", language: "en", call_id: call.callId, conversation_id: call.conversationId, contact_id: call.contactId, receptionist_id: maple.mainId, downloads: 0, link: "on", sent_at: null });
       const [record] = await tx.select({ actorUserId: auditLogs.actorUserId, payload: auditLogs.payload }).from(auditLogs).where(and(eq(auditLogs.businessId, maple.businessId), eq(auditLogs.eventType, "api.info_package.sent")));
       expect(record).toEqual({ actorUserId: null, payload: { actor: "api_key", apiKeyId: caller.apiKeyId, deliveryId: sent.id } });
+      // The program gave the address, so it fills the caller's empty email.
+      expect((await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, call.contactId)))[0]?.email).toBe("Sam.Lee@Example.com");
 
       // The team may send the same package to the same address again the same day, as from the dashboard.
       const again = await api(tx, (context) => sendInfoPackageForApi(context, caller, movein, { email: "sam.lee@example.com" }));
@@ -139,6 +141,24 @@ describe.skipIf(!client)("info packages in the v1 API", () => {
 
       await tx.update(infoPackageSettings).set({ pausedAt: new Date(), pausedReason: "bounces" }).where(eq(infoPackageSettings.businessId, maple.businessId));
       expect(await send(movein, { email: "sam@example.com" })).toMatchObject({ status: 409, code: "conflict", details: [{ code: "sending_paused" }] });
+    });
+  });
+
+  it("says when to try again once a limit is reached: a day later, or an hour later for the deployment's", async () => {
+    await rollbackTest(async (tx) => {
+      const maple = await seedBusiness(tx);
+      const movein = await activePackage(tx, maple, "Move-in package");
+      const caller = keyOf(maple);
+      for (let sent = 0; sent < 4; sent += 1) await api(tx, (context) => sendInfoPackageForApi(context, caller, movein, { email: "sam@example.com" }));
+      const send = (email: string) => refused(tx, (context) => sendInfoPackageForApi(context, caller, movein, { email }));
+      expect(await send("sam@example.com")).toMatchObject({ status: 429, code: "rate_limited", details: [{ code: "recipient_limit" }], headers: { "Retry-After": "86400" } });
+
+      vi.stubEnv("PACKAGE_EMAILS_PER_HOUR", "4");
+      try {
+        expect(await send("lee@example.com")).toMatchObject({ status: 429, code: "rate_limited", details: [{ code: "deployment_limit" }], headers: { "Retry-After": "3600" } });
+      } finally {
+        vi.unstubAllEnvs();
+      }
     });
   });
 

@@ -2,9 +2,10 @@ import { randomUUID } from "node:crypto";
 
 import { and, eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { billingAccounts, contacts, infoPackageDeliveries, infoPackageSettings, outboxMessages, storageObjects, type DatabaseTransaction } from "@lobbystack/db";
+import { billingAccounts, contacts, infoPackageDeliveries, infoPackageSettings, outboxMessages, providerEvents, storageObjects, withBusinessTransaction, type Database, type DatabaseTransaction } from "@lobbystack/db";
 
 import { snapshotForReceptionist } from "../../snapshot";
+import { endManagedPlanInTransaction, reconcileBillingProviderEvent, setManagedPlanInTransaction } from "../billing";
 import { refreshBusinessSnapshot } from "../knowledge";
 import { getCachedBusinessSnapshot } from "../snapshotCache";
 import { listInfoPackageDeliveriesInTransaction } from "./deliveries";
@@ -108,6 +109,35 @@ describe.skipIf(!client)("info packages in the snapshot", () => {
       expect(main).not.toHaveProperty("infoPackages");
     });
   });
+
+  it("follows the plan as it ends, comes back, and is set or ended by the operator", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const { businessId } = seeded;
+      await activePackage(tx, seeded);
+      let offers = names(await offered(tx, seeded), seeded.mainId);
+      /** What the main receptionist offers after a step: read again only when the step queued a refresh, as the worker builds the snapshot. */
+      const offeredAfter = async (step: (context: { db: Database }) => Promise<unknown>) => {
+        await tx.delete(outboxMessages).where(eq(outboxMessages.businessId, businessId));
+        await worker(tx, step);
+        const queued = await tx.select({ id: outboxMessages.id }).from(outboxMessages).where(and(eq(outboxMessages.businessId, businessId), eq(outboxMessages.topic, "snapshot.refresh")));
+        if (queued.length) offers = names(await offered(tx, seeded), seeded.mainId);
+        return offers;
+      };
+      const subscription = async (eventType: string, status: string) => {
+        const [event] = await tx.insert(providerEvents).values({ businessId, provider: "polar", providerEventId: `evt-${randomUUID()}`, eventType, payload: { billingKey: `business:${businessId}`, subscriptionId: "sub_packages", plan: "pro", status, billingInterval: "monthly" } }).returning({ id: providerEvents.id });
+        return await offeredAfter((context) => reconcileBillingProviderEvent(context, { businessId, providerEventId: event!.id }));
+      };
+      const operator = (run: (scoped: DatabaseTransaction) => Promise<unknown>) => offeredAfter((context) => withBusinessTransaction(context.db, { businessId, actorType: "worker" }, run));
+
+      expect(await subscription("subscription.active", "active")).toEqual(["Move-in package"]);
+      expect(await subscription("subscription.revoked", "canceled")).toEqual([]);
+      expect(await subscription("subscription.active", "active")).toEqual(["Move-in package"]);
+      expect(await subscription("subscription.revoked", "canceled")).toEqual([]);
+      expect(await operator((scoped) => setManagedPlanInTransaction(scoped, { businessId }))).toEqual(["Move-in package"]);
+      expect(await operator((scoped) => endManagedPlanInTransaction(scoped, { businessId }))).toEqual([]);
+    });
+  });
 });
 
 describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
@@ -115,7 +145,7 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
     businessId: seeded.businessId, email: "sam@example.com", firstName: "Sam", request: "asked", evidence: "Can you send me the bylaws?", channel: "call", locale: "fr", ...input,
   }));
 
-  it("finds the call's contact and conversation, fills the contact's empty email and queues the send", async () => {
+  it("finds the call's contact and conversation and queues the send, without the address on the contact", async () => {
     await rollbackTest(async (tx) => {
       const seeded = await seedBusiness(tx);
       const packageId = await activePackage(tx, seeded);
@@ -127,7 +157,7 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
       const [delivery] = await tx.select().from(infoPackageDeliveries).where(eq(infoPackageDeliveries.businessId, seeded.businessId));
       expect(delivery).toMatchObject({ channel: "call", request: "asked", callId: call.callId, conversationId: call.conversationId, contactId: call.contactId, receptionistId: seeded.mainId, locale: "fr", requestEvidence: "Can you send me the bylaws?", firstName: "Sam" });
       const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, call.contactId));
-      expect(contact!.email).toBe("sam@example.com");
+      expect(contact!.email).toBeNull();
       // The call's page lists the call's own emails, as the team reads them.
       const listed = (callId: string) => owner(tx, seeded, async (actor) => (await listInfoPackageDeliveriesInTransaction(tx, { businessId: actor.businessId, callId })).deliveries.map((row) => row.recipientEmail));
       expect(await listed(call.callId!)).toEqual(["sam@example.com"]);
@@ -161,6 +191,8 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
       expect(await ask(tx, seeded, { packageId: leasingOnly, channel: "chat", conversationId: visit.conversationId, receptionistId: seeded.mainId, email: "jane@example.com" })).toEqual({ status: "refused", reason: "package_unavailable" });
       const [delivery] = await tx.select({ contactId: infoPackageDeliveries.contactId, channel: infoPackageDeliveries.channel }).from(infoPackageDeliveries).where(eq(infoPackageDeliveries.conversationId, visit.conversationId));
       expect(delivery).toEqual({ contactId: visit.contactId, channel: "chat" });
+      const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, visit.contactId));
+      expect(contact!.email).toBeNull();
     });
   });
 
@@ -174,7 +206,7 @@ describe.skipIf(!client)("a package asked for on a call or in a chat", () => {
       const [delivery] = await tx.select().from(infoPackageDeliveries).where(eq(infoPackageDeliveries.conversationId, texting.conversationId));
       expect(delivery).toMatchObject({ channel: "text", request: "asked", status: "queued", callId: null, conversationId: texting.conversationId, contactId: texting.contactId, receptionistId: seeded.mainId, recipientEmail: "ana.lopez@example.com", firstName: "Ana", locale: "fr" });
       const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, texting.contactId));
-      expect(contact!.email).toBe("ana.lopez@example.com");
+      expect(contact!.email).toBeNull();
       // A text conversation emails two packages a day at most, as a call or chat does in all.
       expect((await ask(tx, seeded, { packageId: second!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).status).toBe("queued");
       expect(await ask(tx, seeded, { packageId: third!, channel: "text", conversationId: texting.conversationId, email: "ana.lopez@example.com" })).toEqual({ status: "refused", reason: "conversation_limit" });

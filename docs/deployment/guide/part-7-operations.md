@@ -700,6 +700,7 @@ On `develop/sms`, since fork PR #334, the worker's `sms.answer` job logs `text_r
 - The worker, when it starts without email: "SMTP_HOST is missing. Authentication email jobs will fail until email delivery is configured." ([7.17](#717-emails-or-texts-not-going-out)).
 - The admin, without `TRUSTED_CLIENT_IP_HEADER`: "[trusted-client-ip] TRUSTED_CLIENT_IP_HEADER is not configured; …". The chat's and browser calls' limits per visitor's IP address then don't apply (`apps/admin/src/lib/widget-policy.ts:23-26`). On Railway, since fork PR #174, a production admin without it doesn't start ([8.2](part-8-troubleshooting.md#82-builds-and-start-up)).
 - The admin, without Turnstile's keys or with `WIDGET_TURNSTILE=false`: a `widget.turnstile_off` line as it starts. The receptionist then answers website chats without Turnstile's check ([website widget](../../features/website-widget.md#stop-scripts-from-spending-a-businesss-chats)).
+- The admin, with `PACKAGES_ENABLED` on and no `RESEND_WEBHOOK_SECRET`: an `info_package.resend_webhook_off` line as it starts, since fork PR #382. If the worker sends package emails through Resend, no bounce or spam complaint then stops an address or pauses a business, though every business shares the sending domain: [set up the webhook](../../providers/resend.md#set-up-the-webhook). The admin can't see how the worker sends them, so the line is also there with another mail server, where there is nothing to set.
 
 **PostHog**
 
@@ -744,6 +745,7 @@ Every 5 minutes, the worker also queues again the billing work that no job finis
 | Railway: usage, or a memory monitor | The workspace's usage page, and the service's **Metrics** | [7.13](#713-costs-and-usage-limits), [7.24](#724-scale-up) |
 | Railway: disk above 80% | The volume's size | Grow the volume now ([7.24](#724-scale-up)): a full volume stops the database |
 | The worker's log: `info_package.sending_paused`, on `develop/autoresponder` | The line's `businessId`, `reason` (`bounces` or `complaints`), `sent`, `hardBounces` and `complaints`; the business's audit log has the same, as `info_package_sending.paused` | A business's info package emails paused on their own, and its team was told ([info packages](../../features/info-packages.md#know-when-sending-pauses)). Nothing to do unless it repeats: every business shares the sending subdomain, so one business's complaints hurt all of them. Resuming is the business's owners' and admins' choice |
+| The worker's log: `info_package.send_failed` | The line's `error`, and `permanent`: true when no other try could help, so the email was given up at once. Through Resend, `error` is the name Resend gives, such as `invalid_api_key`, `daily_quota_exceeded` or `monthly_quota_exceeded`, or `validation_error` for a sender's domain that isn't verified | One line is one person's email. Many with the same `error` mean that no business's package emails go out: put a working `RESEND_API_KEY` on the worker, raise the Resend plan, or verify the domain of `PACKAGE_EMAIL_FROM` again ([Resend](../../providers/resend.md#send-info-package-emails-through-resends-api)). Nothing sends these emails later. Each one shows as **Failed** under **Autoresponders** > **Sent**, where the business's team, which got an alert, can send it again |
 | Twilio: error 11200 | **Monitor** > **Debugger**, its newest entries | [7.17](#717-emails-or-texts-not-going-out) |
 | Twilio: a low balance | Its billing pages | Add funds at once: at $0, calls and texts stop ([7.13](#713-costs-and-usage-limits)) |
 | OpenAI: spending | `platform.openai.com/usage` | [7.13](#713-costs-and-usage-limits) |
@@ -985,6 +987,14 @@ On an instance that sells plans, nothing needs sending again by hand. Every 5 mi
    - **Delivery delayed:** Resend keeps trying for up to 14 hours.
    - **Bounced:** the person's mail server refused it, usually because the address is wrong. Fix the address in LobbyStack.
    - **Suppressed:** the address is on Resend's suppression list, after an earlier bounce or a spam complaint, and Resend didn't send it. Fix the cause first, then open the **Suppressions** page, find the address, and choose **Remove email address** from its menu. The list covers your whole Resend team.
+     - After a bounce for good or a spam complaint, an address that got a package email is on LobbyStack's own list too, and no business on the deployment can email it a package. To clear it there, sign in to the database as `postgres` (the start of Part 7) and run this with the address:
+
+       ```sql
+       delete from email_suppressions_global
+       where address_hash in (select recipient_hash from info_package_deliveries where lower(recipient_email) = lower('jane@example.com'));
+       ```
+
+       `DELETE 1` means it's cleared. `DELETE 0` means it wasn't on the list, or that LobbyStack no longer keeps an email it got: the list has no addresses, only a code made from each. Clear an address that marked an email as spam only when the person asks for it.
 3. A failed email isn't sent again: once it's fixed, have the person ask again, such as with **Forgot password?**.
 
 **Texts**

@@ -84,8 +84,10 @@ export async function GET(request: Request) {
       "accept-ranges": "bytes",
       "cache-control": "private, no-store",
       "content-length": String(object.length),
-      "content-type": metadata.contentType,
+      // The type the link was signed with, never the stored one, which could be anything its uploader sent.
+      "content-type": claims.contentType ?? "application/octet-stream",
     });
+    if (claims.disposition) headers.set("content-disposition", claims.disposition);
     if (range) {
       headers.set("content-range", `bytes ${object.start}-${object.end}/${object.totalLength}`);
     }

@@ -105,9 +105,17 @@ export function deliveryStatusKey(delivery: Pick<PackageDelivery, "status" | "st
   return delivery.status === "suppressed" && delivery.statusReason === "provider_suppressed" ? "sent.status.providerSuppressed" : `sent.status.${delivery.status}`;
 }
 
-/** What a bounce's kind means, for the status's tooltip, or null when there is no kind to name. */
-export function deliveryBounceKey(delivery: Pick<PackageDelivery, "status" | "statusReason">): string | null {
-  return delivery.status === "bounced" && (delivery.statusReason === "permanent" || delivery.statusReason === "transient" || delivery.statusReason === "undetermined") ? `sent.bounce.${delivery.statusReason}` : null;
+const BOUNCES = new Set(["permanent", "transient", "undetermined"]);
+/** Why an email failed when the team can put it right, or stopped it itself. Any other reason is one for support. */
+const FAILURES = new Set(["package_off", "sending_paused", "not_ready", "link_off", "blocked"]);
+
+/** When a list asks again: every 5 seconds while an email in it is queued, as the worker sends it within seconds, else never. */
+export const queuedRefetchMs = (rows: readonly Pick<PackageDelivery, "status">[] | undefined): number | false => (rows?.some((row) => row.status === "queued") ? 5_000 : false);
+
+/** Why an email bounced, failed or wasn't sent, for the status's tooltip and the export, or undefined when there is no reason to give. */
+export function deliveryReason({ status, statusReason: code }: Pick<PackageDelivery, "status" | "statusReason">, t: (key: string, options: { code: string }) => string): string | undefined {
+  if (code && status === "failed") return t(`sent.failure.${FAILURES.has(code) ? code : "other"}`, { code });
+  return code && status === "bounced" && BOUNCES.has(code) ? t(`sent.bounce.${code}`, { code }) : code ?? undefined;
 }
 
 export type PackageDeliveryAction = "resend" | "turnLinkOff" | "dismiss";
@@ -163,11 +171,11 @@ export async function fetchPackageSettings(businessId: string): Promise<{ settin
   return await requestJson(packageSettingsUrl(businessId));
 }
 
-/** "2.4 MB", for file sizes and the plan's room. */
+/** "2.4 MB", for file sizes and the plan's room. A file under a kilobyte counts as one. */
 export function formatBytes(bytes: number, locale: string): string {
-  const units = ["byte", "kilobyte", "megabyte", "gigabyte"] as const;
-  let value = bytes;
+  const units = ["kilobyte", "megabyte", "gigabyte"] as const;
+  let value = bytes && Math.max(1, bytes / 1024);
   let unit = 0;
   while (value >= 1024 && unit < units.length - 1) { value /= 1024; unit += 1; }
-  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value);
+  return new Intl.NumberFormat(locale, { style: "unit", unit: units[unit], unitDisplay: "short", maximumFractionDigits: 1 }).format(value);
 }

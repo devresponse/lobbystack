@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -11,7 +11,7 @@ import { CallPackageEmails } from "./call-package-emails";
 import type { PackageDelivery } from "./package-queries";
 
 const clients: QueryClient[] = [];
-afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); clients.forEach((client) => client.clear()); clients.length = 0; vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 const delivery: PackageDelivery = {
   id: "d1", createdAt: "2026-12-06T18:30:00.000Z", sentAt: "2026-12-06T18:30:05.000Z", packageId: "p1", packageName: "Move-in package", recipientEmail: "jane@example.com", firstName: "Jane",
@@ -42,6 +42,19 @@ describe("a call's package emails", () => {
     const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://localhost");
     expect(url.pathname).toBe("/api/package-deliveries");
     expect(Object.fromEntries(url.searchParams)).toEqual({ businessId: "maple", callId: "c1" });
+  });
+
+  it("asks again while an email is queued, so its status moves without a reload", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let status: PackageDelivery["status"] = "queued";
+    const { fetchMock } = await setup(() => Response.json({ deliveries: [{ ...delivery, status }], nextCursor: null, retentionDays: 365 }));
+    expect(await screen.findByText(en.sent.status.queued)).toBeTruthy();
+    status = "sent";
+    await act(() => vi.advanceTimersByTimeAsync(6_000));
+    expect(screen.getByText(en.sent.status.sent)).toBeTruthy();
+    const asked = fetchMock.mock.calls.length;
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+    expect(fetchMock).toHaveBeenCalledTimes(asked);
   });
 
   it("shows nothing for a call that emailed none, or when the list can't be read", async () => {

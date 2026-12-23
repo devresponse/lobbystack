@@ -10,7 +10,7 @@
       "word": "Word dokument",
       "image": "Slika",
       "file": "Datoteka",
-      "link": "Link"
+      "link": "Veb-stranica"
     },
     "expires": "Ovi linkovi rade do {{date}}.",
     "empty": "Trenutno nema ničega za preuzimanje. Odgovorite na imejl da ponovo zatražite dokumente.",

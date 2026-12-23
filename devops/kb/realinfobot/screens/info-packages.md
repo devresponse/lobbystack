@@ -8,7 +8,7 @@ Keep packages of files and links your receptionists email, or give as a link in 
 
 ## What the Autoresponders screen is for
 
-**Autoresponders** is where your info packages are kept. An info package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files. In the website chat, and on a call from the chat's call button, the receptionist shows the package's download link right in the chat window instead, and emails it only when the person asks for an email. Where the app lets your receptionist answer texts and **Answer texts** is on, someone who asks for a package by text gets its download link at the end of the receptionist's reply in the same way.
+**Autoresponders** is where your packages are kept. A package is a set of files and links, such as a price list, a brochure or a move-in guide, with an email of your own words. When a caller or a website visitor asks for something a package covers, the receptionist offers it, confirms the person's email address, and the package arrives within minutes with a button that opens a page to download the files. In the website chat, and on a call from the chat's call button, the receptionist shows the package's download link right in the chat window instead, and emails it only when the person asks for an email. Where the app lets your receptionist answer texts and **Answer texts** is on, someone who asks for a package by text gets its download link at the end of the receptionist's reply in the same way.
 
 Each package says when to offer it in one line, and which receptionists offer it. The receptionist only sends a package you made, to an address the person confirmed. When a chat visitor or someone texting asks for an email, it repeats the typed address and asks whether it's right. On a call it asks the caller to spell the address and reads it back, letter by letter before the @, before it sends.
 
@@ -21,9 +21,9 @@ When a caller asks for a package and doesn't get it, most often because the addr
 ## What you see on the Autoresponders screen
 
 - **Packages and Sent**: The two views at the top. **Packages** shows the library and the sending settings; **Sent** shows every package email. A number beside **Sent** counts the requests waiting for the team.
-- **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without info packages says so instead.
+- **Plan line**: Under the introduction: how many packages the business keeps, how much room its files use and how many package emails went out this month, each against what your plan allows. A plan without packages says so instead, with **View plans** for owners and admins.
 - **Show**: Chooses which packages the list shows: **Packages in use**, the ones that aren't archived, or **Archived packages**.
-- **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes info packages.
+- **New package**: Opens the form for a new package. Only owners and admins see this button, and only on a plan that includes packages.
 - **Packages table**: One row for each package, the newest first. **Package** shows its name, which opens it, and its "When to offer" line. **Status** shows **Draft**, **On**, **Paused** or **Archived**. **Offered by** shows **Every receptionist** or the receptionists chosen. **Files and links** counts its items, and **Sent this month** its emails this month, tests aside.
 - **More options**: The menu at the end of each row, for owners and admins: **Edit**, **Switch on** or **Pause**, **Archive**, and **Delete** for a package that never had an email. An archived package's menu has **Restore**, and **Delete** when it never had an email.
 
@@ -33,7 +33,7 @@ When a caller asks for a package and doesn't get it, most often because the addr
 
 ## What you see on the Autoresponders screen (continued)
 
-- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** to see whether the address doesn't take mail or the mailbox turned the email away for now. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
+- **Sent log**: Under **Sent**: one row for each package email, the newest first. **Sent** is when it was sent, **Package** which package, **To** the address it went to, or **Shown in the chat** for a download link a website chat or call showed and **Sent by text** for one the receptionist texted, **From** where it was asked for, a call (which opens the call), a chat on your website, a text or the dashboard, and how, **Status** whether it was queued, sent, delivered, bounced, marked as spam, not sent because the address unsubscribed or bounced before, or failed, and **Downloads** how many times its files were downloaded. Hold the pointer over **Bounced** or **Failed** to see why. The menu at the end of a row has **Send again**, except for a test or a link a chat or text gave, and **Turn link off** while the link works. A download link a website chat or call showed, or a text gave, is **Link shared**. A package a caller asked for and didn't get shows **Waiting for the team**, with the address heard on the call marked **Heard on the call, not checked**, or **No address yet**; its menu has **Send** and **Dismiss**. **Show more** under the table loads older emails.
 
 ## What you see on the Autoresponders screen (continued)
 
@@ -124,15 +124,15 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 ## Good to know about the Autoresponders screen
 
-- Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count, and neither do test emails or emails that weren't sent. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.
+- Your plan sets how many packages the business keeps, the room for their files and how many package emails go out each month, and **Settings** > **Usage** shows the month's package emails too. Archived packages don't count toward the number of packages, but their files count toward the room, as their links still work. To free that room, restore the package, remove its files, save it and archive it again. Test emails and emails that weren't sent don't count. In any 24 hours, the business can send a quarter of the month's emails. When either limit is reached, the receptionist offers to take a message instead, and the team gets an alert at most once a day.
 - A package that was ever sent can't be deleted, only archived, so its sends stay in the Sent log. Deleting a package that was never sent takes its waiting requests with it.
 - When a call, a chat or a contact is deleted, its package emails leave the Sent log together with the address they went to, and their links stop working. They still count toward the limits and your plan's package emails, and one that hadn't gone out yet isn't sent.
 - Send a package by hand only to someone who asked for it: the email tells them it came at their request.
-- A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that it goes at once, where the receptionist waits 30 seconds after the last email of the same package to the same address, and its email counts in the month's package emails.
 
 ## Good to know about the Autoresponders screen (continued)
 
-- A call, chat or text conversation emails two packages at most, and a website visitor can ask for five package emails an hour, in chats and website calls together. The same address gets at most four package emails a day from the business, so a person whose email was deleted, went to spam or never came can have the package sent again up to three more times. A call, chat or text conversation sends a package again only to the address it first went to. A person's texts stay one conversation for as long as they keep texting, so the team sends any further package by hand. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
+- A request waiting for the team counts toward no limit and none of your plan's emails until someone sends it. A package the team sends, by hand or from a request, goes under the same limits as the receptionist's, except that it goes at once, where the receptionist waits 30 seconds after the last email of the same package to the same address, and its email counts in the month's package emails.
+- A call, chat or text conversation emails two packages at most, and a website visitor can ask for five package emails an hour, in chats and website calls together. The same address gets at most four package emails a day from the business, so a person whose email was deleted, went to spam or never came can have the package sent again up to three more times. A call, chat or text conversation sends a package again only to the address it first went to. A person's texts stay one conversation for as long as they keep texting, so only its last 24 hours count there. A person who unsubscribes gets no more packages from the business, and an address whose emails bounce or are marked as spam gets none from any business.
 - Every package email names the business, shows the mailing address and has an unsubscribe link.
 
 ## Good to know about the Autoresponders screen (continued)
@@ -141,18 +141,18 @@ The form that opens from **Send a package** on a contact's or a call's page, or 
 
 ## Good to know about the Autoresponders screen (continued)
 
-- Where the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, a package someone asks for by text comes as its download link at the end of the receptionist's reply: a line with the package's name and the link to its download page. It isn't an email, so it counts toward none of the limits on package emails and none of your plan's emails; it goes with one of the receptionist's replies, under the limits on its replies to texts. Asking again in the same conversation gives the same link, which works again for the package's days if it had expired, unless someone turned it off. A WhatsApp chat works the same way, and these screens call it a text. When the person asks for an email instead, the receptionist repeats the address they typed and asks whether it's right before it sends. A package whose **Share a download link in website chats and texts** is off goes by email only. The download page of a text's link that expired or was turned off asks the person to reply to the text.
+- Where the app lets your receptionist answer texts and **Answer texts** is on in **AI settings**, a package someone asks for by text comes as its download link at the end of the receptionist's reply: a line with the package's name and the link to its download page. One text holds one link, so when someone asks for two packages, the receptionist offers to text the second one next. It isn't an email, so it counts toward none of the limits on package emails and none of your plan's emails; it goes with one of the receptionist's replies, under the limits on its replies to texts. Asking again in the same conversation gives the same link, which works again for the package's days if it had expired, unless someone turned it off. A WhatsApp chat works the same way, except that one message can hold several links, and these screens call it a text. When the person asks for an email instead, the receptionist repeats the address they typed and asks whether it's right before it sends. A package whose **Share a download link in website chats and texts** is off goes by email only. The download page of a text's link that expired or was turned off asks the person to reply to the text.
 - The Sent log keeps each email for 30 days on the free plan and for a year on paid plans. After that the email leaves the log, but an address that unsubscribed, bounced or marked an email as spam stays blocked.
 
 ## Good to know about the Autoresponders screen (continued)
 
-- Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Info package emails paused or at their limit** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
-- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**.
-- Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Info packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
+- Sending pauses for the whole business when more than 5% of the package emails from the last 30 days bounced because the address doesn't take mail, once at least 20 went out, or when 2 emails from the last 7 days were marked as spam. Test emails don't count. The team gets the **Problem with package emails** alert, which each person chooses on the **Notifications** tab, and nothing more is sent until an owner or admin selects **Resume sending**.
+- **Delivered**, **Bounced** and **Marked as spam** come from the email service once the person's mail server answers, which can take from seconds to a few days. Where the app doesn't hear back from the email service, emails stay at **Sent**. When a package someone asked for doesn't arrive, the team gets the **Problem with package emails** alert, at most once a day.
+- Your own systems can read the packages and the Sent log, and send a package as your team does, through the app's API with a key that has the **Packages** access on **Settings** > **API keys**. A webhook endpoint can also be told each time a package email goes out.
 
 ## Why isn't Autoresponders in the sidebar? (Autoresponders screen)
 
-Autoresponders shows only where the app offers info packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.
+Autoresponders shows only where the app offers packages. Where it doesn't, nobody on the team has the **Autoresponders** link or its screens, whatever their role. Where it does, the link is the last one under **Agent**.
 
 ## Why can't I see the New package button? (Autoresponders screen)
 
@@ -164,7 +164,7 @@ A package needs an email subject, at least one file or link, at least one recept
 
 ## Why didn't the receptionist offer a package? (Autoresponders screen)
 
-It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started.
+It offers a package when the conversation matches the package's **When to offer** line, the package is on and offered by that receptionist, the sending settings are filled in, package emails aren't paused, and your plan includes them. It offers none on a survey call or chat. A call or chat that started before a change offers what it had when it started. Keep each **When to offer** line short: when a receptionist offers many packages with long lines, it knows some of them only by name.
 
 ## Where do I see the package emails from one call? (Autoresponders screen)
 
@@ -176,7 +176,7 @@ The caller asked for a package and the receptionist didn't email it, most often 
 
 ## Why can't I see Send a package? (Autoresponders screen)
 
-Viewers can't send packages, and the button shows only where the app offers info packages. To send from a request, use **Send** on the **Sent** tab or the call's page.
+Viewers can't send packages, and the button shows only where the app offers packages. To send from a request, use **Send** on the **Sent** tab or the call's page.
 
 ## Can a person get a package again? (Autoresponders screen)
 
@@ -188,7 +188,7 @@ The person used the unsubscribe link in an earlier package email from the busine
 
 ## Why did Send again fail? (Autoresponders screen)
 
-The message says why: the address unsubscribed, or its emails bounced; the person already got four package emails today; your plan's package emails for the month are used up; or package emails are paused for the business.
+The message says why: the address unsubscribed, or its emails bounced; the person already got four package emails today; your business sent a quarter of the month's package emails in the last 24 hours; your plan's package emails for the month are used up; or package emails are paused for the business.
 
 ## A package email says Bounced. What happened? (Autoresponders screen)
 
@@ -197,6 +197,10 @@ The person's mail server turned the email away. Hold the pointer over **Bounced*
 ## A package email says Not sent: bounced before. What happened? (Autoresponders screen)
 
 The email service held it back, because earlier emails to that address bounced or were marked as spam. No package goes to that address again.
+
+## A package email says Failed. What happened? (Autoresponders screen)
+
+It didn't go out. Hold the pointer over **Failed** to see why: the package or all package emails were paused, the package or the sending settings were incomplete, your team turned its link off or blocked the contact, or the app couldn't send it. Put that right, check the address and select **Send again**. When it fails again, give support the code at the end of the message.
 
 ## Why are package emails paused? (Autoresponders screen)
 

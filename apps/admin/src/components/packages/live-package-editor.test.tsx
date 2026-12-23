@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createInstance } from "i18next";
@@ -8,13 +8,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import agent from "../../../public/locales/en/agent.json";
 import en from "../../../public/locales/en/packages.json";
+import surveys from "../../../public/locales/en/surveys.json";
 import type { Business } from "@/hooks/use-active-business";
+import { fakeBrowserNavigation, testNavigation } from "@/lib/navigation-testing";
 import { LivePackageEditor } from "./live-package-editor";
 import type { PackageDetail, PackageSettings } from "./package-queries";
 
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/agent/packages/p1" }));
+vi.mock("next/navigation", async () => (await import("@/lib/navigation-testing")).nextNavigationMock);
+vi.mock("next/link", async () => (await import("@/lib/navigation-testing")).nextLinkMock);
 const upload = vi.hoisted(() => vi.fn<(input: { file: File }) => Promise<string>>());
 vi.mock("@/lib/storage-upload", () => ({ uploadPackageFile: upload }));
 
@@ -45,7 +48,7 @@ type SetupOptions = {
 
 async function setup(found: PackageDetail, options: SetupOptions = {}) {
   const i18n = createInstance();
-  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent } } });
+  await i18n.init({ lng: "en", defaultNS: "packages", interpolation: { escapeValue: false }, resources: { en: { packages: en, agent, surveys } } });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   clients.push(client);
   client.setQueryData(["businesses"], { businesses: [owner] });
@@ -114,6 +117,14 @@ describe("the draft in the editor", () => {
     expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 4, name: "Welcome kit" });
   });
 
+  it("gives the keyboard and a screen reader one way to choose a file, the button", async () => {
+    await setup(saved({}));
+    screen.getByRole("button", { name: "Remove Building rules" }).focus();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: en.editor.upload }));
+    expect(document.querySelector("input[type=file]")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
   it("adds a file that finishes uploading to the changes made while it uploaded", async () => {
     let finish!: (objectId: string) => void;
     upload.mockImplementation(() => new Promise<string>((resolve) => { finish = resolve; }));
@@ -130,6 +141,62 @@ describe("the draft in the editor", () => {
     expect(sent("PATCH")[0]!.body).toMatchObject({
       name: "Move-in package 2027",
       items: [{ id: "i1", displayName: "Building rules" }, { url: "https://maple.example/elevator", displayName: "https://maple.example/elevator" }, { storageObjectId: "o1", displayName: "Bylaws" }],
+    });
+  });
+
+  describe("a link typed and not added", () => {
+    const name = () => screen.getByLabelText(en.editor.linkName) as HTMLInputElement;
+    const address = () => screen.getByLabelText(en.editor.linkUrl) as HTMLInputElement;
+    const save = () => screen.getAllByRole("button", { name: en.actions.save })[0] as HTMLButtonElement;
+    const listed = () => screen.queryAllByRole("textbox", { name: /^Name of item/ }).map((input) => (input as HTMLInputElement).value);
+
+    it("is added once its fields are left, by a click elsewhere or by Enter, and not on the way from one to the other", async () => {
+      await setup(saved({}));
+      await userEvent.type(address(), "https://maple.example/elevator");
+      await userEvent.click(name());
+      expect(listed()).toEqual(["Building rules"]);
+      // A window in front takes the focus too, with the field still the one to type in.
+      fireEvent.blur(address());
+      expect(listed()).toEqual(["Building rules"]);
+      await userEvent.type(name(), "Elevator");
+      await userEvent.click(nameField());
+      expect(listed()).toEqual(["Building rules", "Elevator"]);
+      expect([name().value, address().value]).toEqual(["", ""]);
+      await userEvent.type(address(), "https://maple.example/parking{Enter}");
+      expect(listed()).toEqual(["Building rules", "Elevator", "https://maple.example/parking"]);
+    });
+
+    it("counts as a change, and is saved with the rest when Save is pressed straight from its field", async () => {
+      const { sent } = await setup(saved({}));
+      await userEvent.type(address(), " https://maple.example/parking");
+      expect(screen.getAllByText(en.editor.unsaved)).toHaveLength(2);
+      // The cursor stays in the field, as when a phone's Save is tapped.
+      fireEvent.click(save());
+      await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+      expect(sent("PATCH")[0]!.body.items).toEqual([{ id: "i1", displayName: "Building rules" }, { url: "https://maple.example/parking", displayName: "https://maple.example/parking" }]);
+      await waitFor(() => expect(address().value).toBe(""));
+    });
+
+    it("says at once what's wrong with its address, and keeps the package from being saved until it's put right", async () => {
+      const { sent } = await setup(saved({}));
+      await userEvent.type(address(), "maple.example/parking");
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.tab();
+      await userEvent.tab();
+      const message = screen.getByRole("alert");
+      expect(message.textContent).toBe(en.errors.url);
+      expect(address().getAttribute("aria-invalid")).toBe("true");
+      expect(address().getAttribute("aria-describedby")).toBe(message.id);
+      await userEvent.click(save());
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(en.errors.fixToSave);
+      await waitFor(() => expect(document.activeElement).toBe(address()));
+      expect(sent("PATCH")).toHaveLength(0);
+      await userEvent.clear(address());
+      await userEvent.type(address(), "https://maple.example/parking");
+      expect(screen.queryByRole("alert")).toBeNull();
+      await userEvent.click(save());
+      await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+      expect(sent("PATCH")[0]!.body.items).toHaveLength(2);
     });
   });
 
@@ -157,6 +224,14 @@ describe("the draft in the editor", () => {
     await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
     await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
     expect(sent("PATCH")[0]!.body).toMatchObject({ revision: 3, chatLink: false });
+  });
+
+  it("lets the list of receptionists open past its card's edge, where the page scrolls to it", async () => {
+    await setup(saved({ audience: "selected", receptionistIds: ["r1"] }));
+    const card = (name: string) => screen.getByText(name, { selector: "[data-slot=card-title]" }).closest("[data-slot=card]")!.className.split(" ");
+    expect(card(en.editor.audience)).toContain("overflow-visible");
+    expect(card(en.editor.audience)).not.toContain("overflow-hidden");
+    expect(card(en.editor.details)).toContain("overflow-hidden");
   });
 
   it("locks the fields while it saves, then shows what was saved", async () => {
@@ -201,6 +276,46 @@ describe("the draft in the editor", () => {
     render(<I18nextProvider i18n={i18n}><QueryClientProvider client={client}><LivePackageEditor packageId="p1" /></QueryClientProvider></I18nextProvider>);
     expect(await screen.findByText(agent.empty.description)).toBeTruthy();
     expect(screen.queryByText(en.page.unavailable)).toBeNull();
+  });
+});
+
+describe("leaving with changes that aren't saved", () => {
+  const allPackages = () => screen.getByRole("link", { name: en.editor.back });
+  const answer = async (name: string) => { await userEvent.click(within(await screen.findByRole("alertdialog", { name: surveys.leave.title })).getByRole("button", { name })); };
+
+  it("asks before the editor's own links lose them, and goes only once told to", async () => {
+    await setup(saved({ status: "draft" }), { settings: { saved: false } });
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.activate })[0]!);
+    await userEvent.type(nameField(), " 2027");
+    await userEvent.click(screen.getByRole("link", { name: en.editor.openSettings }));
+    await answer(surveys.leave.stay);
+    await userEvent.click(allPackages());
+    await answer(surveys.leave.stay);
+    expect(nameField().value).toBe("Move-in package 2027");
+    expect(testNavigation.router.push).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("link", { name: en.editor.openSettings }));
+    await answer(surveys.leave.confirm);
+    expect(testNavigation.router.push.mock.calls).toEqual([["/agent/packages#sending-settings"]]);
+  });
+
+  it("asks before the browser's Back or a closed tab loses them, and lets everything go once they're saved", async () => {
+    const browser = fakeBrowserNavigation();
+    const closes = () => { const leaving = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(leaving); return !leaving.defaultPrevented; };
+    const { sent } = await setup(saved({}));
+    expect(browser.back()).toBe(false);
+    expect(closes()).toBe(true);
+    await userEvent.type(nameField(), " 2027");
+    expect(closes()).toBe(false);
+    act(() => { expect(browser.back()).toBe(true); });
+    await answer(surveys.leave.stay);
+    expect(browser.traverseTo).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getAllByRole("button", { name: en.actions.save })[0]!);
+    await waitFor(() => expect(sent("PATCH")).toHaveLength(1));
+    await waitFor(() => expect(closes()).toBe(true));
+    expect(browser.back()).toBe(false);
+    await userEvent.click(allPackages());
+    expect(testNavigation.router.push).toHaveBeenCalledExactlyOnceWith("/agent/packages");
   });
 });
 

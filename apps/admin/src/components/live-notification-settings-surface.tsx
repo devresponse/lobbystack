@@ -22,7 +22,7 @@ type Preferences = { emailEnabled: boolean; smsEnabled: boolean; smsConsent: boo
 const communicationEvents: EventKey[] = ["voiceMessage", "pausedSms", "surveyCohort", "surveyBurst", "callTranscript"];
 // A reply the receptionist couldn't send: shown only where the deployment answers texts, or the business has a WhatsApp number.
 const issueEvents: EventKey[] = ["smsFailed", "calendarSync", "transferFailed", "aiReplyFailed", "webhookDisabled"];
-// Info package emails paused or stopped by the plan's limit: shown only where PACKAGES_ENABLED is on.
+// Package emails paused, stopped by the plan's limit or that didn't arrive: shown only where PACKAGES_ENABLED is on.
 const packageEvents: EventKey[] = ["infoPackages"];
 const widgetEvents: EventKey[] = ["widgetChat", "liveChatRequest", "widgetChatLimit"];
 // The alerts a WhatsApp chat sends too, which say so for a business with a number there.

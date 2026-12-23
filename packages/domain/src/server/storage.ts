@@ -6,7 +6,7 @@ import { businesses, calls, enqueueOutbox, knowledgeDocuments, storageObjects, w
 import { KNOWLEDGE_UPLOAD_MAX_BYTES } from "@lobbystack/shared";
 import { getKnowledgeStorageUsageBytes, KnowledgeStorageLimitError } from "./knowledge";
 import { setKnowledgeArticleAudienceInTransaction, type KnowledgeAudienceChoice } from "./knowledgeAudience";
-import { isAllowedUploadContentType } from "@lobbystack/contracts";
+import { allowedUploadContentType } from "@lobbystack/contracts";
 
 import { requireBusinessAdmin, requireBusinessMembership } from "../authz";
 import type { DomainContext } from "./context";
@@ -18,8 +18,12 @@ export type StorageProvider = {
   createUpload(input: { key: string; contentType: string; length: number; checksum?: string }): Promise<{ url: string; headers?: Record<string, string>; expiresAt?: Date }>;
   headObject(input: { key: string }): Promise<{ length: number; contentType: string; checksum?: string } | null>;
   deleteObject(input: { key: string }): Promise<void>;
-  /** `signedAt` signs the link as of that time, so the same key and time give the same link. */
-  createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date }): Promise<string>;
+  /**
+   * `signedAt` signs the link as of that time, so the same key and time give
+   * the same link. The file is served as `contentType`, whatever type it was
+   * stored with, and saved to the device under `fileName` when there is one.
+   */
+  createDownloadUrl(input: { key: string; expiresInSeconds: number; range?: string; signedAt?: Date; contentType?: string; fileName?: string }): Promise<string>;
 };
 
 export type BinaryStorageProvider = StorageProvider & {
@@ -39,19 +43,20 @@ export async function createUpload(
     if (input.purpose === "package") await requireInfoPackageStorageRoom(tx, input.businessId, input.length);
     await insertPendingUploadInTransaction(tx, { ...input, ...planned });
   });
-  const upload = await storage.createUpload({ key: planned.key, contentType: input.contentType, length: input.length, ...(input.checksum !== undefined ? { checksum: input.checksum } : {}) });
+  const upload = await storage.createUpload({ key: planned.key, contentType: planned.contentType, length: input.length, ...(input.checksum !== undefined ? { checksum: input.checksum } : {}) });
   return { objectId: planned.objectId, key: planned.key, url: upload.url, ...(upload.headers ? { headers: upload.headers } : {}) };
 }
 
-/** Checks an upload request and names the object it will be stored as. */
-export function planUpload(input: { businessId: string; purpose: string; fileName: string; contentType: string; length: number; checksum?: string | undefined }): { objectId: string; key: string } {
-  if (!isAllowedUploadContentType(input.purpose, input.contentType)) throw new Error(`Content type is not allowed for ${input.purpose} uploads.`);
+/** Checks an upload request and names the object it will be stored as, with its type as the list has it. */
+export function planUpload(input: { businessId: string; purpose: string; fileName: string; contentType: string; length: number; checksum?: string | undefined }): { objectId: string; key: string; contentType: string } {
+  const contentType = allowedUploadContentType(input.purpose, input.contentType);
+  if (!contentType) throw new Error(`Content type is not allowed for ${input.purpose} uploads.`);
   if (input.purpose === "knowledge" && !input.checksum) throw new Error("Knowledge uploads require a SHA-256 checksum.");
   if ((input.purpose === "knowledge" || input.purpose === "package") && input.length > KNOWLEDGE_UPLOAD_MAX_BYTES) throw new Error("Documents must be 25 MB or smaller.");
   const objectId = randomUUID();
   const name = input.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
   // A name of only dots, such as "..", would be read as a path step rather than a file.
-  return { objectId, key: `${input.businessId}/${input.purpose}/${objectId}/${/^\.*$/.test(name) ? "file" : name}` };
+  return { objectId, key: `${input.businessId}/${input.purpose}/${objectId}/${/^\.*$/.test(name) ? "file" : name}`, contentType };
 }
 
 /** Records an upload that waits for its bytes. Unfinished uploads expire after a day. */
@@ -74,14 +79,15 @@ export async function finalizeUpload(
   });
   if (input.audience && object.purpose !== "knowledge") throw Object.assign(new Error("Only knowledge files are for chosen receptionists."), { status: 400, code: "invalid_audience" });
   const metadata = await storage.headObject({ key: object.objectKey });
-  if (!isAllowedUploadContentType(object.purpose, input.contentType)) throw new Error(`Content type is not allowed for ${object.purpose} uploads.`);
+  const contentType = allowedUploadContentType(object.purpose, input.contentType);
+  if (!contentType) throw new Error(`Content type is not allowed for ${object.purpose} uploads.`);
   if (object.purpose === "knowledge" && (!input.checksum || !object.checksum)) throw new Error("Knowledge uploads require a SHA-256 checksum.");
-  if (!metadata || metadata.length !== input.length || metadata.length !== object.contentLength || metadata.contentType !== input.contentType || metadata.contentType !== object.contentType || (object.checksum && input.checksum !== object.checksum) || (input.checksum && metadata.checksum !== input.checksum)) {
+  if (!metadata || metadata.length !== input.length || metadata.length !== object.contentLength || metadata.contentType !== object.contentType || contentType !== allowedUploadContentType(object.purpose, object.contentType) || (object.checksum && input.checksum !== object.checksum) || (input.checksum && metadata.checksum !== input.checksum)) {
     throw new Error("Uploaded object metadata does not match the requested upload.");
   }
   await withBusinessTransaction(context.db, { ...input, actorType: "operator" }, async (tx) => {
     await requireBusinessAdmin(tx, input);
-    const documentId = await completeUploadInTransaction(tx, { businessId: input.businessId, objectId: input.objectId, purpose: object.purpose, fileName: object.fileName, metadata, title: input.title, tags: input.tags });
+    const documentId = await completeUploadInTransaction(tx, { businessId: input.businessId, objectId: input.objectId, purpose: object.purpose, fileName: object.fileName, metadata: { ...metadata, contentType }, title: input.title, tags: input.tags });
     // A file for chosen receptionists is never for everyone, not even while it's extracted.
     if (documentId && input.audience?.audience === "chosen") await setKnowledgeArticleAudienceInTransaction(tx, { businessId: input.businessId, actorUserId: input.userId, kind: "document", articleId: documentId, choice: input.audience });
   });
@@ -160,6 +166,7 @@ export async function createObjectDownload(
     await requireBusinessMembership(tx, input);
     return (await tx.select({
       objectKey: storageObjects.objectKey,
+      purpose: storageObjects.purpose,
       fileName: storageObjects.fileName,
       contentType: storageObjects.contentType,
       contentLength: storageObjects.contentLength,
@@ -173,15 +180,17 @@ export async function createObjectDownload(
   if (!object) {
     throw new Error("Object not found.");
   }
+  const contentType = allowedUploadContentType(object.purpose, object.contentType) ?? "application/octet-stream";
   const url = await storage.createDownloadUrl({
     key: object.objectKey,
     expiresInSeconds: 300,
+    contentType,
     ...(input.range ? { range: input.range } : {}),
   });
   return {
     url,
     fileName: object.fileName,
-    contentType: object.contentType,
+    contentType,
     length: object.contentLength,
     ...(input.range ? { headers: { range: input.range } } : {}),
   };

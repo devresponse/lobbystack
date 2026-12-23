@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { blocksTest, draftIssues, draftProblems, isNotReady, missingSettings, packageFieldOfError, settingsFieldOfError, settingsProblems, translationProblems, validLinkDays } from "./package-issues";
 
 const settings = { senderName: "Maple Strata", replyTo: "office@maple.example", mailingAddress: "100 Main St", saved: true };
-const draft = { name: "Move-in package", linkDays: "30", emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}", audience: "all" as const, receptionistIds: [], items: [{ displayName: "Building rules" }], translations: [] };
+const draft = { name: "Move-in package", linkDays: "30", emailSubject: "Your move-in package", emailBody: "Hi {{first_name}}", audience: "all" as const, receptionistIds: [], items: [{ displayName: "Building rules" }], link: { url: "" }, translations: [] };
 
 describe("what keeps a package from being sent", () => {
   it("counts the settings only once saved, whatever their fields suggest", () => {
@@ -43,6 +43,8 @@ describe("what a save would be refused for", () => {
       body: "errors.variables",
       linkDays: "fields.linkDays",
     });
+    expect(draftProblems({ ...draft, link: { url: " https://maple.example/rules " } })).toEqual({});
+    expect(draftProblems({ ...draft, link: { url: "maple.example/rules" } })).toEqual({ items: "errors.url" });
   });
 
   it("refuses a language's text without a subject, or with a variable the email doesn't know", () => {

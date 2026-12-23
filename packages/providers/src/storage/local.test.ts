@@ -47,6 +47,12 @@ describe("LocalStorageProvider", () => {
     expect(() => storage.verifyToken(`${downloadToken}tampered`, "download")).toThrow("Invalid storage token");
   });
 
+  it("signs the type a download is served as, and the name a file is saved under", async () => {
+    const storage = await provider();
+    const url = await storage.createDownloadUrl({ key: "business/package/object/guide.pdf", expiresInSeconds: 300, contentType: "application/pdf", fileName: "Règlement 2026.pdf" });
+    expect(storage.verifyToken(new URL(url).searchParams.get("token")!, "download")).toMatchObject({ contentType: "application/pdf", disposition: "attachment; filename=\"R_glement 2026.pdf\"; filename*=UTF-8''R%C3%A8glement%202026.pdf" });
+  });
+
   it("signs a download as of a given time, the same link each time, valid from then", async () => {
     const storage = await provider();
     // An hour ago, in whole seconds. A fixed date stopped working once its day-long link expired.

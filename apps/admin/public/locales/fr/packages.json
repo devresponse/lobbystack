@@ -2,7 +2,7 @@
   "page": {
     "intro": "Des lots de fichiers et de liens que votre réceptionniste remet à l'appelant ou au visiteur du site qui les demande. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer ». Dans le chat du site, et pendant un appel lancé depuis son bouton d'appel, elle affiche le lien de téléchargement du lot directement dans la fenêtre du chat; au téléphone, ou quand la personne demande un courriel, elle confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
     "introWithTexts": "Des lots de fichiers et de liens que votre réceptionniste remet à la personne qui les demande au téléphone, dans le chat du site ou par texto. La réceptionniste propose un lot quand la conversation correspond à sa ligne « Quand le proposer ». Dans le chat du site, et pendant un appel lancé depuis son bouton d'appel, elle affiche le lien de téléchargement du lot directement dans la fenêtre du chat, et par texto elle ajoute le lien à la fin de sa réponse; au téléphone, ou quand la personne demande un courriel, elle confirme l'adresse courriel de la personne, et le lot arrive en quelques minutes avec un lien pour télécharger les fichiers.",
-    "unavailable": "Impossible de charger les lots d'information. Rechargez la page pour réessayer.",
+    "unavailable": "Impossible de charger les lots. Rechargez la page pour réessayer.",
     "view": "Afficher",
     "views": {
       "current": "Lots en usage",
@@ -20,13 +20,22 @@
     "settingsNeeded": "Avant qu'un lot puisse partir, remplissez les paramètres d'envoi en bas de cette page et enregistrez-les."
   },
   "usage": {
-    "notIncluded": "Votre forfait n'inclut pas les lots d'information. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
-    "packages": "{{used}} lots sur {{limit}}",
-    "packagesUnlimited": "{{used}} lots",
+    "notIncluded": "Votre forfait n'inclut pas de lots. Passez à un forfait supérieur pour envoyer des lots aux appelants et aux visiteurs.",
+    "viewPlans": "Voir les forfaits",
+    "packages_one": "{{used}} lot sur {{limit}}",
+    "packages_many": "{{used}} lots sur {{limit}}",
+    "packages_other": "{{used}} lots sur {{limit}}",
+    "packagesUnlimited_one": "{{used}} lot",
+    "packagesUnlimited_many": "{{used}} lots",
+    "packagesUnlimited_other": "{{used}} lots",
     "storage": "{{used}} de fichiers sur {{limit}}",
     "storageUnlimited": "{{used}} de fichiers",
-    "emails": "{{used}} courriels sur {{limit}} ce mois-ci",
-    "emailsUnlimited": "{{used}} courriels ce mois-ci"
+    "emails_one": "{{used}} courriel sur {{limit}} ce mois-ci",
+    "emails_many": "{{used}} courriels sur {{limit}} ce mois-ci",
+    "emails_other": "{{used}} courriels sur {{limit}} ce mois-ci",
+    "emailsUnlimited_one": "{{used}} courriel ce mois-ci",
+    "emailsUnlimited_many": "{{used}} courriels ce mois-ci",
+    "emailsUnlimited_other": "{{used}} courriels ce mois-ci"
   },
   "table": {
     "package": "Lot",
@@ -46,6 +55,7 @@
     "sentCount_other": "{{count}} courriels",
     "empty": "Aucun lot pour l'instant. Ajoutez-en un avec Nouveau lot.",
     "emptyViewer": "Aucun lot pour l'instant. Les propriétaires et les administrateurs les ajoutent.",
+    "emptyNotIncluded": "Aucun lot pour l'instant.",
     "emptyArchived": "Aucun lot archivé.",
     "moreOptions": "Plus d'options pour {{name}}"
   },
@@ -244,6 +254,14 @@
       "transient": "La boîte l'a refusé pour l'instant, par exemple parce qu'elle est pleine.",
       "undetermined": "Le serveur de courriel l'a refusé sans dire pourquoi."
     },
+    "failure": {
+      "package_off": "Le lot a été mis en pause ou archivé avant l'envoi. Activez-le, puis renvoyez-le.",
+      "sending_paused": "Les courriels de lot ont été mis en pause avant l'envoi. Reprenez les envois, puis renvoyez-le.",
+      "not_ready": "Le lot ou les paramètres d'envoi étaient incomplets au moment de l'envoi. Complétez-les, puis renvoyez-le.",
+      "link_off": "Votre équipe a désactivé son lien avant l'envoi.",
+      "blocked": "Votre équipe a bloqué le contact avant l'envoi.",
+      "other": "L'envoi a échoué. Vérifiez l'adresse, puis renvoyez le lot. Si l'envoi échoue encore, contactez l'assistance avec ce code : {{code}}."
+    },
     "openCall": "Ouvrir l'appel",
     "downloads_one": "{{count}} téléchargement",
     "downloads_many": "{{count}} téléchargements",
@@ -324,7 +342,7 @@
     "conflict": "Quelqu'un d'autre a modifié ce lot. Rechargez la page pour voir ses changements.",
     "nameTaken": "Un autre lot porte déjà ce nom.",
     "planLimit": "Votre forfait ne permet pas plus de lots. Archivez-en un, ou passez à un forfait supérieur.",
-    "storageLimit": "L'espace de votre forfait pour les fichiers de lots est plein. Retirez un fichier, ou passez à un forfait supérieur.",
+    "storageLimit": "L'espace de votre forfait pour les fichiers de lots est plein. Retirez un fichier, ou passez à un forfait supérieur. Les fichiers des lots archivés comptent aussi : pour libérer leur espace, restaurez le lot, retirez ses fichiers, enregistrez-le et archivez-le de nouveau.",
     "incomplete": "Le lot n'est pas encore complet. Voyez ce qui manque en haut de l'éditeur.",
     "fixToSend": "Ce lot ne peut pas encore être envoyé. Corrigez ce qu'indique l'encadré rouge en haut.",
     "fixToSave": "Ce lot ne peut pas encore être enregistré. Corrigez les champs marqués en rouge.",
@@ -333,8 +351,10 @@
     "sent": "Ce lot a été envoyé, il est donc conservé pour son historique. Archivez-le plutôt.",
     "sendingPaused": "Les courriels de lot sont en pause pour cette entreprise. Reprenez les envois dans les paramètres d'envoi.",
     "rateLimited": "Trop de courriels viennent d'être envoyés. Réessayez plus tard.",
+    "recipientLimit": "Cette adresse a déjà reçu tous les courriels de lot permis en une journée. Réessayez demain.",
+    "dailyLimit": "Votre entreprise a déjà envoyé tous les courriels de lot permis en une journée. Réessayez demain.",
     "notReady": "Le lot ne peut pas encore être envoyé : activez-le et remplissez les paramètres d'envoi.",
-    "emailOff": "Ce déploiement ne peut pas encore envoyer de courriels.",
+    "emailOff": "L'envoi de courriels n'est pas encore configuré ici. Contactez l'assistance.",
     "name": "Donnez au lot un nom de 80 caractères au plus.",
     "items": "Impossible d'enregistrer un fichier ou un lien. Rechargez la page et réessayez.",
     "url": "Les liens doivent commencer par https://.",
@@ -357,7 +377,7 @@
     "choosePackage": "Choisissez un lot à envoyer."
   },
   "callEmails": {
-    "title": "Lots d'information de cet appel",
+    "title": "Lots de cet appel",
     "openSent": "Ouvrir l'onglet Envoyés"
   },
   "send": {

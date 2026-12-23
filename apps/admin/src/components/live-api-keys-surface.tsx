@@ -45,7 +45,8 @@ const scopeKey = (scope: ApiKeyScope) => scope.replace(":", "_");
 const ZAPIER_KEY_NAME = "Zapier";
 const MAKE_KEY_NAME = "Make";
 
-export function LiveApiKeysSurface() {
+/** `packages` is PACKAGES_ENABLED: the API answers not found for packages while it is off, so their access isn't offered. */
+export function LiveApiKeysSurface({ packages = false }: { packages?: boolean }) {
   const { i18n, t } = useTranslation("settings");
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
@@ -183,7 +184,7 @@ export function LiveApiKeysSurface() {
                     <Button onClick={setUpForMake} size="sm" type="button" variant="outline"><Workflow data-icon="inline-start" />{t("apiKeys.create.make")}</Button>
                     <span className="text-xs text-muted-foreground">{t("apiKeys.create.makeHint")}</span>
                   </div>
-                  {offeredApiKeyScopes.map((scope) => (
+                  {offeredApiKeyScopes.filter((scope) => packages || !scope.startsWith("packages:")).map((scope) => (
                     <div className="flex items-start gap-3 text-sm" key={scope}>
                       <Checkbox
                         checked={scopes.includes(scope)}

@@ -205,6 +205,9 @@ describe("toWhatsAppText", () => {
     // One message, whatever its length.
     expect(long).toMatchObject({ cut: true, links: 1, segments: 1 });
     expect(toWhatsAppText(sentence.repeat(30))).toMatchObject({ cut: false, segments: 1 });
+    // Several links fit, unlike in a text, which takes one (infoPackages.ts): here 5 with the longest names, after a first reply's label.
+    const links = Array.from({ length: 5 }, (_, index) => ({ packageName: `${index} ${"\u0161".repeat(78)}`, url: `https://receptionist.example.com/d/${String(index).repeat(71)}` }));
+    expect(toWhatsAppText("Here they are.", { links, aiLabel: { businessName: "Maple Clinic", locale: "sr" } })).toMatchObject({ cut: false, links: 5, segments: 1 });
   });
 
   it("gives nothing for a reply with no words", () => {

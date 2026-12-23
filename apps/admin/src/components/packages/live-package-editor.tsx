@@ -14,6 +14,7 @@ import { SegmentedChoice } from "@/components/receptionists/audience-field";
 import { useReceptionistChoices } from "@/components/receptionists/receptionist-choices";
 import { ReceptionistMultiSelect } from "@/components/receptionists/receptionist-multi-select";
 import { RequiredMark, RequiredNote } from "@/components/required-mark";
+import { useSurveyLeaveGuard, type SurveyLeaveGuard } from "@/components/surveys/survey-leave-guard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveBusiness } from "@/hooks/use-active-business";
 import { requestJson } from "@/lib/request-json";
-import { PackageItemsField, type DraftItem } from "./package-items-field";
+import { linkItem, NO_LINK, PackageItemsField, type DraftItem, type TypedLink } from "./package-items-field";
 import { packageErrorMessage, TEXT_VARIABLES } from "./package-errors";
 import { blocksTest, isNotReady, ISSUE_FIELDS, missingSettings, PACKAGE_FIELDS, packageFieldOfError, SENDING_SETTINGS_ANCHOR, type PackageField, type PackageIssue, type PackageMarks, type RequiredSetting } from "./package-issues";
 import { fetchPackage, fetchPackageSettings, packageListsQueryKey, packageQueryKey, packageSettingsQueryKey, packageUrl, PACKAGES_PATH, type PackageDetail } from "./package-queries";
@@ -44,7 +45,7 @@ import { usePackageMarks } from "./use-package-marks";
 // and marks each field to fix, and the marks then follow the draft as it is
 // typed (use-package-marks.ts). A refused save marks the field it names.
 
-type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; chatLink: boolean; items: DraftItem[] };
+type Draft = { name: string; offerWhen: string; audience: InfoPackageAudience; receptionistIds: string[]; emailSubject: string; emailBody: string; translations: DraftTranslation[]; linkDays: string; attachFiles: boolean; chatLink: boolean; items: DraftItem[]; link: TypedLink };
 
 /** The languages' texts as the server keeps them, in the interface's order, so the order they were added in doesn't count as a change. */
 function translationsOf(entries: DraftTranslation[]): InfoPackageTranslations {
@@ -70,11 +71,12 @@ function draftOf(found: PackageDetail): Draft {
     attachFiles: found.attachFiles,
     chatLink: found.chatLink,
     items: found.items.map((item) => ({ key: item.id, id: item.id, kind: item.kind, displayName: item.displayName, ...(item.url ? { url: item.url } : {}), ...(item.file ? { fileName: item.file.fileName, sizeBytes: item.file.sizeBytes } : {}) })),
+    link: NO_LINK,
   };
 }
 
 /** The field a change to each part of the draft is made in, so a refused save's mark goes once that field changes. */
-const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, chatLink: null, items: "items" };
+const FIELD_OF_KEY: Record<keyof Draft, PackageField | null> = { name: "name", offerWhen: null, audience: "receptionists", receptionistIds: "receptionists", emailSubject: "subject", emailBody: "body", translations: "translations", linkDays: "linkDays", attachFiles: null, chatLink: null, items: "items", link: "items" };
 
 /** The draft being edited, and the copy of the package it was made from. */
 type Editing = { base: PackageDetail; draft: Draft };
@@ -126,7 +128,10 @@ function patchOf(draft: Draft, revision: number) {
     linkDays: Number(draft.linkDays),
     attachFiles: draft.attachFiles,
     chatLink: draft.chatLink,
-    items: draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
+    items: [
+      ...draft.items.map((item) => ({ ...(item.id ? { id: item.id } : item.storageObjectId ? { storageObjectId: item.storageObjectId } : { url: item.url }), displayName: item.displayName })),
+      ...(draft.link.url.trim() ? [linkItem(draft.link)] : []),
+    ],
   };
 }
 
@@ -144,7 +149,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
   const saved = query.data?.package;
   useEffect(() => { if (saved) setEditing((current) => rebaseDraft(current, saved)); }, [saved]);
   const settingsNow = settings.data?.settings;
-  const { issues, problems, marks, shown, fieldId, focusField, issuesRef, reveal, showIssues, refuse, clearAfterSave, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
+  const { issues, problems, marks, shown, fieldId, focusField, issuesRef, reveal, showIssues, mark, refuse, clearAfterSave, touch } = usePackageMarks(editing?.draft, saved, settingsNow);
   /** The server knew of something missing that the page didn't, as settings saved in another tab: ask again, then show it. */
   const recheck = async () => {
     await Promise.all([
@@ -154,6 +159,7 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
     showIssues();
   };
   const dirty = useMemo(() => Boolean(editing && !sameContent(editing.draft, draftOf(editing.base))), [editing]);
+  const leave = useSurveyLeaveGuard(dirty);
 
   const refresh = async (next: PackageDetail) => {
     queryClient.setQueryData(packageQueryKey(businessId, packageId), { package: next });
@@ -239,25 +245,32 @@ export function LivePackageEditor({ packageId, textReplies = false }: { packageI
     <PageSurface title={saved.name}>
       <div className="flex w-full flex-col gap-6" data-testid="package-editor">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" href={PACKAGES_PATH}><ArrowLeft className="size-4" />{t("editor.back")}</Link>
+          <LeaveLink className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground" guard={leave.guard} href={PACKAGES_PATH}><ArrowLeft className="size-4" />{t("editor.back")}</LeaveLink>
           <Badge variant={saved.status === "active" ? "default" : "outline"}>{t(`status.${saved.status}`)}</Badge>
         </div>
         {actions}
-        {shown && issues.length ? <IssuesAlert issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
+        {shown && issues.length ? <IssuesAlert guard={leave.guard} issues={issues} missing={settingsNow ? missingSettings(settingsNow) : null} onGo={focusField} ref={issuesRef} unsaved={settingsNow ? !settingsNow.saved : false} /> : null}
         <RequiredNote text={t("fields.requiredNote")} />
         <DetailsCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} textReplies={textReplies} />
         <EditorCard description={t("editor.filesDescription")} required title={t("editor.files")}>
           <div className="flex flex-col gap-2" id={fieldId("items")}>
-            <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} onChange={setItems} />
+            <PackageItemsField businessId={businessId} describedBy={marks.items ? `${fieldId("items")}-error` : undefined} disabled={fieldsLocked} invalid={Boolean(marks.items)} items={draft.items} link={draft.link} onChange={setItems} onLink={(link) => set({ link })} onWrongLink={() => mark("items", t("errors.url"))} />
             {marks.items ? <FieldError id={`${fieldId("items")}-error`}>{marks.items}</FieldError> : null}
           </div>
         </EditorCard>
         <EmailCard disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} onPreviewLocale={setPreviewLocale} previewLocale={previewLocale} senderName={senderName} />
         <AudienceCard businessId={businessId} disabled={fieldsLocked} draft={draft} fieldId={fieldId} marks={marks} onChange={set} />
         {actions}
+        {leave.dialog}
       </div>
     </PageSurface>
   );
+}
+
+/** A link out of the editor, which asks first while there are changes to lose. */
+function LeaveLink({ guard, href, ...rest }: { guard: SurveyLeaveGuard["guard"]; href: string; className: string; children: ReactNode }) {
+  const onNavigate = guard(href);
+  return <Link href={href} {...rest} {...(onNavigate ? { onNavigate } : {})} />;
 }
 
 type ActionsProps = { status: PackageDetail["status"]; canManage: boolean; dirty: boolean; busy: boolean; onSave: () => void; onAct: (action: "activate" | "pause") => void; onTest: () => void };
@@ -278,14 +291,14 @@ function EditorActions({ status, canManage, dirty, busy, onSave, onAct, onTest }
   );
 }
 
-type IssuesAlertProps = { issues: PackageIssue[]; missing: RequiredSetting[] | null; unsaved: boolean; onGo: (field: PackageField) => void; ref: Ref<HTMLDivElement> };
+type IssuesAlertProps = { guard: SurveyLeaveGuard["guard"]; issues: PackageIssue[]; missing: RequiredSetting[] | null; unsaved: boolean; onGo: (field: PackageField) => void; ref: Ref<HTMLDivElement> };
 
 /**
  * What keeps the package from being sent, in red at the top: each item takes
  * the cursor to its field, and the sending settings, on the Autoresponders
  * page, are named and linked.
  */
-function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
+function IssuesAlert({ guard, issues, missing, unsaved, onGo, ref }: IssuesAlertProps) {
   const { i18n, t } = useTranslation("packages");
   const list = new Intl.ListFormat(intlLocale(i18n.resolvedLanguage ?? i18n.language), { type: "conjunction" });
   const settingsWords = () => {
@@ -301,7 +314,7 @@ function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) 
           {issues.map((issue) => {
             const field = ISSUE_FIELDS[issue];
             if (issue === "settings_incomplete") {
-              return <li key={issue}>{settingsWords()} <Link className="font-medium underline underline-offset-4" href={`${PACKAGES_PATH}#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</Link></li>;
+              return <li key={issue}>{settingsWords()} <LeaveLink className="font-medium underline underline-offset-4" guard={guard} href={`${PACKAGES_PATH}#${SENDING_SETTINGS_ANCHOR}`}>{t("editor.openSettings")}</LeaveLink></li>;
             }
             return (
               <li key={issue}>
@@ -316,9 +329,9 @@ function IssuesAlert({ issues, missing, unsaved, onGo, ref }: IssuesAlertProps) 
 }
 
 /** A card of the editor; a required one, as Files and links, has a red asterisk after its title. */
-function EditorCard({ title, description, required = false, children }: { title: string; description?: string; required?: boolean; children: ReactNode }) {
+function EditorCard({ title, description, required = false, className, children }: { title: string; description?: string; required?: boolean; className?: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>{title}{required ? <RequiredMark className="ml-1" /> : null}</CardTitle>
         {description ? <CardDescription>{description}</CardDescription> : null}
@@ -439,8 +452,9 @@ function EmailCard({ draft, onChange, disabled, senderName, previewLocale, onPre
 function AudienceCard({ draft, onChange, disabled, businessId, fieldId, marks }: SectionProps & { businessId: string }) {
   const { t } = useTranslation("packages");
   const choices = useReceptionistChoices(businessId);
+  // The list of receptionists opens past the card's edge, which would cut it off.
   return (
-    <EditorCard description={t("editor.audienceDescription")} title={t("editor.audience")}>
+    <EditorCard className="overflow-visible" description={t("editor.audienceDescription")} title={t("editor.audience")}>
       <SegmentedChoice
         disabled={disabled}
         label={t("editor.audience")}

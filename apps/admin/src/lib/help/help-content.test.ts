@@ -123,6 +123,10 @@ describe.each(HELP_LOCALES)("%s help", (locale) => {
     expect(helpArticle(locale, slug)).toBe(article);
   });
 
+  it("calls packages what the screens do, never info packages", () => {
+    expect(articles.filter((article) => /info packages?/i.test(JSON.stringify(article))).map((article) => article.slug)).toEqual([]);
+  });
+
   it("has a page for every screen of the app", () => {
     const uncovered = SCREENS.filter((screen) => !NOT_SCREENS[screen] && !articles.some((article) => article.screenPaths.includes(screen)));
     expect(uncovered, "screens without a help page: add a page, or say in NOT_SCREENS why the address has none").toEqual([]);

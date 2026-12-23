@@ -6,7 +6,7 @@ import { auditLogs, businesses, contacts, conversations, infoPackageDeliveries, 
 
 import { loadCallSummaryInput } from "../conversations";
 import { listInfoPackageDeliveriesInTransaction, resendInfoPackageDeliveryInTransaction, turnOffInfoPackageLinkInTransaction } from "./deliveries";
-import { activePackage, asOwner, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, worker, type Seeded } from "./fixtures.testing";
+import { activePackage, asOwner, failure, infoPackageTestClient, owner, phoneCall, rollbackTest as rollback, seedBusiness, websiteCall, worker, type Seeded } from "./fixtures.testing";
 import { deleteInfoPackageInTransaction, getInfoPackageInTransaction, setInfoPackageStatusInTransaction } from "./library";
 import { requestInfoPackageForConversation } from "./receptionist";
 import { countInfoPackageRequestsInTransaction, dismissInfoPackageRequestInTransaction, recordInfoPackageRequests, sendInfoPackageByHandInTransaction } from "./requests";
@@ -113,6 +113,23 @@ describe.skipIf(!client)("requests that weren't sent", () => {
     });
   });
 
+  it("fills the contact's empty email only with an address the team gave, never with the one heard on the call", async () => {
+    await rollbackTest(async (tx) => {
+      const seeded = await seedBusiness(tx);
+      const movein = await activePackage(tx, seeded, "Move-in package");
+      const contactEmailAfter = async (email: string) => {
+        const call = await websiteCall(tx, seeded, { endedAt: new Date() });
+        await request(tx, seeded, call.callId, [{ packageId: movein, email: "sam.lee@example.com" }]);
+        const [waiting] = (await rows(tx, seeded.businessId)).filter((row) => row.status === "requested");
+        expect(await owner(tx, seeded, (actor) => sendInfoPackageByHandInTransaction(tx, { ...actor, requestId: waiting!.id, email }))).toMatchObject({ status: "queued" });
+        return (await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, call.contactId)))[0]?.email;
+      };
+
+      expect(await contactEmailAfter(" Sam.Lee@example.com ")).toBeNull();
+      expect(await contactEmailAfter("sam.lee2@example.com")).toBe("sam.lee2@example.com");
+    });
+  });
+
   it("dismisses a request for good, and Send again or Turn link off can't act on one", async () => {
     await rollbackTest(async (tx) => {
       const seeded = await seedBusiness(tx);
@@ -188,7 +205,7 @@ describe.skipIf(!client)("requests that weren't sent", () => {
 });
 
 describe.skipIf(!client)("sending a package by hand", () => {
-  it("sends to a contact in the contact's own language, and fills an empty email", async () => {
+  it("sends to a contact in the contact's own language, and fills an empty email but never replaces one", async () => {
     await rollbackTest(async (tx) => {
       const seeded = await seedBusiness(tx);
       const movein = await activePackage(tx, seeded, "Move-in package");
@@ -202,6 +219,10 @@ describe.skipIf(!client)("sending a package by hand", () => {
       const [contact] = await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, contactId));
       expect(contact?.email).toBe("juliette@example.com");
       expect(await audits(tx, seeded.businessId, "info_package.sent_by_hand")).toHaveLength(1);
+
+      // An email already there stays, whatever this send went to.
+      await owner(tx, seeded, (actor) => sendInfoPackageByHandInTransaction(tx, { ...actor, packageId: movein, email: "juliette.roy@work.example", contactId }));
+      expect((await tx.select({ email: contacts.email }).from(contacts).where(eq(contacts.id, contactId)))[0]?.email).toBe("juliette@example.com");
     });
   });
 
